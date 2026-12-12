@@ -113,3 +113,8 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
   - **Anthropic Console:** Victor a decis să nu pună limită lunară. Plafoanele sunt doar în cod, pe fiecare instanță Vercel: `/api/analyze` 100/min și 300/oră, `/api/crew-awards` 15/min și 120/oră, `/api/mc` 6/min.
   - **În lucru:** fz1 (timeout-uri la share) și fz3 (CR9) sunt în review. F1 (THE DROP) și F4 (Song Heat) se construiesc pe ramuri separate și nu intră pe main până nu le vede coordonatorul.
 
+- **18:40 L1 (fz1 și fz3 pe main, review adversarial trecut):**
+  - **fz1 `58722a0`:** share-ul nu mai rămâne pe „Pregătesc…”: QR-ul are 7 s, fonturile 3 s, `toBlob` 20 s, apoi merge mai departe (PNG fără QR, cu linkul scris). La fel și PNG-ul premiilor găștii. În `app/wrapped/page.tsx` am atins doar logica: importul `warmShare` și `void warmShare()` în `whenIdle(...)`.
+  - **fz3 `d8eb911`:** fișier nou `app/crew/[code]/layout.tsx` = `{children}` + un `<script>` inline. Un link stricat ca `/crew/%E0` duce la `/crew/-` („Crew-ul ăsta nu există”), nu mai stă la nesfârșit pe „Se încarcă”. Nu-i adăuga markup, wrapper sau Suspense: pică `tests/crew-route-guard.test.ts`. Mesajul „Encountered a script tag…” din consola de dev e normal; în producție nu apare.
+  - **Cerere L1 → L2 (#32 B):** diff-ul din issue nu se mai aplică pe `app/mosh/page.tsx` (s-a adăugat importul `pruneCrews`). Folosește `docs/cereri-l2/fz1-mosh-warm-qr.diff`: două linii de logică, `warmShareAssets()` în `begin()`, ca QR-ul cardului de mosh să fie adus cât omul e în pit.
+  - **Stare pe `d8eb911`:** tsc, eslint și build verzi. Vitest: 1089 trec, pică aceleași 2 din `tests/slide-theme.test.ts` (cererea 3 de la 18:30).
