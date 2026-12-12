@@ -198,3 +198,101 @@ describe("spreadOrder", () => {
     expect(spreadOrder(5).length).toBe(5);
   });
 });
+
+describe("fix-uri fx1 (review wrapped)", () => {
+  const base = (over: Partial<PipelineDeps> = {}): PipelineDeps => ({
+    readCapturedAt: async (f) => media(f.name, f.name.startsWith("m") ? "2026-07-10T10:00:00+03:00" : "2026-07-10T22:00:00+03:00", f.name.endsWith(".mov") ? "video" : "photo"),
+    inWindow: () => true,
+    matchMedia: () => [],
+    buildWrappedStats: () => ({}) as unknown as WrappedStats,
+    ...over,
+  });
+
+  it("W3: pozele de dimineață (08–12, între zilele de festival) nu intră în inWindowMedia, ca la statistici", async () => {
+    const r = await runPipeline([new File([""], "m1.jpg"), new File([""], "n1.jpg")], base(), [], () => {});
+    expect(r.inWindowMedia.map((m) => m.id)).toEqual(["n1.jpg"]);
+  });
+
+  it("W8: un clip cu scor 0 nu devine „cel mai mare mosh: 0”", async () => {
+    const deps = base({
+      analyzeVideoMosh: async (m) => ({ score: m.id === "n0.mov" ? 0 : 42, peakG: 0, at: m.capturedAt!, song: null, source: "video", mediaId: m.id }),
+    });
+    const r = await runPipeline([new File([""], "n0.mov"), new File([""], "n1.mov")], deps, [], () => {});
+    expect(r.videoPeaks.map((p) => p.score)).toEqual([42]);
+  });
+
+  it("W2: încărcarea detectorului nu consumă bugetul semnalelor", async () => {
+    let t = 0;
+    let ready = false;
+    const deps = base({
+      now: () => t,
+      prepareSignals: async () => {
+        t += 6000; // detectorul s-a încărcat greu (wifi lent), mai mult decât tot bugetul
+        ready = true;
+      },
+      computeSignals: async (m) => {
+        if (!ready) {
+          t += 6000; // fără pregătire, prima poză așteaptă ea detectorul și mănâncă bugetul
+          ready = true;
+        }
+        return { mediaId: m.id, faces: 1, largestFaceRatio: 0.1, brightness: 0.5, sharpness: 5 };
+      },
+    });
+    const r = await runPipeline([new File([""], "n1.jpg"), new File([""], "n2.jpg")], deps, [], () => {});
+    expect(r.signals).toHaveLength(2);
+  });
+
+  it("W2: un prepareSignals care aruncă nu oprește fluxul", async () => {
+    const deps = base({
+      prepareSignals: () => Promise.reject(new Error("wasm")),
+      computeSignals: async (m) => ({ mediaId: m.id, faces: null, largestFaceRatio: null, brightness: 0.5, sharpness: 5 }),
+    });
+    const r = await runPipeline([new File([""], "n1.jpg")], deps, [], () => {});
+    expect(r.signals).toHaveLength(1);
+  });
+
+  it("W9: cu semnalul abortat, fluxul se oprește (AbortError) și nu mai citește fișiere", async () => {
+    const ac = new AbortController();
+    let reads = 0;
+    const deps = base({
+      readCapturedAt: async (f) => {
+        reads++;
+        if (reads === 2) ac.abort();
+        return media(f.name, "2026-07-10T22:00:00+03:00");
+      },
+    });
+    const files = Array.from({ length: 5 }, (_, k) => new File([""], `n${k}.jpg`));
+    await expect(runPipeline(files, deps, [], () => {}, ac.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(reads).toBe(2);
+  });
+
+  it("W9: abort în timpul unui clip → clipul primește abort și fluxul se oprește", async () => {
+    const ac = new AbortController();
+    let clipAborted = false;
+    const deps = base({
+      analyzeVideoMosh: (_m, signal) =>
+        new Promise((resolve) => {
+          signal?.addEventListener("abort", () => {
+            clipAborted = true;
+            resolve(null);
+          });
+          setTimeout(() => ac.abort(), 0);
+        }),
+    });
+    await expect(runPipeline([new File([""], "n1.mov"), new File([""], "n2.mov")], deps, [], () => {}, ac.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(clipAborted).toBe(true);
+  }, 2000);
+
+  it("W9: abort în timpul semnalelor → fluxul nu mai așteaptă poza blocată", async () => {
+    const ac = new AbortController();
+    const deps = base({
+      computeSignals: () => {
+        setTimeout(() => ac.abort(), 0);
+        return new Promise<never>(() => {});
+      },
+    });
+    await expect(runPipeline([new File([""], "n1.jpg")], deps, [], () => {}, ac.signal)).rejects.toMatchObject({ name: "AbortError" });
+  }, 2000);
+});

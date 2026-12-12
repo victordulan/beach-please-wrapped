@@ -12,6 +12,11 @@ export type PipelineDeps = {
   computeSignals?: (media: CapturedMedia, opts?: { tiles?: boolean }) => Promise<PhotoSignals>;
   /** `signal` primește abort când bugetul clipurilor expiră: clipul se oprește și își eliberează <video>-ul. */
   analyzeVideoMosh?: (media: CapturedMedia, signal?: AbortSignal) => Promise<MoshPeak | null>;
+  /**
+   * Așteaptă detectorul de fețe înainte să pornească bugetul semnalelor (W2): pe wifi lent, încărcarea lui
+   * (model + wasm) mânca tot bugetul de 5 s și story-ul rămânea fără colaj. Plafonat cu PREPARE_SIGNALS_MS.
+   */
+  prepareSignals?: () => Promise<unknown>;
   /** ceasul (ms); implicit performance.now. Injectat în teste. */
   now?: () => number;
 };
@@ -33,6 +38,9 @@ export const MAX_VIDEOS = 8;
 /** Plafoane pe faze, ca procesarea să nu depindă de câte clipuri lungi are omul în galerie (review #2). */
 export const SIGNALS_BUDGET_MS = 5000; // persona are nevoie de un eșantion, nu de toate pozele
 export const VIDEO_BUDGET_MS = 20_000; // peste atât, restul clipurilor se sar
+export const PREPARE_SIGNALS_MS = 9000; // detectorul are deja propriul plafon de 8 s; ăsta e doar plasa
+/** Sub scorul ăsta, un clip nu e „mosh” (un cadru static dă 0): fără slide „Cel mai mare mosh: 0” (W8). */
+export const MIN_VIDEO_MOSH_SCORE = 1;
 
 /** Ordine în care orice început al listei e răspândit pe toată lista (van der Corput, baza 2). */
 export function spreadOrder(n: number): number[] {
@@ -47,12 +55,20 @@ export function spreadOrder(n: number): number[] {
   return out;
 }
 
-/** `p` sau null dacă trec `ms` (fără timer rămas agățat). */
-function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+/** `p` sau null dacă trec `ms` (fără timer rămas agățat). Cu `signal` abortat, respinge imediat (AbortError). */
+function within<T>(p: Promise<T>, ms: number, signal?: AbortSignal): Promise<T | null> {
   let id: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([p, new Promise<null>((r) => (id = setTimeout(() => r(null), Math.max(0, ms))))]).finally(() =>
-    clearTimeout(id),
-  );
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    if (!signal) return;
+    onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  });
+  return Promise.race([p, aborted, new Promise<null>((r) => (id = setTimeout(() => r(null), Math.max(0, ms))))]).finally(() => {
+    clearTimeout(id);
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
+  });
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0)); // lasă UI-ul să respire între fișiere
@@ -68,10 +84,14 @@ export async function runPipeline(
   deps: PipelineDeps,
   livePeaks: MoshPeak[],
   onProgress: (p: Progress) => void,
+  /** W9: omul a plecat de pe pagină → oprim munca (respinge cu AbortError între pași și în bucle). */
+  signal?: AbortSignal,
 ): Promise<PipelineResult> {
+  const check = () => signal?.throwIfAborted();
   // 1. Ora fiecărui fișier, pe rând (iPhone închide pagina la multe decodări deodată).
   const media: CapturedMedia[] = [];
   for (const [i, f] of files.entries()) {
+    check();
     onProgress({ phase: "times", done: i, total: files.length });
     try {
       media.push(await deps.readCapturedAt(f));
@@ -80,10 +100,13 @@ export async function runPipeline(
     }
     if (i % 10 === 9) await tick();
   }
+  check();
   onProgress({ phase: "times", done: files.length, total: files.length });
 
   // 2. Potrivirea pe seturi, doar pentru ce e în fereastra festivalului.
-  const inWindowMedia = media.filter((m) => m.capturedAt && deps.inWindow(m.capturedAt));
+  // Aceeași regulă ca statisticile (W3): fereastra și o zi de festival (08:00–12:00 nu e a nicio zi),
+  // altfel ecranul de confirmare număra poze pe care intro-ul le arăta apoi drept „0 poze”.
+  const inWindowMedia = media.filter((m) => m.capturedAt && deps.inWindow(m.capturedAt) && festivalDay(m.capturedAt) !== null);
   const matches = deps.matchMedia(inWindowMedia.map((m) => ({ id: m.id, capturedAt: m.capturedAt })));
 
   // 3. Semnalele pozelor (fețe, lumină, claritate).
@@ -93,20 +116,29 @@ export async function runPipeline(
   );
   const signals: PhotoSignals[] = [];
   const now = deps.now ?? (() => performance.now());
-  if (deps.computeSignals) {
+  if (deps.computeSignals && photos.length) {
     const tiles = photos.length <= TILE_MAX_PHOTOS;
+    if (deps.prepareSignals) {
+      onProgress({ phase: "signals", done: 0, total: photos.length });
+      try {
+        await within(deps.prepareSignals(), PREPARE_SIGNALS_MS, signal);
+      } catch {
+        check(); // detectorul n-a mers: semnalele ies fără fețe (abortul trece mai departe)
+      }
+    }
     const t0 = now();
     // în ordine „răspândită”: dacă bugetul se termină, eșantionul acoperă tot festivalul, nu doar începutul
     for (const [i, k] of spreadOrder(photos.length).entries()) {
+      check();
       const left = SIGNALS_BUDGET_MS - (now() - t0);
       if (left <= 0) break;
       onProgress({ phase: "signals", done: i, total: photos.length });
       try {
         // plafonat cu ce a rămas din buget: o poză la care decodarea sau detectorul se blochează nu oprește fluxul
-        const s = await within(deps.computeSignals(photos[k], { tiles }), left);
+        const s = await within(deps.computeSignals(photos[k], { tiles }), left, signal);
         if (s) signals.push(s);
       } catch {
-        // fără semnale pentru poza asta
+        check(); // abortul trece mai departe; orice altă eroare = fără semnale pentru poza asta
       }
     }
   }
@@ -118,20 +150,25 @@ export async function runPipeline(
   if (deps.analyzeVideoMosh) {
     const t0 = now();
     for (const [i, m] of videos.entries()) {
+      check();
       const left = VIDEO_BUDGET_MS - (now() - t0);
       if (left <= 0) break;
       onProgress({ phase: "videos", done: i, total: videos.length });
       const ac = new AbortController();
+      const stop = () => ac.abort();
+      signal?.addEventListener("abort", stop, { once: true });
       try {
-        const p = await within(deps.analyzeVideoMosh(m, ac.signal), left);
-        if (p) videoPeaks.push(p);
+        const p = await within(deps.analyzeVideoMosh(m, ac.signal), left, signal);
+        if (p && p.score >= MIN_VIDEO_MOSH_SCORE) videoPeaks.push(p);
       } catch {
-        // clip ilizibil
+        check(); // abortul trece mai departe; altfel clip ilizibil
       } finally {
+        signal?.removeEventListener("abort", stop);
         ac.abort(); // dacă `within` a renunțat, clipul se oprește și eliberează <video>-ul (iPhone)
       }
     }
   }
+  check();
   onProgress({ phase: "videos", done: videos.length, total: videos.length });
 
   const peaks = [...livePeaks, ...videoPeaks].sort((a, b) => b.score - a.score);
