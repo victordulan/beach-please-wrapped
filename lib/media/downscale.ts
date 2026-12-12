@@ -1,11 +1,12 @@
 // Poză → JPEG base64 micșorat, cu fețele acoperite (Task 5, treapta 2, Art. 9.5).
 // Blur-ul se face pe telefon, înainte de encodare. Fără detector, poza NU pleacă (aruncăm eroare).
+import { AI_IMAGE_SIDE } from "@/lib/ai/guards";
 import { decode, detectFaces, faceDetectorWithin } from "@/lib/media/signals";
 import { fitWithin } from "@/lib/media/signalsPure";
 
 const PAD = 0.25; // mărim cutia feței cu 25% pe fiecare parte (păr, urechi, bărbie)
 
-export async function downscaleToJpegBase64(file: File, maxSide = 512, quality = 0.7, blurFaces = true): Promise<string> {
+export async function downscaleToJpegBase64(file: File, maxSide = AI_IMAGE_SIDE, quality = 0.7, blurFaces = true): Promise<string> {
   const img = await decode(file);
   if (!img) throw new Error("decode");
   try {
