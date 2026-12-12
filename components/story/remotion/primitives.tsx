@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useSyncExternalStore } from "react";
 import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { AftrLogo, AiSpark } from "@/components/brand/Logo";
 import { FONT_TEXT } from "@/lib/brand";
@@ -177,18 +177,17 @@ export function Bg({ css, children }: { css: string; children?: ReactNode }) {
   );
 }
 
-/** prefers-reduced-motion (în Player, pe telefon); la randarea fără fereastră: false. */
+/** prefers-reduced-motion (în Player, pe telefon); la randarea fără fereastră: false. Abonare, nu setState în efect (#26). */
+const RM_QUERY = "(prefers-reduced-motion: reduce)";
+const rmSubscribe = (cb: () => void) => {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const m = window.matchMedia(RM_QUERY);
+  m.addEventListener?.("change", cb);
+  return () => m.removeEventListener?.("change", cb);
+};
+const rmSnapshot = () => (typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(RM_QUERY).matches);
 export function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(m.matches);
-    const on = () => setReduced(m.matches);
-    m.addEventListener?.("change", on);
-    return () => m.removeEventListener?.("change", on);
-  }, []);
-  return reduced;
+  return useSyncExternalStore(rmSubscribe, rmSnapshot, () => false);
 }
 
 /**

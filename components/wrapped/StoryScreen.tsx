@@ -112,32 +112,24 @@ export default function StoryScreen({
         return (
           <div className="space-y-2">
             {!canShare && (
-              <p className="rounded-xl bg-yellow-400 p-3 text-sm font-semibold text-black">
-                Pentru share direct, deschide în Safari/Chrome (⋯ → Open in browser).
+              <p className="rounded-[20px] bg-white/[0.06] p-3 text-[14px] leading-snug text-white/80 shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)]">
+                Ca să trimiți direct pozele, deschide pagina în Safari sau Chrome, din meniul ⋯ al aplicației.
               </p>
             )}
             {note && <p className="text-center text-sm text-white/90">{note}</p>}
-            {/* #21: un singur buton primar (lime) pe ecran; restul quiet, ca în docs/design-direction.md */}
+            {/* #21/#26: un singur buton primar (.btn-primary, lime); restul .btn-quiet, ca pe hub */}
             <div className="flex gap-2">
               <button
                 disabled={!ready}
                 onClick={() => (last ? onShareAll() : onShare(i))}
-                className="press h-[52px] min-w-0 flex-1 rounded-full bg-[#73F94C] px-4 text-[14px] whitespace-nowrap font-extrabold tracking-[0.05em] text-[#001030] uppercase shadow-[inset_0_1px_rgb(255_255_255/.5),inset_0_-1px_rgb(0_0_0/.18),0_10px_24px_-12px_rgb(115_249_76/.55)] disabled:bg-white/15 disabled:text-white/45 disabled:shadow-none"
+                className="press btn btn-primary min-w-0 flex-1 px-4 whitespace-nowrap"
               >
                 {!ready ? "Pregătesc…" : last ? "Distribuie tot" : "Distribuie"}
               </button>
-              <button
-                disabled={!ready}
-                onClick={() => onSave(i)}
-                className="press h-[52px] shrink-0 rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] px-4 text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)] disabled:opacity-40"
-              >
+              <button disabled={!ready} onClick={() => onSave(i)} className="press btn btn-quiet w-auto shrink-0 px-4">
                 Salvează
               </button>
-              <button
-                onClick={onClose}
-                aria-label="Închide"
-                className="press h-[52px] w-[52px] shrink-0 rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] font-bold shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)]"
-              >
+              <button onClick={onClose} aria-label="Închide" className="press btn btn-quiet w-[52px] shrink-0 px-0 text-[18px]">
                 ✕
               </button>
             </div>
@@ -148,14 +140,11 @@ export default function StoryScreen({
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => track("presale_click")}
-                  className="press flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] text-[13px] font-extrabold tracking-[0.05em] uppercase shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)]"
+                  className="press btn btn-quiet h-11 flex-1 px-3 text-[13px]"
                 >
                   Presale {nextEdition}
                 </a>
-                <button
-                  onClick={onInvite}
-                  className="press flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] text-[13px] font-extrabold tracking-[0.05em] uppercase shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)]"
-                >
+                <button onClick={onInvite} className="press btn btn-quiet h-11 flex-1 px-3 text-[13px]">
                   Trimite-l gașcii
                 </button>
               </div>

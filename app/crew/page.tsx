@@ -2,13 +2,22 @@
 
 // „Crew-ul tău”: creezi un crew (nume opțional) sau intri cu un cod; lista crew-urilor tale (localStorage bpw.crews);
 // link spre crew-ul demo. Acordul se dă abia pe /crew/CODE, pe ecranul de intrare.
+// Elementul de ținut minte: exemplul de comparație (tu și un prieten pe aceeași noapte), același desen ca pe crew.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
+import { Tracks } from "@/components/crew/OverlapNight";
+import { type Bar, nightAxis } from "@/components/crew/overlap";
 import { BottomBar, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { DEMO_CREW_CODE, isCrewCode, myCrews, normalizeCrewCode } from "@/lib/crew";
 import { createCrew } from "@/lib/crewApi";
+
+// Exemplu inventat, fără artiști (Art. 9.1): minute de la 12:00 (540 = 21:00, 780 = 01:00).
+const bar = (id: string, from: number, to: number, on = false): Bar => ({ id, from, to, on });
+const EX_ME = [bar("a", 540, 615), bar("b", 690, 780, true), bar("c", 840, 930, true)];
+const EX_FRIEND = [bar("d", 615, 675), bar("b", 690, 780, true), bar("c", 840, 930, true), bar("e", 960, 1020)];
+const EX_AXIS = nightAxis({ day: 0, mine: EX_ME, theirs: EX_FRIEND, shared: [], together: 0 });
 
 export default function CrewHome() {
   const router = useRouter();
@@ -48,16 +57,27 @@ export default function CrewHome() {
   }
 
   return (
-    <Screen className="flex flex-col gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
+    <Screen className="flex flex-col gap-10 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-4">
         <Link href="/" aria-label="Acasă" className="press -m-1 p-1">
-          <AftrLogo height={32} />
+          <AftrLogo height={30} />
         </Link>
       </header>
 
-      <div className="space-y-4">
-        <Eyebrow accent>Crew</Eyebrow>
+      <div className="space-y-6">
         <Title>Crew-ul tău</Title>
+        <figure>
+          <figcaption className="sr-only">
+            Exemplu: tu și un prieten, pe aceeași noapte de festival. Seturile la care ați fost amândoi se aprind.
+          </figcaption>
+          <Tracks
+            axis={EX_AXIS}
+            rows={[
+              { label: "Tu", bars: EX_ME },
+              { label: "Prietenul", bars: EX_FRIEND },
+            ]}
+          />
+        </figure>
         <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
           Vezi cu cine ai stat cel mai mult la festival. Fără cont: doar o poreclă și seturile la care ați fost.
         </p>
@@ -66,20 +86,15 @@ export default function CrewHome() {
       {crews.length > 0 && (
         <section className="space-y-3">
           <Eyebrow>Crew-urile tale</Eyebrow>
-          <nav className="edge rounded-[20px] bg-[#0B1B45] px-4 py-1">
+          <nav className="border-t border-white/[0.09]">
             {crews.map((c) => (
               <Link
                 key={c.code}
                 href={`/crew/${c.code}`}
-                className="press flex min-h-14 items-center gap-3 px-1 [&+&]:border-t [&+&]:border-white/[0.09]"
+                className="press flex min-h-14 items-center gap-3 border-b border-white/[0.09]"
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[17px] font-semibold tracking-[-0.01em]">{c.name}</span>
-                  {c.name !== c.code && <span className="block text-[13px] text-white/48 tabular-nums">{c.code}</span>}
-                </span>
-                <span aria-hidden className="text-white/48">
-                  →
-                </span>
+                <span className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]">{c.name}</span>
+                {c.name !== c.code && <span className="shrink-0 text-[15px] text-white/48 tabular-nums">{c.code}</span>}
               </Link>
             ))}
           </nav>
@@ -87,7 +102,31 @@ export default function CrewHome() {
       )}
 
       <section className="space-y-3">
-        <Eyebrow>Ai un cod?</Eyebrow>
+        <Eyebrow>Crew nou</Eyebrow>
+        <input
+          className="field"
+          value={name}
+          maxLength={32}
+          placeholder="Numele crew-ului (opțional)"
+          aria-label="Numele crew-ului"
+          onChange={(e) => setName(e.target.value)}
+        />
+        {status === "not_ready" && (
+          <div role="alert" className="space-y-1 pt-1 text-[15px] leading-snug">
+            <p className="font-semibold">Crew-urile pornesc în curând.</p>
+            <p className="text-white/65">Până atunci, vezi cum arată unul în crew-ul demo.</p>
+          </div>
+        )}
+        {status === "error" && (
+          <p role="alert" className="edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+            <ErrorDot />
+            <span>N-am putut crea crew-ul. Verifică netul și mai încearcă.</span>
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Ai primit un cod?</Eyebrow>
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -115,36 +154,12 @@ export default function CrewHome() {
             Intră
           </SecondaryButton>
         </form>
-        {codeError && <p className="text-[13px] text-white/65">Codul are 6 caractere, de exemplu ABC234.</p>}
-      </section>
-
-      <section className="space-y-3">
-        <Eyebrow>Crew nou</Eyebrow>
-        <input
-          className="field"
-          value={name}
-          maxLength={32}
-          placeholder="Numele crew-ului (opțional)"
-          aria-label="Numele crew-ului"
-          onChange={(e) => setName(e.target.value)}
-        />
-        {status === "not_ready" && (
-          <div role="alert" className="rise edge rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
-            <p className="font-semibold">Crew-urile pornesc în curând.</p>
-            <p className="mt-1 text-white/65">Până atunci, vezi cum arată unul în crew-ul demo.</p>
-          </div>
-        )}
-        {status === "error" && (
-          <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
-            <ErrorDot />
-            <span>N-am putut crea crew-ul. Verifică netul și mai încearcă.</span>
-          </p>
-        )}
+        {codeError && <p className="text-[15px] text-white/65">Codul are 6 caractere, de exemplu ABC234.</p>}
       </section>
 
       <Link
         href={`/crew/${DEMO_CREW_CODE}`}
-        className="press flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65 underline decoration-white/30 underline-offset-4"
+        className="press flex min-h-11 items-center justify-center text-[15px] font-semibold text-white/65 underline decoration-white/30 underline-offset-4"
       >
         Vezi un crew demo
       </Link>

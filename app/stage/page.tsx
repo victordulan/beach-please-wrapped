@@ -188,19 +188,35 @@ export default function StagePage() {
 
   const topList = (heading: string) => (
     <div>
-      <h2 className="mb-3 text-[clamp(1rem,1.9vw,1.5rem)] font-bold tracking-widest text-[#A9A6C0] uppercase">{heading}</h2>
-      <ol className="space-y-2">
-        {leaders.length === 0 && <li className="text-[clamp(1rem,1.9vw,1.5rem)] text-[#6B6584]">Încă nimeni în pit.</li>}
-        {leaders.map((l, i) => (
-          <li key={l.deviceId} className="flex items-baseline justify-between gap-3 rounded-2xl bg-[#0B1B45] px-[clamp(0.75rem,1.5vw,1.25rem)] py-[clamp(0.4rem,0.9vw,0.75rem)]">
-            <span className="min-w-0 truncate text-[clamp(1.1rem,2.3vw,1.875rem)] font-bold">
-              {i + 1}. {l.nickname}
-            </span>
-            <span className={`shrink-0 text-[clamp(1.75rem,3.8vw,3rem)] font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`} style={DISPLAY}>
-              {l.best}
-            </span>
-          </li>
-        ))}
+      <h2 className="mb-2 text-[clamp(1rem,1.7vw,1.35rem)] font-semibold text-white/65">{heading}</h2>
+      <ol>
+        {leaders.length === 0 && <li className="text-[clamp(1rem,1.9vw,1.5rem)] text-white/45">Încă nimeni în pit.</li>}
+        {leaders.map((l, i) =>
+          i === 0 ? (
+            <li
+              key={l.deviceId}
+              className="mb-1 flex items-baseline justify-between gap-3 rounded-[22px] bg-[#0B1B45] px-[clamp(0.9rem,1.8vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.9rem)] shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)]"
+            >
+              <span className="min-w-0 truncate text-[clamp(1.3rem,2.8vw,2.25rem)] font-bold">{l.nickname}</span>
+              <span className="shrink-0 text-[clamp(2.25rem,5vw,4rem)] leading-none font-black text-[#73F94C] tabular-nums" style={DISPLAY}>
+                {l.best}
+              </span>
+            </li>
+          ) : (
+            <li
+              key={l.deviceId}
+              className="flex items-baseline justify-between gap-3 border-t border-white/[0.09] px-[clamp(0.9rem,1.8vw,1.5rem)] py-[clamp(0.3rem,0.7vw,0.55rem)]"
+            >
+              <span className="min-w-0 truncate text-[clamp(1rem,2vw,1.6rem)] font-semibold text-white/85">
+                <span className="mr-2 text-white/45 tabular-nums">{i + 1}</span>
+                {l.nickname}
+              </span>
+              <span className="shrink-0 text-[clamp(1.5rem,3vw,2.4rem)] font-black tabular-nums" style={DISPLAY}>
+                {l.best}
+              </span>
+            </li>
+          ),
+        )}
       </ol>
     </div>
   );
@@ -225,8 +241,7 @@ export default function StagePage() {
           <span className="font-bold text-white">{online}</span> în pit acum
           {totalPit !== null && totalPit > 0 && (
             <>
-              {" "}
-              · <span className="font-bold text-white">{totalPit}</span> au intrat în total
+              , <span className="font-bold text-white">{totalPit}</span> au intrat de la început
             </>
           )}
         </p>
@@ -243,11 +258,11 @@ export default function StagePage() {
             </p>
             <div className="mt-[2vh] flex w-full items-center justify-center gap-[3vw]">
               <div className="w-[30vw]">
-                <p className="text-[3.4vh] font-bold tracking-widest text-[#FD7FD2] uppercase">Energia sălii</p>
+                <p className="text-[3vh] font-semibold text-white/65">Energia sălii</p>
                 <Gauge value={crowd.avg} className="max-w-[30vw]" />
               </div>
               <div className="text-left">
-                <p className="text-[3.4vh] font-bold tracking-widest text-[#A9A6C0] uppercase">Recordul sălii</p>
+                <p className="text-[3vh] font-semibold text-white/65">Recordul sălii</p>
                 <p className="leading-none font-black text-[#73F94C]" style={{ ...DISPLAY, fontSize: "18vh" }}>
                   {record}
                 </p>
@@ -322,11 +337,7 @@ export default function StagePage() {
           </div>
           <div className="flex min-w-0 max-w-[40vw] flex-col gap-[2.5vh]">
             <p className="leading-[0.9] font-black uppercase" style={{ ...DISPLAY, fontSize: "min(9vh, 6vw)" }}>
-              Scanează.
-              <br />
-              <span className="text-[#EE43DF]">Sari.</span>
-              <br />
-              <span className="text-[#73F94C]">Intră în clasament.</span>
+              Scanează, sari și intră în clasament.
             </p>
             {totalPit !== null && totalPit > 0 && (
               <p className="text-[min(3.4vh,2.4vw)] font-bold text-[#A9A6C0]">
@@ -346,11 +357,7 @@ export default function StagePage() {
           </div>
           <div className="flex max-w-[34vw] flex-col gap-[3vh]">
             <p className="leading-[0.9] font-black uppercase" style={{ ...DISPLAY, fontSize: "9vh" }}>
-              Scanează.
-              <br />
-              <span className="text-[#EE43DF]">Sari.</span>
-              <br />
-              <span className="text-[#73F94C]">Intră în clasament.</span>
+              Scanează, sari și intră în clasament.
             </p>
             <p className="text-[3.2vh] font-bold text-[#A9A6C0]">{online} în pit acum</p>
             <div className="origin-top-left scale-90">{topList("Top mosh")}</div>
@@ -364,7 +371,7 @@ export default function StagePage() {
 
       {operator && (
         <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
-          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala · V = vitrina · B = bătălia de crew</p>
+          <p className="font-bold">Operator (O). Tastele: Q pentru QR mare, S pentru sală, V pentru vitrină, B pentru bătălia de crew.</p>
           <select
             value={setId}
             onChange={(e) => setSetId(e.target.value)}
