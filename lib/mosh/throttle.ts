@@ -20,3 +20,12 @@ export function shouldSend(score: number, lastSent: number | null, msSinceLast: 
   if (score < IDLE_MIN && lastSent >= IDLE_MIN) return true; // a coborât sub prag: o dată, ca gauge-ul să scadă
   return msSinceLast >= (score >= IDLE_MIN ? ACTIVE_HEARTBEAT_MS : HEARTBEAT_MS) - JITTER_MS;
 }
+
+/**
+ * Ce scor pleacă la tick-ul de SEND_MS: vârful atins de la ultima trimitere, dacă e un maxim nou al sesiunii,
+ * altfel scorul curent. Altfel un vârf de o clipă între două tick-uri nu ajungea niciodată pe /stage (e2e M2).
+ */
+export function scoreToSend(current: number, peakSinceSend: number | null, maxSent: number | null): number {
+  if (peakSinceSend !== null && peakSinceSend > (maxSent ?? -1) && peakSinceSend > current) return peakSinceSend;
+  return current;
+}

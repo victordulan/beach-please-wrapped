@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVE_HEARTBEAT_MS, MIN_DELTA, shouldSend } from "@/lib/mosh/throttle";
+import { ACTIVE_HEARTBEAT_MS, MIN_DELTA, scoreToSend, shouldSend } from "@/lib/mosh/throttle";
 
 describe("shouldSend", () => {
   it("trimite când scorul e ≥ 5", () => expect(shouldSend(40, 30, 1000)).toBe(true));
@@ -43,5 +43,20 @@ describe("shouldSend: review coordonator (jitter de interval + vârful nou)", ()
   });
   it("sub maximul trimis, o variație mică nu pleacă", () => {
     expect(shouldSend(95, 96, 1000, 98)).toBe(false);
+  });
+});
+
+// e2e M2: tick-ul de 1 Hz rata vârful telefonului (75 pe telefon, 69 pe /stage)
+describe("scoreToSend: vârful de la ultima trimitere", () => {
+  it("un vârf nou, atins între tick-uri, pleacă în locul scorului curent", () => {
+    expect(scoreToSend(67, 75, 69)).toBe(75);
+  });
+  it("primul mesaj pleacă tot cu vârful", () => expect(scoreToSend(60, 66, null)).toBe(66));
+  it("un vârf sub maximul deja trimis nu înlocuiește scorul curent", () => expect(scoreToSend(40, 70, 75)).toBe(40));
+  it("fără vârf urmărit, pleacă scorul curent", () => expect(scoreToSend(40, null, 10)).toBe(40));
+  it("vârful egal cu maximul trimis nu se retrimite", () => expect(scoreToSend(50, 75, 75)).toBe(50));
+  it("scorul trimis trece de shouldSend (maxim nou)", () => {
+    const sc = scoreToSend(67, 75, 69);
+    expect(shouldSend(sc, 67, 1000, 69)).toBe(true);
   });
 });
