@@ -1,0 +1,156 @@
+{
+  "_note": "Bilete SIMULATE pentru demo (Art. 9.5: date fictive, nu sunt ale nimănui). Scanări inventate la intrarea în scene, fără nume, emailuri sau numere reale de bilet. Textele din `ai` sunt generate cu AI (Claude) din statisticile anonime ale profilului și apar în story cu eticheta de AI (Art. 9.2). Fără nume de festival sau de artiști aici: artiștii vin din program prin ora scanărilor. Fișier L1 (lib/ticketWrapped.ts), nu-l edita.",
+  "simulated": true,
+  "codePrefix": "BP26-",
+  "linkExpires": "2026-12-31T23:59:00+02:00",
+  "codes": {
+    "BP26-J1": "noapte",
+    "BP26-J2": "lista",
+    "BP26-J3": "apus",
+    "BP26-T1": "gard",
+    "BP26-T2": "maraton",
+    "BP26-T3": "weekend",
+    "BP26-T4": "noapte",
+    "BP26-T5": "lista",
+    "BP26-T6": "apus",
+    "BP26-T7": "gard",
+    "BP26-T8": "maraton",
+    "BP26-T9": "weekend",
+    "BP26-T10": "noapte"
+  },
+  "profiles": [
+    {
+      "id": "noapte",
+      "persona": "night_shift",
+      "scans": [
+        { "stageId": "nibiru", "in": "2026-07-09T22:40:00+03:00", "out": "2026-07-10T01:20:00+03:00" },
+        { "stageId": "main", "in": "2026-07-10T22:45:00+03:00", "out": "2026-07-11T00:40:00+03:00" },
+        { "stageId": "essence", "in": "2026-07-11T00:58:00+03:00", "out": "2026-07-11T02:05:00+03:00" },
+        { "stageId": "main", "in": "2026-07-11T02:20:00+03:00", "out": "2026-07-11T05:35:00+03:00" }
+      ],
+      "wristband": { "topUps": 3, "spendByCategory": { "food": 95, "drinks_non_alcoholic": 210, "merch": 0 } },
+      "ai": {
+        "persona": "night_shift",
+        "personaLine": "Ai plecat de la scenă când se deschideau cafenelele. Noaptea a fost a ta.",
+        "captions": {
+          "intro": "Două nopți, aproape zero somn.",
+          "sets": "Majoritatea seturilor tale au început după miezul nopții.",
+          "night": "Ai stat până când scena mare și-a stins luminile.",
+          "mosh": "Ai sărit cât pentru tot rândul din față.",
+          "moments": "Nopțile astea nu încap într-o poză.",
+          "outro": "Ne vedem la anul, tot după miezul nopții."
+        }
+      }
+    },
+    {
+      "id": "lista",
+      "persona": "headliner_hunter",
+      "scans": [
+        { "stageId": "main", "in": "2026-07-09T17:55:00+03:00", "out": "2026-07-09T23:20:00+03:00" },
+        { "stageId": "main", "in": "2026-07-11T19:35:00+03:00", "out": "2026-07-12T00:25:00+03:00" },
+        { "stageId": "main", "in": "2026-07-12T20:35:00+03:00", "out": "2026-07-13T02:05:00+03:00" }
+      ],
+      "wristband": { "topUps": 5, "spendByCategory": { "food": 260, "drinks_non_alcoholic": 120, "merch": 240 } },
+      "ai": {
+        "persona": "headliner_hunter",
+        "personaLine": "Ai bifat scena mare set cu set, ca pe o listă pe care n-ai vrut s-o ratezi.",
+        "captions": {
+          "intro": "Trei zile, o listă lungă de concerte.",
+          "sets": "Aproape toate la scena mare. Tu știi ce vrei.",
+          "night": "Ai ținut-o din apus până după miezul nopții.",
+          "mosh": "Când a venit refrenul, ai fost acolo.",
+          "moments": "Fiecare headliner, bifat.",
+          "outro": "Lineup-ul de la anul? Deja îl aștepți."
+        }
+      }
+    },
+    {
+      "id": "apus",
+      "persona": "sunset_chaser",
+      "scans": [
+        { "stageId": "essence", "in": "2026-07-08T19:25:00+03:00", "out": "2026-07-08T22:25:00+03:00" },
+        { "stageId": "nibiru", "in": "2026-07-09T19:55:00+03:00", "out": "2026-07-09T22:05:00+03:00" },
+        { "stageId": "essence", "in": "2026-07-10T19:50:00+03:00", "out": "2026-07-10T21:25:00+03:00" },
+        { "stageId": "nibiru", "in": "2026-07-11T20:05:00+03:00", "out": "2026-07-11T22:00:00+03:00" },
+        { "stageId": "main", "in": "2026-07-12T20:35:00+03:00", "out": "2026-07-12T22:35:00+03:00" }
+      ],
+      "wristband": { "topUps": 6, "spendByCategory": { "food": 180, "drinks_non_alcoholic": 150, "merch": 310 } },
+      "ai": {
+        "persona": "sunset_chaser",
+        "personaLine": "În fiecare seară, la apus, erai deja în fața scenei.",
+        "captions": {
+          "intro": "Cinci zile, cinci apusuri.",
+          "sets": "Ai prins fiecare apus cu muzică live.",
+          "night": "Din lumina de apus până sub luminile scenei.",
+          "mosh": "Și între apusuri, ai mai și sărit.",
+          "moments": "Cerul portocaliu a fost decorul tău.",
+          "outro": "Apusul de la anul te așteaptă."
+        }
+      }
+    },
+    {
+      "id": "gard",
+      "persona": "front_row_warrior",
+      "scans": [
+        { "stageId": "main", "in": "2026-07-11T21:00:00+03:00", "out": "2026-07-12T00:30:00+03:00" },
+        { "stageId": "main", "in": "2026-07-12T23:00:00+03:00", "out": "2026-07-13T02:00:00+03:00" }
+      ],
+      "wristband": { "topUps": 2, "spendByCategory": { "food": 70, "drinks_non_alcoholic": 60, "merch": 150 } },
+      "ai": {
+        "persona": "front_row_warrior",
+        "personaLine": "Puține seturi, dar fiecare din primele rânduri. Calitate, nu cantitate.",
+        "captions": {
+          "intro": "Două seri, numai scena mare.",
+          "sets": "Ai ales puține seturi și le-ai trăit până la capăt.",
+          "night": "O seară întreagă la scena mare, fără pauză.",
+          "mosh": "La gard se sare altfel.",
+          "moments": "Din față se vede cel mai bine.",
+          "outro": "Locul tău de la gard te așteaptă."
+        }
+      }
+    },
+    {
+      "id": "maraton",
+      "persona": "night_shift",
+      "scans": [
+        { "stageId": "nibiru", "in": "2026-07-11T22:15:00+03:00", "out": "2026-07-12T05:15:00+03:00" },
+        { "stageId": "essence", "in": "2026-07-12T23:05:00+03:00", "out": "2026-07-13T01:25:00+03:00" }
+      ],
+      "wristband": { "topUps": 3, "spendByCategory": { "food": 110, "drinks_non_alcoholic": 190, "merch": 0 } },
+      "ai": {
+        "persona": "night_shift",
+        "personaLine": "Ai stat la arenă până a venit dimineața. Basul a fost cafeaua ta.",
+        "captions": {
+          "intro": "O noapte lungă cât un weekend.",
+          "sets": "Seturi lungi, una după alta, până dimineața.",
+          "night": "Toată noaptea fără să pleci de lângă boxe.",
+          "mosh": "Unde bubuia basul, erai și tu.",
+          "moments": "Răsăritul te-a prins tot acolo.",
+          "outro": "Ne vedem la anul, tot la răsărit."
+        }
+      }
+    },
+    {
+      "id": "weekend",
+      "persona": "headliner_hunter",
+      "scans": [
+        { "stageId": "main", "in": "2026-07-10T17:55:00+03:00", "out": "2026-07-10T22:00:00+03:00" },
+        { "stageId": "essence", "in": "2026-07-11T18:35:00+03:00", "out": "2026-07-11T21:15:00+03:00" },
+        { "stageId": "essence", "in": "2026-07-12T17:20:00+03:00", "out": "2026-07-12T21:25:00+03:00" }
+      ],
+      "wristband": { "topUps": 4, "spendByCategory": { "food": 230, "drinks_non_alcoholic": 90, "merch": 60 } },
+      "ai": {
+        "persona": "headliner_hunter",
+        "personaLine": "Ai venit în weekend și n-ai ratat nimic din ce conta.",
+        "captions": {
+          "intro": "Trei zile pline.",
+          "sets": "Ai început devreme și ai bifat set după set.",
+          "night": "Ai venit devreme și ai prins toată seara.",
+          "mosh": "Ai avut energie și pentru pit.",
+          "moments": "Un weekend cât o vară.",
+          "outro": "La anul, toate cele cinci zile?"
+        }
+      }
+    }
+  ]
+}

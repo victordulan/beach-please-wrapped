@@ -1,0 +1,83 @@
+"use client";
+
+// Codul scris de mână (J1, T4…), pentru cine nu poate scana QR-ul de pe cartonaș sau a ajuns pe un link stricat.
+// Aceleași primitive și clase ca ecranul de alegere din /wrapped (L2 îl poate restiliza odată cu restul).
+import Link from "next/link";
+import { useState } from "react";
+import { AftrLogo } from "@/components/brand/Logo";
+import { ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import { SIMULATED_LABEL } from "@/lib/ticketWrapped";
+
+export default function TicketCodeForm({
+  festivalName,
+  error,
+  onSubmit,
+}: {
+  festivalName: string;
+  error: string;
+  onSubmit: (code: string) => void;
+}) {
+  const [code, setCode] = useState("");
+  return (
+    <Screen className="flex flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-4">
+        <Link href="/" aria-label="Înapoi la început" className="press -m-2 rounded-xl p-2">
+          <AftrLogo height={30} />
+        </Link>
+        <p className="text-[13px] font-semibold text-white/48">{festivalName}</p>
+      </header>
+
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <Eyebrow accent>Wrapped din bilet · {SIMULATED_LABEL}</Eyebrow>
+          <Title poster>Ai un cartonaș?</Title>
+        </div>
+        <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+          Scrie codul de pe el, de exemplu J1. Îți arătăm Wrapped-ul făcut din scanările brățării.{" "}
+          <b className="font-semibold text-white">Fără poze, fără aplicație.</b>
+        </p>
+      </div>
+
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          haptic();
+          onSubmit(code);
+        }}
+      >
+        {error && (
+          <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+            <ErrorDot />
+            <span>{error}</span>
+          </p>
+        )}
+        <label className="block space-y-2">
+          <span className="label">Codul de pe cartonaș</span>
+          <input
+            className="field uppercase tabular-nums"
+            value={code}
+            onChange={(e) => setCode(e.target.value.slice(0, 16))}
+            placeholder="J1"
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            maxLength={16}
+            aria-invalid={error ? true : undefined}
+          />
+        </label>
+        <PrimaryButton type="submit" disabled={!code.trim()}>
+          Vezi Wrapped-ul
+        </PrimaryButton>
+        <Link href="/wrapped" className="press btn btn-quiet">
+          Fă-l din pozele mele
+        </Link>
+        <p className="pt-1 text-[13px] leading-snug text-white/48">
+          Cartonașele sunt bilete simulate pentru demo: datele nu sunt ale nimănui.
+        </p>
+      </form>
+    </Screen>
+  );
+}
