@@ -64,3 +64,17 @@ describe("buildStoryExtras · bara zilei", () => {
     expect(x.day?.first).not.toMatch(/:60$/);
   });
 });
+
+describe("buildStoryExtras · recap (#18)", () => {
+  it("0 poze → fără chip de poze", () => {
+    const x = buildStoryExtras({ ...base, inWindowCount: 0 }, "night_shift", "Demo Fest");
+    expect((x.recap ?? []).some((r) => /poz/.test(r))).toBe(false);
+  });
+  it("1 poză → singular", () => {
+    const x = buildStoryExtras({ ...base, inWindowCount: 1 }, "night_shift", "Demo Fest");
+    expect(x.recap).toContain("1 poză");
+  });
+  it("10 poze → plural", () => {
+    expect(buildStoryExtras(base, "night_shift", "Demo Fest").recap).toContain("10 poze");
+  });
+});
