@@ -65,20 +65,27 @@ function useClock(key: string | null): number {
 }
 
 /** „Telefoane în pit acum”: scorurile din ultimele 7 s (un telefon nemișcat trimite semn de viață la 5 s, ca pe /stage).
- *  Doar cât nu rulează un drop: în timpul drop-ului nu dublăm livrările de scoruri de lângă /stage (limita Supabase Free). */
+ *  Doar cât nu rulează un drop: în timpul drop-ului nu dublăm livrările de scoruri de lângă /stage (limita Supabase Free).
+ *  Reabonarea vine la 3 s după rezultat, ca să nu cadă peste rezultatul sălii trimis tuturor telefoanelor. */
+const PIT_RESUME_MS = 3000;
+
 function usePitCount(on: boolean): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!on) return;
     const seen = new Map<string, number>();
-    const off = onScores((p) => seen.set(p.deviceId, Date.now()));
+    let off: (() => void) | null = null;
+    const wait = window.setTimeout(() => {
+      off = onScores((p) => seen.set(p.deviceId, Date.now()));
+    }, PIT_RESUME_MS);
     const id = window.setInterval(() => {
       const now = Date.now();
       for (const [d, at] of seen) if (now - at > CROWD_ONLINE_MS) seen.delete(d);
       setN(seen.size);
     }, 1000);
     return () => {
-      off();
+      window.clearTimeout(wait);
+      off?.();
       window.clearInterval(id);
     };
   }, [on]);
