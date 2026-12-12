@@ -836,7 +836,10 @@ export function SummaryScene({ slide, c, x }: SceneProps) {
             <div style={{ marginTop: 48 }}>
               <Rise delay={next()} y={30}>{label("Tipul tău")}</Rise>
               <Rise delay={next()} y={60}>
-                <p style={{ ...display(120), color: c.ink, marginTop: 8 }}>{sum.persona.toUpperCase()}</p>
+                {/* maxim 2 rânduri, ca în PNG (drawSummary): un nume lung nu împinge cifrele în footer */}
+                <p style={{ ...display(120), color: c.ink, marginTop: 8, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                  {sum.persona.toUpperCase()}
+                </p>
               </Rise>
             </div>
           )}
