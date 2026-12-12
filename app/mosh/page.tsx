@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
 import { CrewPicker } from "@/components/mosh/CrewPicker";
 import { HeatGauge, heatStep, scoreInk } from "@/components/mosh/HeatGauge";
+import { InAppNote } from "@/components/mosh/InAppNote";
 import { SensorError, type SensorErrorKind } from "@/components/mosh/SensorError";
-import { displayFont, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
+import { BottomBar, displayFont, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
@@ -30,6 +31,7 @@ import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
 import { myCrews } from "@/lib/crew";
+import { pruneCrews } from "@/lib/crewApi";
 import type { CrewTag, NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
@@ -143,6 +145,13 @@ export default function MoshPage() {
     setCrews(mine);
     const savedCrew = localStorage.getItem("bpw.moshCrew") ?? "";
     setTeam(mine.some((c) => c.code === savedCrew) ? savedCrew : "");
+    // #31 §6: crew-urile șterse pe server dispar din picker și fără o vizită pe /crew (eroare de rețea = nu uită nimic)
+    void pruneCrews().then((changed) => {
+      if (!changed) return;
+      const left = myCrews();
+      setCrews(left);
+      setTeam((t) => (left.some((c) => c.code === t) ? t : ""));
+    });
     setSaved(bestMoshPeak()?.score ?? 0);
     return onNowPlaying((p) => {
       songRef.current = p;
@@ -160,6 +169,15 @@ export default function MoshPage() {
 
   // Starea reală a legăturii (live / se conectează / offline): se reface singură după rețea, fundal, canal închis.
   useEffect(() => onRealtimeStatus(setLink), []);
+
+  // Eroarea de senzor stă în pagină, chiar deasupra barei cu butonul (în bară ar acoperi jumătate de iPhone SE):
+  // când apare (refuz pe iPhone, laptop fără senzor), o aducem în ecran. scroll-margin-ul ține cont de bară.
+  const errBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!error) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    errBox.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [error]);
 
   // Handler stabil (aceeași referință la add/removeEventListener); folosește doar ref-uri.
   const onMotion = useRef((e: DeviceMotionEvent) => {
@@ -508,15 +526,21 @@ export default function MoshPage() {
   }
 
   if (phase === "pit") {
+    // Ecranul se potrivește în înălțimea telefonului (h-dvh): instrumentul se micșorează când apar melodia și notele,
+    // ca butoanele să rămână pe ecran și pe un iPhone SE. Cutia instrumentului e container de mărime: lățimea lui =
+    // min(toată lățimea + 1,5rem, 4/3 din înălțimea cutiei), viewBox-ul HeatGauge fiind 4:3.
+    // Telefonul culcat (#31 M3, ecran scund): două coloane, instrumentul în stânga, restul în dreapta. Doar CSS, deci
+    // nimic nu se demontează la rotire: măsurarea și trimiterea scorului merg mai departe.
+    const notes = gapNote || awake === false;
     return (
-      <Screen className="flex flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <Screen className="flex h-dvh flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] [@media(orientation:landscape)_and_(max-height:500px)]:grid [@media(orientation:landscape)_and_(max-height:500px)]:max-w-[56rem] [@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-height:500px)]:grid-rows-[auto_1fr_auto] [@media(orientation:landscape)_and_(max-height:500px)]:gap-x-8 [@media(orientation:landscape)_and_(max-height:500px)]:pr-[max(1.25rem,env(safe-area-inset-right))] [@media(orientation:landscape)_and_(max-height:500px)]:pl-[max(1.25rem,env(safe-area-inset-left))]">
         {/* lumina din margini crește cu scorul (doar umbră, fără mișcare de fundal) */}
         <div
           aria-hidden
           className="pointer-events-none fixed inset-0"
           style={{ boxShadow: `inset 0 0 ${20 + score * 1.6}px ${heat}`, transition: `box-shadow ${scoreEase}` }}
         />
-        <div className="flex min-h-11 items-center justify-between gap-4 text-[15px] font-semibold">
+        <div className="flex min-h-11 shrink-0 items-center justify-between gap-4 text-[15px] font-semibold [@media(orientation:landscape)_and_(max-height:500px)]:col-start-2 [@media(orientation:landscape)_and_(max-height:500px)]:row-start-1">
           <p className="flex items-center gap-2 text-white/65">
             <span
               aria-hidden
@@ -527,44 +551,54 @@ export default function MoshPage() {
           {crewName && <p className="min-w-0 truncate text-white/48">Pentru {crewName}</p>}
         </div>
 
-        <div className="flex flex-1 flex-col justify-center py-4">
-          <HeatGauge value={score} className="-mx-3">
-            <span
-              aria-live="off"
-              className="block leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
-              style={{
-                ...displayNum,
-                fontSize: "46cqw",
-                color: scoreInk(score),
-                textShadow: score >= 85 ? `0 0 40px ${heat}` : "none",
-                transition: `color ${scoreEase}`,
-              }}
-            >
-              {score}
-            </span>
-            <span className="mt-[6cqw] text-[17px] font-semibold text-white/65 tabular-nums">
-              vârf {g.toFixed(1).replace(".", ",")} g
-            </span>
-          </HeatGauge>
-          {song && (
-            <p className="mt-6 text-center">
-              <span className="block truncate text-[20px] font-semibold tracking-[-0.01em]">
-                <span aria-hidden className="mr-2 text-[#FD7FD2]">
-                  ♪
-                </span>
-                {song.title}
+        <div className="@container flex min-h-0 flex-1 flex-col justify-center py-4 [@media(orientation:landscape)_and_(max-height:500px)]:contents">
+          <div className="flex min-h-36 shrink basis-[calc(75cqw+1.125rem)] items-center justify-center [container-type:size] [@media(orientation:landscape)_and_(max-height:500px)]:col-start-1 [@media(orientation:landscape)_and_(max-height:500px)]:row-[1/4] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-0">
+            <HeatGauge value={score} className="w-[min(100cqw+1.5rem,133.33cqh)] shrink-0">
+              <span
+                aria-live="off"
+                className="block leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
+                style={{
+                  ...displayNum,
+                  fontSize: "46cqw",
+                  color: scoreInk(score),
+                  textShadow: score >= 85 ? `0 0 40px ${heat}` : "none",
+                  transition: `color ${scoreEase}`,
+                }}
+              >
+                {score}
               </span>
-              <span className="mt-0.5 block truncate text-[15px] text-white/65">{song.artist}</span>
-            </p>
-          )}
-          {gapNote && (
-            <p role="status" className="mx-auto mt-4 max-w-[34ch] text-center text-[13px] leading-snug text-pretty text-white/48">
-              {gapNote}
-            </p>
+              <span className="mt-[6cqw] text-[17px] font-semibold text-white/65 tabular-nums">
+                vârf {g.toFixed(1).replace(".", ",")} g
+              </span>
+            </HeatGauge>
+          </div>
+          {(song || notes) && (
+            <div className="mt-5 shrink-0 space-y-3 text-center [@media(orientation:landscape)_and_(max-height:500px)]:col-start-2 [@media(orientation:landscape)_and_(max-height:500px)]:row-start-2 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:self-center">
+              {song && (
+                <p>
+                  <span className="block truncate text-[20px] font-semibold tracking-[-0.01em]">
+                    <span aria-hidden className="mr-2 text-[#FD7FD2]">
+                      ♪
+                    </span>
+                    {song.title}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[15px] text-white/65">{song.artist}</span>
+                </p>
+              )}
+              {notes && (
+                <div className="mx-auto max-w-[34ch] space-y-2 text-[13px] leading-snug text-pretty text-white/48">
+                  {gapNote && <p role="status">{gapNote}</p>}
+                  {/* #31 M4: și în mână, nu doar în buzunar; `awake` e false doar pentru lock-ul curent (refuz sau eliberat) */}
+                  {awake === false && (
+                    <p>Ecranul se poate stinge singur: atinge-l din când în când sau pune Blocare automată pe Niciodată.</p>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
-        <div className="space-y-1">
+        <div className="shrink-0 space-y-1 [@media(orientation:landscape)_and_(max-height:500px)]:col-start-2 [@media(orientation:landscape)_and_(max-height:500px)]:row-start-3">
           <button
             type="button"
             onClick={enterPocket}
@@ -591,7 +625,13 @@ export default function MoshPage() {
       </p>
     </header>
   );
-  const sensorError = error && <SensorError kind={error} />;
+  // în pagină, nu în bară; scroll-mb = bara de jos + aer, ca scrollIntoView s-o lase deasupra barei
+  const sensorError = (barMargin: string) =>
+    error && (
+      <div ref={errBox} className={barMargin}>
+        <SensorError kind={error} />
+      </div>
+    );
 
   if (phase === "done" && result) {
     const hasRecord = !!best && best.score > 0;
@@ -606,14 +646,23 @@ export default function MoshPage() {
       ...(longest > 0 ? [["Cel mai lung mosh", `${longest} s`] as [string, string]] : []),
       ["Valuri", String(st.waves)],
     ];
+    const note = hasRecord && shareNote?.of === best ? shareNote.text : null;
+    // #28: „Distribuie scorul” și „Încă o dată” stau în bara de jos, vizibile fără scroll (la 390×664 erau la 683 px).
+    // Padding-ul de jos = înălțimea barei (2 butoane, plus nota de share când apare) + aer.
+    const pad = !hasRecord
+      ? "pb-[calc(7rem+env(safe-area-inset-bottom))]"
+      : note
+        ? "pb-[calc(14.5rem+env(safe-area-inset-bottom))]"
+        : "pb-[calc(10.5rem+env(safe-area-inset-bottom))]";
     return (
-      <Screen className="flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <Screen className={`flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] ${pad}`}>
         {header}
         <Title className="rise">
           {result.newRecord ? "Record nou" : hasRecord ? "Recordul tău" : "N-am prins mișcare"}
         </Title>
 
-        <HeatGauge value={big} className="rise -mx-1" label={`${big} din 100`}>
+        {/* 60svh: pe telefonul culcat cifra rămâne deasupra barei; în portret nu schimbă nimic (≥ 600 px înălțime) */}
+        <HeatGauge value={big} className="rise w-[min(100%+0.5rem,60svh)] self-center" label={`${big} din 100`}>
           <span
             className="block leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
             style={{ ...displayNum, fontSize: "40cqw", color: scoreInk(big) }}
@@ -650,23 +699,12 @@ export default function MoshPage() {
           {gaps && <p className="border-t border-white/[0.09] py-3 text-[13px] leading-snug text-white/48">{gaps}</p>}
         </section>
 
-        <div className="space-y-3">
-          {sensorError}
-          {hasRecord ? (
-            <>
-              <PrimaryButton onClick={onShareScore} disabled={!cardFiles} aria-busy={!cardFiles}>
-                Distribuie scorul
-              </PrimaryButton>
-              {shareNote?.of === best && (
-                <p role="status" className="text-center text-[13px] text-white/65">
-                  {shareNote.text}
-                </p>
-              )}
-              <SecondaryButton onClick={enterPit}>Încă o dată</SecondaryButton>
-            </>
-          ) : (
-            <PrimaryButton onClick={enterPit}>Încă o dată</PrimaryButton>
-          )}
+        {sensorError(
+          hasRecord
+            ? "scroll-mb-[calc(10.5rem+env(safe-area-inset-bottom))]"
+            : "scroll-mb-[calc(7rem+env(safe-area-inset-bottom))]",
+        )}
+        <div className="-mt-2 space-y-1">
           <button
             type="button"
             onClick={() => {
@@ -679,23 +717,64 @@ export default function MoshPage() {
           </button>
           {hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
         </div>
+
+        <BottomBar>
+          {/* telefonul culcat: cele două butoane unul lângă altul, ca bara să ia un singur rând */}
+          <div className="space-y-3 [@media(orientation:landscape)_and_(max-height:500px)]:grid [@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-height:500px)]:gap-3 [@media(orientation:landscape)_and_(max-height:500px)]:space-y-0">
+            {hasRecord ? (
+              <>
+                <PrimaryButton
+                  onClick={onShareScore}
+                  disabled={!cardFiles}
+                  aria-busy={!cardFiles}
+                  className="whitespace-nowrap [@media(orientation:landscape)_and_(max-height:500px)]:px-3"
+                >
+                  Distribuie scorul
+                </PrimaryButton>
+                {note && (
+                  <p
+                    role="status"
+                    className="text-center text-[13px] leading-snug text-pretty text-white/65 [@media(orientation:landscape)_and_(max-height:500px)]:order-last [@media(orientation:landscape)_and_(max-height:500px)]:col-span-2"
+                  >
+                    {note}
+                  </p>
+                )}
+                <SecondaryButton
+                  onClick={enterPit}
+                  className="whitespace-nowrap [@media(orientation:landscape)_and_(max-height:500px)]:px-3"
+                >
+                  Încă o dată
+                </SecondaryButton>
+              </>
+            ) : (
+              <PrimaryButton onClick={enterPit} className="[@media(orientation:landscape)_and_(max-height:500px)]:col-span-2">
+                Încă o dată
+              </PrimaryButton>
+            )}
+          </div>
+        </BottomBar>
       </Screen>
     );
   }
 
   // Înainte de pit: instrumentul e eroul. Scala întreagă, de la rece la maxim, cu recordul tău marcat pe ea.
+  // #28/#31 M1: „Intru în pit” stă în bara de jos, deci e pe ecran din prima (jurații vin din QR pe iPhone cu barele
+  // Safari vizibile: 390×664, SE 375×548). Instrumentul are cel mult 37% din înălțime (svh: nu sare când se strâng
+  // barele), ca la 390×664 și 360×672 să se vadă întreg și câmpul de nume; nota cu buzunarul stă după formular.
+  // Padding-ul de jos = bara + aer, ca numele și crew-ul să nu rămână sub ea.
   const record = best?.score ?? saved;
   return (
-    <Screen className="flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <Screen className="flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] [@media(max-height:700px)]:gap-4">
       {header}
       <Title>Cât de tare sari?</Title>
+      <InAppNote />
 
       <HeatGauge
         value={null}
         marker={record || null}
         ticks
         intro
-        className="-mx-1"
+        className="w-[min(100%+0.5rem,37svh)] self-center [@media(orientation:landscape)_and_(max-height:500px)]:w-60"
         label={record ? `Scala de la 0 la 100. Recordul tău: ${record}.` : "Scala de la 0 la 100."}
       >
         {record ? (
@@ -715,15 +794,10 @@ export default function MoshPage() {
         )}
       </HeatGauge>
 
-      <div className="space-y-2">
-        <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
-          Ține telefonul în mână, cu ecranul aprins, și sari. Peste 50 e mosh, peste 70 e un val. Scorul tău apare live
-          pe ecranul mare.
-        </p>
-        <p className="text-[15px] leading-[1.4] text-pretty text-white/48">
-          Merge și cu telefonul în buzunar: ecranul rămâne aprins, noi măsurăm.
-        </p>
-      </div>
+      <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+        Ține telefonul în mână, cu ecranul aprins, și sari. Peste 50 e mosh, peste 70 e un val. Scorul tău apare live pe
+        ecranul mare.
+      </p>
 
       <div className="space-y-4">
         <label className="block">
@@ -752,9 +826,15 @@ export default function MoshPage() {
             }}
           />
         )}
-        {sensorError}
-        <PrimaryButton onClick={enterPit}>Intru în pit</PrimaryButton>
       </div>
+      <p className="text-[15px] leading-[1.4] text-pretty text-white/48">
+        Merge și cu telefonul în buzunar: ecranul rămâne aprins, noi măsurăm.
+      </p>
+      {sensorError("scroll-mb-[calc(7rem+env(safe-area-inset-bottom))]")}
+
+      <BottomBar>
+        <PrimaryButton onClick={enterPit}>Intru în pit</PrimaryButton>
+      </BottomBar>
     </Screen>
   );
 }

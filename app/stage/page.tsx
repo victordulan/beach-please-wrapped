@@ -8,6 +8,7 @@ import { CROWD_LIVE_MS, CROWD_ONLINE_MS, crowdStats, hypeStep, INITIAL_HYPE, INI
 import { eventCounts } from "@/lib/events";
 import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
+import { browserStorage, loadBoard, nightKey, saveBoard, type StageLeader, topLeaders } from "@/lib/stageBoard";
 import type { MoshBroadcast, NowPlaying } from "@/lib/types";
 
 // Seturile cu setlist cunoscut (din data/), pentru operator: alege setul, apoi apasă melodia.
@@ -19,9 +20,19 @@ const hhmm = (iso: string) => iso.slice(11, 16);
 
 const LIVE_MS = CROWD_LIVE_MS; // gauge = maximul din ultimele 3,5 s (heartbeat ~2 s + jitter, #16)
 const ONLINE_MS = CROWD_ONLINE_MS; // „în pit acum” + sala (#23): telefoanele nemișcate trimit un semn de viață la 5 s
-const REBROADCAST_MS = 15000; // telefoanele care intră târziu află melodia; fiecare retrimitere ajunge la toate telefoanele și se numără la limita Supabase Free
+// #30: un jurat intrat târziu află melodia (sau că s-a oprit) în cel mult 5 s. Fiecare retrimitere ajunge la fiecare
+// telefon abonat și se numără la limita Supabase Free: la 30 de telefoane ~6 mesaje/s, din 100/s.
+const REBROADCAST_MS = 5000;
+const SAVE_MS = 1000; // #29: topul se scrie în localStorage cel mult o dată pe secundă (și imediat la „ascunde” / „Reset top”)
 
-type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
+type Leader = StageLeader;
+
+/** #29: topul, recordul și ascunșii nopții, în localStorage-ul laptopului. Nu aruncă. Întoarce momentul scrierii. */
+function persist(board: Map<string, Leader>, hidden: Set<string>, record: number): number {
+  const now = Date.now();
+  saveBoard(browserStorage(), { leaders: [...board.values()], record, hidden: [...hidden] }, now);
+  return now;
+}
 
 const DISPLAY = { fontFamily: "var(--font-display)", fontStretch: "62%" } as const;
 
@@ -93,22 +104,48 @@ export default function StagePage() {
   // receivedAt = ceasul laptopului; ceasul telefonului (p.at) poate fi decalat
   const recent = useRef<Map<string, MoshBroadcast & { receivedAt: number }>>(new Map());
   const board = useRef<Map<string, Leader>>(new Map());
-  const hidden = useRef<Set<string>>(new Set()); // ascunși de operator: nu mai apar până la reîncărcare
+  const hidden = useRef<Set<string>>(new Set()); // ascunși de operator: nu mai apar toată noaptea, nici după reload
   const songRef = useRef<NowPlaying | null>(null);
+  // #29: noaptea tablei de acum; dirty = s-a schimbat ceva de la ultima scriere în localStorage
+  const night = useRef("");
+  const dirty = useRef(false);
+  const savedAt = useRef(0);
 
   useEffect(() => {
+    // #29: reload-ul nu mai golește topul. Întâi tabla salvată a nopții, apoi scorurile noi peste ea.
+    const saved = loadBoard(browserStorage(), Date.now());
+    night.current = nightKey(Date.now());
+    board.current = new Map(saved.leaders.map((l) => [l.deviceId, { ...l }]));
+    hidden.current = new Set(saved.hidden);
+    recordRef.current = saved.record;
+    const saveNow = () => {
+      dirty.current = false;
+      savedAt.current = persist(board.current, hidden.current, recordRef.current);
+    };
     const off = onScores((p) => {
       if (hidden.current.has(p.deviceId)) return;
       recent.current.set(p.deviceId, { ...p, receivedAt: Date.now() });
       const prev = board.current.get(p.deviceId);
       if (!prev || p.score > prev.best) {
         board.current.set(p.deviceId, { deviceId: p.deviceId, nickname: p.nickname, best: p.score, song: songRef.current });
+        dirty.current = true;
       } else if (prev.nickname !== p.nickname) {
         prev.nickname = p.nickname;
+        dirty.current = true;
       }
     });
     const tick = window.setInterval(() => {
       const now = Date.now();
+      const nk = nightKey(now);
+      if (nk !== night.current) {
+        // 08:00: începe noaptea următoare, cu tabla goală (ca după un reload a doua zi)
+        night.current = nk;
+        board.current.clear();
+        hidden.current.clear();
+        recordRef.current = 0;
+        hype.current = INITIAL_HYPE;
+        dirty.current = true;
+      }
       let max = 0;
       let n = 0;
       for (const [id, p] of recent.current) {
@@ -128,16 +165,23 @@ export default function StagePage() {
       setCrowd(c);
       if (c.avg > recordRef.current && c.live > 0) {
         recordRef.current = nextRecord(recordRef.current, c.avg);
-        setRecord(recordRef.current);
+        dirty.current = true;
       }
+      setRecord(recordRef.current); // și recordul încărcat din localStorage (același număr = fără re-randare)
       const h = hypeStep(hype.current, c.avg, now);
       hype.current = h.state;
       if (h.fire) setHypeAt(now);
-      setLeaders([...board.current.values()].sort((a, b) => b.best - a.best).slice(0, 5));
+      setLeaders(topLeaders(board.current.values()));
+      if (dirty.current && now - savedAt.current >= SAVE_MS) saveNow();
     }, 150);
+    // null = oprit (#29, #31 §1): un telefon care a pierdut „Oprește” golește melodia la următoarea retrimitere
     const rebroadcast = window.setInterval(() => {
-      if (songRef.current) publishNowPlaying(songRef.current);
+      publishNowPlaying(songRef.current);
     }, REBROADCAST_MS);
+    const onHide = () => {
+      if (dirty.current) saveNow();
+    };
+    window.addEventListener("pagehide", onHide);
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
@@ -159,33 +203,46 @@ export default function StagePage() {
       clearInterval(tick);
       clearInterval(rebroadcast);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pagehide", onHide);
+      onHide();
     };
   }, []);
 
   function setNowPlaying(p: NowPlaying | null) {
     songRef.current = p;
     setSong(p);
-    if (p) publishNowPlaying(p);
+    publishNowPlaying(p); // null = „Oprește”: pleacă și oprirea, nu doar melodia (#29, #31 §1)
+  }
+
+  // operatorul: scrierea în localStorage e imediată, nu așteaptă tick-ul
+  function saveBoardNow() {
+    dirty.current = false;
+    savedAt.current = persist(board.current, hidden.current, recordRef.current);
   }
 
   function hideLeader(id: string) {
     hidden.current.add(id);
     board.current.delete(id);
     recent.current.delete(id);
-    setLeaders([...board.current.values()].sort((a, b) => b.best - a.best).slice(0, 5));
+    setLeaders(topLeaders(board.current.values()));
+    saveBoardNow();
   }
 
-  function resetBoard() {
+  function resetTop() {
     board.current.clear();
     recent.current.clear();
     setLeaders([]);
     recordRef.current = 0;
     hype.current = INITIAL_HYPE;
     setRecord(0);
+    // ca resetBoard() din lib/stageBoard: topul și recordul se golesc și în localStorage (#29), ascunșii rămân ascunși
+    saveBoardNow();
   }
 
   const mosh = gauge >= 90;
 
+  // #28: rândurile au leading-none: cu line-height 1,5 topul plin (5 lideri) împingea QR-ul sub 720 px.
+  // Poreclele rămân la leading-tight, altfel truncate taie codițele (g, j, y); înălțimea rândului o dă cifra.
   const topList = (heading: string) => (
     <div>
       <h2 className="mb-2 text-[clamp(1rem,1.7vw,1.35rem)] font-semibold text-white/65">{heading}</h2>
@@ -195,9 +252,9 @@ export default function StagePage() {
           i === 0 ? (
             <li
               key={l.deviceId}
-              className="mb-1 flex items-baseline justify-between gap-3 rounded-[22px] bg-[#0B1B45] px-[clamp(0.9rem,1.8vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.9rem)] shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)]"
+              className="mb-1 flex items-baseline justify-between gap-3 rounded-[22px] bg-[#0B1B45] px-[clamp(0.9rem,1.8vw,1.5rem)] py-[clamp(0.5rem,1.1vw,0.9rem)] leading-none shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)]"
             >
-              <span className="min-w-0 truncate text-[clamp(1.3rem,2.8vw,2.25rem)] font-bold">{l.nickname}</span>
+              <span className="min-w-0 truncate text-[clamp(1.3rem,2.8vw,2.25rem)] leading-tight font-bold">{l.nickname}</span>
               <span className="shrink-0 text-[clamp(2.25rem,5vw,4rem)] leading-none font-black text-[#73F94C] tabular-nums" style={DISPLAY}>
                 {l.best}
               </span>
@@ -205,9 +262,9 @@ export default function StagePage() {
           ) : (
             <li
               key={l.deviceId}
-              className="flex items-baseline justify-between gap-3 border-t border-white/[0.09] px-[clamp(0.9rem,1.8vw,1.5rem)] py-[clamp(0.3rem,0.7vw,0.55rem)]"
+              className="flex items-baseline justify-between gap-3 border-t border-white/[0.09] px-[clamp(0.9rem,1.8vw,1.5rem)] py-[clamp(0.3rem,0.7vw,0.55rem)] leading-none"
             >
-              <span className="min-w-0 truncate text-[clamp(1rem,2vw,1.6rem)] font-semibold text-white/85">
+              <span className="min-w-0 truncate text-[clamp(1rem,2vw,1.6rem)] leading-tight font-semibold text-white/85">
                 <span className="mr-2 text-white/45 tabular-nums">{i + 1}</span>
                 {l.nickname}
               </span>
@@ -223,7 +280,8 @@ export default function StagePage() {
 
   return (
     <main
-      className="relative flex min-h-dvh flex-col overflow-hidden p-[clamp(1rem,2.5vw,2rem)] text-white"
+      // #28: h-dvh, nu min-h-dvh: proiectorul (1280×720, 800×450) nu are voie să facă scroll, nici cu topul plin
+      className="relative flex h-dvh flex-col overflow-hidden p-[clamp(1rem,2.5vw,2rem)] text-white"
       style={{
         background:
           "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.55) 0%, rgba(238,67,223,0) 45%), radial-gradient(circle at 10% 95%, rgba(115,249,76,0.22) 0%, rgba(115,249,76,0) 40%), #001030",
@@ -247,7 +305,8 @@ export default function StagePage() {
         </p>
       </header>
 
-      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-[clamp(1rem,3vw,2.5rem)]">
+      {/* rândul are exact înălțimea rămasă: pe un ecran mai mic se micșorează gauge-ul și se taie topul, QR-ul rămâne întreg */}
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)] items-center gap-[clamp(1rem,3vw,2.5rem)]">
         {sala ? (
           <div className="flex flex-col items-center gap-[1vh] text-center">
             <p className="leading-[0.85] font-black text-[#73F94C] tabular-nums" style={{ ...DISPLAY, fontSize: "min(26vh, 18vw)" }}>
@@ -270,14 +329,15 @@ export default function StagePage() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center">
-            <Gauge value={gauge} />
-            <div className={`mt-4 h-[clamp(3.5rem,7vw,6rem)] text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
+          <div className="flex min-h-0 flex-col items-center justify-center self-stretch">
+            <Gauge value={gauge} className="min-h-0 max-w-[56vw]" />
+            <div className={`mt-4 h-[clamp(3.5rem,7vw,6rem)] shrink-0 text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
               <p className="animate-pulse text-[clamp(3.5rem,7vw,6rem)] font-black text-[#73F94C] uppercase" style={DISPLAY}>
                 Mosh!
               </p>
             </div>
-            <p className="mt-2 text-center text-[clamp(1.25rem,2.8vw,2.25rem)]">
+            {/* un singur rând: un titlu lung pe două rânduri împingea pagina peste 720 px */}
+            <p className="mt-2 max-w-full shrink-0 truncate text-center text-[clamp(1.25rem,2.8vw,2.25rem)]">
               {song ? (
                 <>
                   ♪ {song.title} <span className="text-[#A9A6C0]">· {song.artist}</span>
@@ -289,9 +349,9 @@ export default function StagePage() {
           </div>
         )}
 
-        <aside className="flex w-[min(30rem,36vw)] min-w-0 flex-col gap-[clamp(1rem,2.5vw,2rem)]">
-          {topList("Top mosh")}
-          <div className="flex items-center gap-4">
+        <aside className="flex max-h-full min-h-0 w-[min(30rem,36vw)] min-w-0 flex-col gap-[clamp(1rem,2.5vw,2rem)]">
+          <div className="min-h-0 overflow-hidden">{topList("Top mosh")}</div>
+          <div className="flex shrink-0 items-center gap-4">
             <Qr path="/mosh" size={180} className="h-auto w-[clamp(96px,14vw,180px)] shrink-0" />
             <p className="text-[clamp(1.1rem,2.3vw,1.875rem)] leading-tight font-bold">
               Scanează și
@@ -304,7 +364,7 @@ export default function StagePage() {
 
       {/* „SALA FACE MOSH!": flash pe tot ecranul, CSS pur (nu blochează randarea), repornit la fiecare trecere peste 70 */}
       {hypeAt > 0 && (
-        <div key={hypeAt} className="stage-hype pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+        <div key={hypeAt} className="stage-hype pointer-events-none fixed inset-0 z-30 flex items-center justify-center">
           <p className="text-center leading-none font-black text-[#001030] uppercase" style={{ ...DISPLAY, fontSize: "16vw" }}>
             Sala face mosh!
           </p>
@@ -320,9 +380,10 @@ export default function StagePage() {
         @keyframes stageHypeText { 0% { transform: scale(1.6); } 30% { transform: scale(1); } 100% { transform: scale(1.04); } }
       `}</style>
 
+      {/* overlay-urile sunt fixed: acoperă exact ecranul, oricât ar crește pagina de dedesubt (#28) */}
       {battle && (
         <div
-          className="absolute inset-0 z-[38]"
+          className="fixed inset-0 z-[38]"
           style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.28) 0%, rgba(238,67,223,0) 45%), #001030" }}
         >
           <CrewBattle />
@@ -331,7 +392,7 @@ export default function StagePage() {
 
       {/* V / 20 s fără telefoane: vitrina, magnet pentru cine trece pe lângă masă (issue #20) */}
       {vitrina && !qrFull && !battle && (
-        <div className="absolute inset-0 z-[35] flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]" style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.45) 0%, rgba(238,67,223,0) 45%), #001030" }}>
+        <div className="fixed inset-0 z-[35] flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]" style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.45) 0%, rgba(238,67,223,0) 45%), #001030" }}>
           <div className="stage-qr-pulse shrink-0 rounded-[3vh] bg-white p-[2vh]">
             <Qr path="/mosh" size={1000} className="block h-[min(66vh,46vw)] w-[min(66vh,46vw)] rounded-none" />
           </div>
@@ -351,7 +412,7 @@ export default function StagePage() {
 
       {/* Q: QR pe tot ecranul, scanabil din spatele sălii (≥ 60% din înălțime) */}
       {qrFull && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]">
+        <div className="fixed inset-0 z-40 flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]">
           <div className="rounded-[3vh] bg-white p-[2vh]">
             <Qr path="/mosh" size={1000} className="block h-[72vh] w-[72vh] rounded-none" />
           </div>
@@ -369,8 +430,9 @@ export default function StagePage() {
         <p className="absolute bottom-3 left-8 text-sm text-yellow-400">Lipsesc cheile Supabase: ecranul nu primește scoruri.</p>
       )}
 
+      {/* z-50: panoul operatorului stă peste bătălie (B), vitrină și QR-ul mare (#28); pe ecran mic face scroll în el */}
       {operator && (
-        <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
+        <div className="fixed right-6 bottom-6 z-50 max-h-[calc(100dvh-3rem)] w-96 space-y-2 overflow-y-auto rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
           <p className="font-bold">Operator (O). Tastele: Q pentru QR mare, S pentru sală, V pentru vitrină, B pentru bătălia de crew.</p>
           <select
             value={setId}
@@ -424,7 +486,7 @@ export default function StagePage() {
             <button onClick={() => setNowPlaying(null)} className="rounded bg-zinc-700 p-2">
               Oprește
             </button>
-            <button onClick={resetBoard} className="rounded bg-zinc-700 p-2">
+            <button onClick={resetTop} className="rounded bg-zinc-700 p-2">
               Reset top
             </button>
           </div>

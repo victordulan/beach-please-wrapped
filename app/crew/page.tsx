@@ -74,9 +74,15 @@ export default function CrewHome() {
 
       <div className="space-y-6">
         <Title>Crew-ul tău</Title>
-        <figure>
-          <figcaption className="sr-only">
-            Exemplu: tu și un prieten, pe aceeași noapte de festival. Seturile la care ați fost amândoi se aprind.
+        <figure className="space-y-3">
+          {/* #28: „exemplu” vizibil (nu doar pentru cititorul de ecran), ca eticheta „Date demo” de pe crew-ul demo */}
+          <figcaption className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-white/48">
+            <span className="inline-flex h-6 items-center rounded-full px-2.5 font-semibold text-[#FD7FD2] shadow-[inset_0_0_0_1px_rgb(253_127_210/0.45)]">
+              Exemplu<span className="sr-only">:</span>
+            </span>
+            <span>
+              Tu și un prieten, pe aceeași noapte<span className="sr-only">. Seturile la care ați fost amândoi se aprind.</span>
+            </span>
           </figcaption>
           <Tracks
             axis={EX_AXIS}

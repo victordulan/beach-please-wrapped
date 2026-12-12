@@ -25,7 +25,7 @@ vi.mock("@anthropic-ai/sdk/helpers/beta/zod", () => ({
 import { POST } from "@/app/api/crew-awards/route";
 import { fetchCrewAwards } from "@/lib/ai/crewAwardsClient";
 import { CrewAwardsRequest } from "@/lib/ai/crewAwardsSchema";
-import { toAwardStats, withDemoNominee } from "@/lib/crewAwards";
+import { type AwardStats, toAwardStats, withDemoNominee } from "@/lib/crewAwards";
 import { demoCrewData } from "@/lib/crewDemo";
 import demoCrew from "@/data/crew-demo.json";
 
@@ -176,6 +176,60 @@ describe("POST /api/crew-awards", () => {
     const res = await post(body());
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ awards: [], dropped: 0 });
+  });
+});
+
+// Costul (coordonator, punctul 2): un script care rotește IP-ul și deviceId-ul nu trece de bugetul instanței.
+describe("POST /api/crew-awards: limitele de cost", () => {
+  it("bugetul pe minut: a 16-a cerere, de pe IP-uri și telefoane diferite → 429 JSON, fără apel la Claude; telefonul cade pe premiile locale", async () => {
+    for (let i = 0; i < 15; i++) expect((await post(body(STATS, `rot-${i}`))).status).toBe(200);
+    const res = await post(body(STATS, "rot-15"));
+    await expectJsonError(res, 429, "rate_limited");
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(create).toHaveBeenCalledTimes(15);
+    // clientul real, legat direct de rută: 429 → null → CrewAwards rămâne pe premiile calculate pe telefon
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      POST(new Request(`http://localhost${url}`, { ...init, headers: { ...(init.headers as Record<string, string>), "x-forwarded-for": freshIp() } })),
+    );
+    expect(await fetchCrewAwards(STATS as unknown as AwardStats)).toBeNull();
+    expect(create).toHaveBeenCalledTimes(15);
+  });
+
+  it("plasa pe IP (20/min) numără orice cerere, înaintea body-ului: a 21-a de pe același IP → 429", async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 20; i++) await expectJsonError(await post("{stricat", ip), 400, "bad_request");
+    await expectJsonError(await post(body(STATS, "valid"), ip), 429, "rate_limited");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("toate sau nimic: un 429 de la bugetul global nu consumă limita telefonului", async () => {
+    for (let i = 0; i < 15; i++) expect((await post(body(STATS, `g-${i}`))).status).toBe(200); // bugetul pe minut, plin
+    vi.setSystemTime((clock += 30_000));
+    const ip = freshIp();
+    for (let i = 0; i < 6; i++) await expectJsonError(await post(body(STATS, "phone-b"), ip), 429, "rate_limited");
+    // primele 15 ies din fereastră; încercările refuzate ale telefonului (acum 31 s) ar fi fost încă în ea
+    vi.setSystemTime((clock += 31_000));
+    for (let i = 0; i < 6; i++) expect((await post(body(STATS, "phone-b"), ip)).status).toBe(200);
+    expect(create).toHaveBeenCalledTimes(21);
+  });
+
+  it("plafonul pe oră: 120 de apeluri pe instanță, apoi 429 chiar cu bugetul pe minut liber; după o oră intră din nou", async () => {
+    vi.setSystemTime((clock += 2 * 3_600_000)); // oră curată, fără apelurile testelor de mai sus
+    const start = clock;
+    for (let i = 0; i < 120; i++) {
+      if (i && i % 15 === 0) vi.setSystemTime((clock += 61_000)); // minut nou: bugetul pe minut e iar liber
+      expect((await post(body(STATS, `h-${i}`))).status).toBe(200);
+    }
+    expect(create).toHaveBeenCalledTimes(120);
+    vi.setSystemTime((clock += 61_000));
+    const res = await post(body(STATS, "h-120"));
+    await expectJsonError(res, 429, "rate_limited");
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(60); // așteaptă plafonul pe oră, nu minutul
+    expect(create).toHaveBeenCalledTimes(120);
+    vi.setSystemTime((clock = start + 3_600_000 + 1)); // primele 15 au ieșit din ora glisantă
+    expect((await post(body(STATS, "h-121"))).status).toBe(200);
+    expect(create).toHaveBeenCalledTimes(121);
+    vi.setSystemTime((clock += 2 * 3_600_000)); // testele de după pornesc cu ora curată
   });
 });
 
