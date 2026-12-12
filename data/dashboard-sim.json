@@ -363,6 +363,10 @@
  "sources": {
   "attendees": "155.000 în ziua 3 (org.): zilesinopti.ro, 12.07.2026",
   "avgStoryViews": "Socialinsider, Instagram story views 2025: 92 vizualizări la conturile cu 1k–5k urmăritori",
-  "cpmEur": "Lebesgue, Facebook CPM by country 2026: România 5,38 $"
- }
+  "cpmEur": "Lebesgue, Facebook CPM by country 2026: România 5,38 $",
+  "cpmRange": "research/pitch-cifre.md §6.3–6.4: CPM Facebook România 5,38 $ (Lebesgue 2026) – CPM mediu Meta 14,19 $ (Influee 2025); 1 $ ≈ 0,86 € (ilustrativ, verificați cursul BNR)"
+ },
+ "cpmUsdLow": 5.38,
+ "cpmUsdHigh": 14.19,
+ "usdToEur": 0.86
 }
