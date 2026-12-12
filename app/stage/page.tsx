@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
 import Qr from "@/components/Qr";
-import { crossedUp, crowdStats, nextRecord } from "@/lib/crowd";
+import { crowdStats, hypeStep, INITIAL_HYPE, nextRecord, type HypeState } from "@/lib/crowd";
 import { eventCounts } from "@/lib/events";
 import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
@@ -16,7 +16,7 @@ const SETLIST_SLOTS = Object.keys(SETLISTS)
   .sort((a, b) => a.start.localeCompare(b.start));
 const hhmm = (iso: string) => iso.slice(11, 16);
 
-const LIVE_MS = 2500; // gauge = maximul din ultimele 2,5 s (telefoanele trimit la 1 Hz)
+const LIVE_MS = 3500; // gauge = maximul din ultimele 3,5 s (heartbeat ~2 s + jitter, #16)
 const ONLINE_MS = 7000; // „în pit acum”: telefoanele nemișcate trimit un semn de viață la 5 s
 const REBROADCAST_MS = 15000; // telefoanele care intră târziu află melodia; fiecare retrimitere ajunge la toate telefoanele și se numără la limita Supabase Free
 
@@ -73,7 +73,7 @@ export default function StagePage() {
   const [record, setRecord] = useState(0);
   const [hypeAt, setHypeAt] = useState(0); // momentul ultimului „SALA FACE MOSH!" (cheie pentru animație)
   const recordRef = useRef(0);
-  const prevAvg = useRef(0);
+  const hype = useRef<HypeState>(INITIAL_HYPE);
 
   const [totalPit, setTotalPit] = useState<number | null>(null);
   useEffect(() => {
@@ -122,8 +122,9 @@ export default function StagePage() {
         recordRef.current = nextRecord(recordRef.current, c.avg);
         setRecord(recordRef.current);
       }
-      if (crossedUp(prevAvg.current, c.avg)) setHypeAt(now);
-      prevAvg.current = c.avg;
+      const h = hypeStep(hype.current, c.avg, now);
+      hype.current = h.state;
+      if (h.fire) setHypeAt(now);
       setLeaders([...board.current.values()].sort((a, b) => b.best - a.best).slice(0, 5));
     }, 150);
     const rebroadcast = window.setInterval(() => {
@@ -166,7 +167,7 @@ export default function StagePage() {
     recent.current.clear();
     setLeaders([]);
     recordRef.current = 0;
-    prevAvg.current = 0;
+    hype.current = INITIAL_HYPE;
     setRecord(0);
   }
 
