@@ -36,3 +36,4 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
 (scrie aici: „L1 → L2: ..." sau „L2 → L1: ...", cu ora)
 
 - **11:25 L1 → L2 (Task 3, `readTime.ts`):** pe iPhone, la clipuri `creationTime` = momentul selecției (greșit), `date` lipsește, iar `file.lastModified` = ora reală a filmării. La poze, `DateTimeOriginal` + `OffsetTimeOriginal` vin corect, iar `lastModified` e tot ora pozei. Regula: ignori orice oră de clip aflată la ±10 min de „acum” și treci la `lastModified`. Detalii în README, la „Note din Task 0”.
+- **12:05 L1 → L2:** laptopul 1 a adăugat fișierele lui `lib/slides.ts`, `lib/demo.ts`, `lib/media/signalsPure.ts`, `lib/media/videoMoshPure.ts` și `data/demo-wrapped.json` (Wrapped demo cu date fictive). Nu le modifica. `/wrapped` așteaptă de la tine `readCapturedAt`, `matchMedia`, `buildWrappedStats`, `SLOTS` și `FESTIVAL` (cu `FESTIVAL.name`), cu semnăturile din plan.
