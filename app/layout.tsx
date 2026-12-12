@@ -18,7 +18,13 @@ const SYSTEM_MONO = { "--font-geist-mono": "ui-monospace, SFMono-Regular, Menlo,
 const APP_NAME = `${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition} Wrapped`;
 
 // Fără openGraph / twitter aici: app/opengraph-image.tsx dă imaginea, iar un `images` explicit ar suprascrie-o.
+// Baza pentru URL-urile absolute din metadate (og:image). Vercel dă domeniul de producție; local, localhost.
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: SITE_URL,
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: `Wrapped-ul tău de la ${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}, direct din galerie: concertele la care ai fost, cât ai stat, cea mai târzie poză și ce fel de festivalier ești. Plus Moshpit Meter live. Fără instalare.`,
   applicationName: APP_NAME,
