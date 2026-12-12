@@ -1,6 +1,7 @@
 // Poză → JPEG base64 micșorat, cu fețele acoperite (Task 5, treapta 2, Art. 9.5).
 // Blur-ul se face pe telefon, înainte de encodare. Fără detector, poza NU pleacă (aruncăm eroare).
 import { decode, detectFaces, faceDetectorWithin } from "@/lib/media/signals";
+import { fitWithin } from "@/lib/media/signalsPure";
 
 const PAD = 0.25; // mărim cutia feței cu 25% pe fiecare parte (păr, urechi, bărbie)
 
@@ -38,6 +39,27 @@ export async function downscaleToJpegBase64(file: File, maxSide = 512, quality =
     const url = c.toDataURL("image/jpeg", quality);
     c.width = c.height = 0;
     return url.slice(url.indexOf(",") + 1);
+  } finally {
+    img.close();
+  }
+}
+
+/**
+ * Poză → JPEG micșorat (implicit 1080 px pe latura lungă), pentru colajul din story. Pe iPhone, 6 originale
+ * de 12–24 MP decodate odată (story + PNG-uri) pot reîncărca tab-ul. null dacă poza nu se poate decoda.
+ */
+export async function shrinkToJpeg(file: File, maxSide = 1080, quality = 0.85): Promise<Blob | null> {
+  const img = await decode(file, maxSide);
+  if (!img) return null;
+  try {
+    const { w, h } = fitWithin(img.width, img.height, maxSide);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d")!.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", quality));
+    c.width = c.height = 0;
+    return blob;
   } finally {
     img.close();
   }

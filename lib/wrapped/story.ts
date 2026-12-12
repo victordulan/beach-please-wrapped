@@ -4,7 +4,7 @@ import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/clie
 import { personaFromStats } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import { DEMO } from "@/lib/demo";
-import { downscaleToJpegBase64 } from "@/lib/media/downscale";
+import { downscaleToJpegBase64, shrinkToJpeg } from "@/lib/media/downscale";
 import { pickCollage, summarizeSignals } from "@/lib/media/signalsPure";
 import { buildSlides } from "@/lib/slides";
 import type { CapturedMedia, MoshPeak, PersonaId, PhotoSignals, SetMatch, SlideData, WrappedStats } from "@/lib/types";
@@ -76,8 +76,15 @@ export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
     const picked = ai.highlightIndexes.map((k) => sent.ids[k]).filter((x): x is string => !!x);
     if (picked.length >= 3) collageIds = [...new Set(picked)].slice(0, 6);
   }
+  // Colajul: micșorăm pozele una câte una (niciodată toate originalele în memorie deodată).
   const byId = new Map(inp.media.map((m) => [m.id, m]));
-  const collage = collageIds.map((id) => byId.get(id)?.file).filter((f): f is File => !!f);
+  inp.onStatus?.("Pregătim colajul…");
+  const collage: Blob[] = [];
+  for (const id of collageIds) {
+    const f = byId.get(id)?.file;
+    const small = f ? await shrinkToJpeg(f) : null;
+    if (small) collage.push(small);
+  }
 
   const persona = ai?.persona ?? localPersona;
   const slides = buildSlides(stats, persona, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {

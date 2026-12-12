@@ -93,3 +93,9 @@ export function dedupeBoxes(boxes: Rect[], minIou = 0.3): Rect[] {
   for (const b of [...boxes].sort((p, q) => q.w * q.h - p.w * p.h)) if (!out.some((o) => iou(o, b) >= minIou)) out.push(b);
   return out;
 }
+
+/** Dimensiunea care încape în `maxSide` pe latura lungă, fără mărire. */
+export function fitWithin(w: number, h: number, maxSide: number): { w: number; h: number } {
+  const s = Math.min(1, maxSide / Math.max(w, h));
+  return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
+}

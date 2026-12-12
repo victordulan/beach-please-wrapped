@@ -102,19 +102,29 @@ export function detectFaces(detector: FaceDetector, img: ImageBitmap, tiles = tr
   return dedupeBoxes(boxes);
 }
 
-export async function decode(file: File): Promise<ImageBitmap | null> {
+/**
+ * Decodează poza. Cu `resizeWidth`, browserul o micșorează la decodare (12 MP → ~1 MP), deci memorie
+ * și timp mult mai mici; unde opțiunea nu e suportată, e ignorată și primim poza întreagă.
+ */
+export async function decode(file: File, resizeWidth?: number): Promise<ImageBitmap | null> {
   try {
-    return await createImageBitmap(file, { imageOrientation: "from-image" });
+    return await createImageBitmap(
+      file,
+      resizeWidth ? { imageOrientation: "from-image", resizeWidth, resizeQuality: "high" } : { imageOrientation: "from-image" },
+    );
   } catch {
     return null;
   }
 }
 
+/** Decodarea pentru semnale: 1024 px lățime ajung pentru detecția la 640 px și pentru bucățile 2×2 de 512 px. */
+export const SIGNALS_DECODE_W = 1024;
+
 /** `tiles: false` pentru galerii mari (detecție de 5× mai rapidă, ratează fețele mici). */
 export async function computeSignals(media: CapturedMedia, opts: { tiles?: boolean } = {}): Promise<PhotoSignals> {
   const empty: PhotoSignals = { mediaId: media.id, faces: null, largestFaceRatio: null, brightness: 0, sharpness: 0 };
   if (media.kind !== "photo") return empty;
-  const img = await decode(media.file);
+  const img = await decode(media.file, SIGNALS_DECODE_W);
   if (!img) return empty;
   try {
     const { canvas } = draw(img, STATS_SIDE);

@@ -72,9 +72,12 @@ export async function drawSlide(
   ctx.font = `700 62px ${FONT}`;
   const subLines = slide.sub ? wrap(ctx, slide.sub, maxW) : [];
   const subLH = 78;
-  const photos = (await Promise.all((slide.photos ?? []).slice(0, 6).map(loadImage))).filter(
-    (x): x is ImageBitmap => !!x,
-  );
+  // pe rând, nu cu Promise.all: memoria pe iPhone (review #1)
+  const photos: ImageBitmap[] = [];
+  for (const b of (slide.photos ?? []).slice(0, 6)) {
+    const img = await loadImage(b);
+    if (img) photos.push(img);
+  }
   const cell = (maxW - 24) / 2;
   const photosH = photos.length ? Math.ceil(photos.length / 2) * (cell + 24) : 0;
   const gap = 48;
