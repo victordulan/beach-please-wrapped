@@ -93,6 +93,7 @@ Interdicții stricte:
 
 Lungimi: personaLine ≤ 90 de caractere; fiecare caption ≤ 80 de caractere.
 Captions: intro (deschiderea), sets (concertele), night (cea mai lungă zi/noapte), mosh (cel mai mare mosh), moments (colajul cu poze), outro (ne vedem la anul).
+outro: un rămas-bun scurt (≤ 50 de caractere). Aplicația pune singură după el „Presale-ul pentru ediția următoare e deschis.”: nu pomeni tu presale-ul, biletele, prețuri, ani sau date.
 Dacă primești poze: photoTags pentru fiecare (index de la 0) și highlightIndexes = 4–6 poze cele mai bune pentru colaj.`;
 
 export async function POST(req: Request): Promise<Response> {
