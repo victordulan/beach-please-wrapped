@@ -6,8 +6,9 @@
 //   1. plasă pe IP (6/min: raportul se cere de mână, de pe laptopul de la proiector);
 //   2. body citit cu plafon (8 KB) înainte de parsare → 413;
 //   3. schemă strictă: piesele sunt #1…#n, doar cifre; orice cheie în plus (titlu, artist, poreclă, id) → 400;
-//   4. buget global pe instanță: 10 apeluri AI/min și 60/oră → 429. Plafonul real de cost e limita lunară
-//      din Anthropic Console. Un id de telefon trimis de client nu e o limită, deci nici nu-l cerem.
+//   4. buget global pe instanță: 10 apeluri AI/min și 60/oră → 429. Limita lunară din Anthropic Console nu e pusă,
+//      deci ăsta e plafonul de cost: cel mult 60 de rapoarte pe oră pe fiecare instanță Vercel.
+//      Un id de telefon trimis de client nu e o limită, deci nici nu-l cerem.
 // Răspunsul trece prin cleanBrief: indici în set, 3 observații, fără #k inventat sau afirmații fără date.
 // Orice eroare iese ca JSON scurt { error, message }; /label rămâne pe raportul local, fără AI.
 import Anthropic from "@anthropic-ai/sdk";
