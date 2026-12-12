@@ -2,7 +2,7 @@
 // deci catch-ul din crewCodeFromParams nu prinde, iar pe Vercel rămâne doar shell-ul static, fără hidratare.
 // Paza e un script inline din app/crew/[code]/layout.tsx: e în shell și rulează cât se parsează HTML-ul.
 import { createElement, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { isCrewCode, normalizeCrewCode } from "@/lib/crew";
 import { isMalformedPath, MALFORMED_CREW_TARGET, malformedPathGuard } from "@/lib/crewRoute";
@@ -78,6 +78,15 @@ describe("app/crew/[code]/layout.tsx (CR9)", () => {
     const html = renderToStaticMarkup(Layout({ children: createElement("p", null, "pagina") }));
     expect(html).toContain(`<script>${malformedPathGuard(MALFORMED_CREW_TARGET)}</script>`);
     expect(html).toContain("<p>pagina</p>");
+  });
+
+  it("nu schimbă markup-ul paginii: fără wrapper, fără Suspense, un singur script", async () => {
+    const Layout = await load();
+    const tag = `<script>${malformedPathGuard(MALFORMED_CREW_TARGET)}</script>`;
+    // renderToString păstrează markerii <!--$--> ai unui <Suspense> (renderToStaticMarkup îi ascunde)
+    const html = renderToString(Layout({ children: createElement("p", null, "pagina") }));
+    expect(html).toContain(tag);
+    expect(html.replace(tag, "")).toBe("<p>pagina</p>");
   });
 
   it("scriptul din HTML, rulat ca în browser: /crew/%E0 → ținta, /crew/DEMO42 rămâne", async () => {
