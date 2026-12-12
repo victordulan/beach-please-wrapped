@@ -42,3 +42,6 @@ next-env.d.ts
 
 # wasm MediaPipe, copiat din node_modules la build (prebuild)
 /public/mediapipe
+
+# pachetul de poze demo (#27): pozele echipei, nu intră în repo
+/demo-pack/
