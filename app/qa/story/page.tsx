@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { FPS, STORY_H, STORY_W, timeline, WrappedComposition } from "@/components/story/remotion/WrappedComposition";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO } from "@/lib/demo";
+import { DEMO, DEMO_FESTIVAL_LABEL } from "@/lib/demo";
 import { expandStory } from "@/lib/quizFlow";
 import { buildSlides } from "@/lib/slides";
 import { buildStoryExtras } from "@/lib/storyExtras";
@@ -30,8 +30,9 @@ function useDemoStory(persona?: string | null, demo = true) {
     badges: DEMO.badges,
     wristband: lookupWristband(DEMO_WRISTBAND_CODE),
   });
-  // datele demo sunt fictive: x.demo aprinde „Demo · date fictive”, ca în story-ul demo din aplicație
-  const extras: StoryExtras = { ...buildStoryExtras(st, p, DEMO.festivalName), demo };
+  // datele demo sunt fictive: x.demo aprinde „Demo · date fictive”, ca în story-ul demo din aplicație;
+  // c1: pastila și footer-ul PNG-urilor poartă și ele „exemplu · date simulate”
+  const extras: StoryExtras = { ...buildStoryExtras(st, p, DEMO_FESTIVAL_LABEL), demo };
   // aceeași ordine ca în story: quiz, rezumat și cardurile v2 care au date (orig = -1 pentru cele noi)
   return { slides: expandStory(slides, extras).slides, extras };
 }

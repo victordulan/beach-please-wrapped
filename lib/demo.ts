@@ -1,6 +1,7 @@
 // Wrapped demo (date fictive din data/demo-wrapped.json), pentru preview și ca plasă de siguranță pe scenă.
 import demo from "@/data/demo-wrapped.json";
 import { FESTIVAL_BRAND } from "@/lib/festival";
+import { SIMULATED_LABEL } from "@/lib/simulated";
 import type { WrappedAI } from "@/lib/ai/schema";
 import type { SlideAIText } from "@/lib/slides";
 import type { MoshPeak, SetMatch, WrappedStats } from "@/lib/types";
@@ -47,6 +48,14 @@ export const DEMO = {
   badges: demo.badges,
   stats: revive(demo.stats),
 };
+
+/**
+ * Art. 9.2: datele demo sunt fictive, deci story-ul demo poartă eticheta peste tot unde apare numele festivalului,
+ * ca Wrapped-ul din bilet (lib/ticketStory, festivalLabel): pastila din footer-ul fiecărui slide (extras.festival),
+ * footer-ul fiecărui PNG și textul de share (festivalName dat lui StoryScreen). buildSlides primește în continuare
+ * DEMO.festivalName: titlul cardului-rezumat și outro-ul rămân scurte.
+ */
+export const DEMO_FESTIVAL_LABEL = `${DEMO.festivalName} · ${SIMULATED_LABEL}`;
 
 /**
  * e2e W3: o singură cheie pentru textul AI al demo-ului, legată de statisticile FICTIVE, nu de vârful de mosh al
