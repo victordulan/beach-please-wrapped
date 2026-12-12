@@ -12,7 +12,7 @@ export type SlideOptions = {
   nextEdition: string;
   badges?: string[]; // titluri de badge-uri câștigate (Task 4 Step 3b)
   collage?: Blob[]; // pozele pentru „Momentele tale"
-  wristband?: { entries: number; topUps: number } | null; // Task 9
+  wristband?: { entries: number; topUps: number; topSpend?: string | null } | null; // Task 9
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -98,7 +98,13 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
       key: "wristband",
       title: "Brățara ta",
       big: plural(o.wristband.entries, "intrare", "intrări"),
-      sub: `${plural(o.wristband.topUps, "reîncărcare", "reîncărcări")}.`,
+      sub: [
+        `${plural(o.wristband.topUps, "reîncărcare", "reîncărcări")}.`,
+        o.wristband.topSpend ? `Cel mai mult ai dat pe ${o.wristband.topSpend}.` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      badge: "date demo", // date simulate: le marcăm ca atare
     });
   }
 

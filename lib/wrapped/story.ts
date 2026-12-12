@@ -25,6 +25,7 @@ export type StoryInput = {
   peaks: MoshPeak[];
   buildWrappedStats: (media: CapturedMedia[], matches: SetMatch[], peaks: MoshPeak[]) => WrappedStats;
   consentImages: boolean;
+  wristband?: { entries: number; topUps: number; topSpend?: string | null } | null; // Task 9 Step 2
   onStatus?: (s: string) => void;
 };
 
@@ -92,6 +93,7 @@ export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
     nextEdition: META.nextEdition,
     badges: badgesFor(inp.inWindowMedia, BADGES),
     collage,
+    wristband: inp.wristband ?? null,
   });
   return { slides, stats, persona, ai };
 }
