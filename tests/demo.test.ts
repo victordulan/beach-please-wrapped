@@ -40,3 +40,17 @@ describe("numele festivalului dintr-un singur loc (#12)", () => {
     expect(DEMO.presaleUrl).toBe(FESTIVAL_BRAND.presaleUrl);
   });
 });
+
+describe("demo-ul arată feature-urile noi (juriul vede doar ?demo)", () => {
+  // import local: buildSlides trage lib/festival, ca și restul testului
+  it("mosh cu sesiune (moshMore), quiz pe seturi și card-rezumat", async () => {
+    const { buildSlides } = await import("@/lib/slides");
+    const slides = buildSlides(DEMO.stats, "front_row_warrior", null, {
+      festivalName: DEMO.festivalName,
+      nextEdition: DEMO.nextEdition,
+    });
+    expect(slides.find((s) => s.key === "mosh")?.moshMore).toEqual({ minutesInPit: 14, longestSec: 38, waves: 6 });
+    expect(slides.find((s) => s.key === "sets")?.quiz?.options).toHaveLength(3);
+    expect(slides.find((s) => s.summary)?.summary?.topSets.length).toBeGreaterThan(0);
+  });
+});

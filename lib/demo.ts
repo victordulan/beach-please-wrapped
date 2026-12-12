@@ -25,7 +25,9 @@ export function reviveSets(raw: RawSet[]): SetMatch[] {
 function revive(raw: Raw): WrappedStats {
   const sets = reviveSets(raw.sets as RawSet[]);
   const shot = (s: { at: string; label: string }) => ({ at: new Date(s.at), label: s.label });
-  const topMosh: MoshPeak = { ...raw.topMosh, at: new Date(raw.topMosh.at), source: "live" };
+  // sesiune fictivă, plauzibilă (Mod buzunar), ca demo-ul să arate „14 min în pit · 38 s · 6 valuri” (moshMore)
+  const session = { measuredMs: 14 * 60_000, longestMoshMs: 38_000, waves: 6, peak: raw.topMosh.score, gaps: [], gapCount: 0 };
+  const topMosh = { ...raw.topMosh, at: new Date(raw.topMosh.at), source: "live", session } as MoshPeak;
   return {
     ...raw,
     sets,
