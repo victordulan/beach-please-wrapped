@@ -43,6 +43,21 @@ export function isQA(): boolean {
   }
 }
 
+/** Fără efecte: e activ modul test? ?qa în URL (altul decât ?qa=0) sau bpw.qa = "1" ținut minte. Pentru pastila „Mod test”. */
+export function readQA(search: string, stored: string | null): boolean {
+  const q = new URLSearchParams(search).get("qa");
+  if (q === "0") return false;
+  if (q !== null) return true;
+  return stored === "1";
+}
+
+/** Link-ul de ieșire din modul test: aceeași pagină, ceilalți parametri rămân, qa=0. */
+export function qaExitHref(pathname: string, search: string): string {
+  const p = new URLSearchParams(search);
+  p.set("qa", "0");
+  return `${pathname}?${p.toString()}`;
+}
+
 export function track(type: EventType, ref: string = deviceId()): void {
   if (!supabase || isQA()) return;
   void supabase

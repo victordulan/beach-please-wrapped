@@ -6,6 +6,7 @@
 // .btn / .btn-primary / .btn-quiet, .label, .edge / .edge-2 / .depth, .field, .press, .material.
 import { type ButtonHTMLAttributes, type ReactNode, useEffect } from "react";
 import { BRAND } from "@/lib/brand";
+import { QaBadge } from "@/components/QaBadge";
 
 /** Vibrație scurtă (Android; pe iPhone Safari nu există API, deci nu face nimic). */
 export function haptic(kind: "tap" | "success" | "error" = "tap") {
@@ -40,6 +41,7 @@ export function Screen({ children, className = "" }: { children: ReactNode; clas
         fontFamily: "var(--font-text), system-ui, sans-serif",
       }}
     >
+      <QaBadge />
       {/* coloana de telefon: pe laptop rămâne centrată, nu se întinde pe tot ecranul */}
       <div className={`relative mx-auto min-h-dvh w-full max-w-[440px] ${className}`}>{children}</div>
     </main>
