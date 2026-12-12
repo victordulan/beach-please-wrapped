@@ -27,7 +27,7 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
 ## Reguli de cod
 
 - Pentru logica din `lib/`: întâi testele Vitest descrise în plan, le vezi picând, apoi codul. `npx vitest run`.
-- `npx tsc --noEmit` trebuie să treacă înainte de push (altfel pică deploy-ul pe Vercel pentru amândoi).
+- `npx tsc --noEmit` **și `npm run build`** trebuie să treacă înainte de push (altfel pică deploy-ul pe Vercel pentru amândoi). Next 16: nu pune `export const runtime` în rute.
 - Fără nume de festival sau artiști scrise în componente: doar în `data/` (Art. 9.1).
 - Nu citi, nu afișa, nu copia chei API sau `.env.local`.
 
