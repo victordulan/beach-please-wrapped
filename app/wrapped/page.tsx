@@ -17,7 +17,7 @@ import { buildStoryExtras } from "@/lib/storyExtras";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
-import { lookupWristband } from "@/lib/wristband";
+import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
@@ -66,15 +66,16 @@ export default function WrappedPage() {
         festivalName: DEMO.festivalName,
         nextEdition: DEMO.nextEdition,
         badges: DEMO.badges,
-        wristband: lookupWristband("BP26-DEMO"), // demo = un festivalier complet, cu brățara conectată
+        wristband: lookupWristband(DEMO_WRISTBAND_CODE), // demo = un festivalier complet, cu brățara conectată
       }),
     );
     setPhase("story");
   }
 
   useEffect(() => {
-    preloadFaceDetector(); // ~15 MB: pornim acum, ca să fie gata când omul termină de ales pozele
     const p = new URLSearchParams(location.search);
+    // ~4 MB: pornim acum, ca să fie gata când omul termină de ales pozele. Demo-ul nu are nevoie de el (QA #17).
+    if (!p.has("demo")) preloadFaceDetector();
     // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
     const ref = p.get("ref");
     if (ref && ref !== deviceId() && !sessionStorage.getItem("bpw.invited")) {

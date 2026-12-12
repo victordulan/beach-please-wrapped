@@ -16,6 +16,10 @@ export type SlideOptions = {
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Orele dintr-un text („05:00”, „5.00”), normalizate la HH:MM. */
+const timesIn = (t: string) =>
+  [...t.matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)].map((x) => `${x[1].padStart(2, "0")}:${x[2]}`);
+
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m` : `${min} min`);
 
 export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText, o: SlideOptions): SlideData[] {
@@ -46,7 +50,10 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
       sub:
         cap?.sets ??
         [
-          s.topArtist && s.inWindowCount > 0 ? `Pe ${s.topArtist} l-ai pozat cel mai mult.` : null,
+          // doar dacă top artistul chiar are poze (nu un set adăugat din lineup)
+          s.topArtist && s.sets.some((x) => x.artist === s.topArtist && x.mediaIds.length > 0)
+            ? `Pe ${s.topArtist} l-ai pozat cel mai mult.`
+            : null,
           s.mainStageMinutes ? `${hm(s.mainStageMinutes)} la scena principală.` : null,
         ]
           .filter(Boolean)
@@ -57,13 +64,18 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
 
   // sub o oră nu e „cea mai lungă zi”; rămâne doar dacă poartă un badge
   if (s.longestDay && (s.longestDay.hours >= 1 || o.badges?.length)) {
+    const { firstAt, lastAt } = s.longestDay;
+    const range = firstAt && lastAt ? [localHHMM(firstAt), localHHMM(lastAt)] : null;
+    // QA: AI-ul vede ultima poză din tot festivalul și o punea pe ziua asta. Textul AI rămâne doar dacă orele
+    // din el sunt chiar ale zilei; altfel scriem intervalul real.
+    const aiNight = cap?.night && (!range || timesIn(cap.night).every((t) => range.includes(t))) ? cap.night : null;
     out.push({
       key: "night",
       title: "Cea mai lungă zi",
       big: `${s.longestDay.hours.toString().replace(".", ",")} ore`,
-      sub: cap?.night ?? "în picioare, de la prima la ultima poză.",
+      sub: aiNight ?? (range ? `De la ${range[0]} la ${range[1]}, în picioare.` : "în picioare, de la prima la ultima poză."),
       badge: o.badges?.[0],
-      ...aiMark(cap?.night),
+      ...aiMark(aiNight),
     });
   }
 
@@ -74,16 +86,16 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
           key: "mosh",
           title: "Cel mai mare mosh al tău",
           big: String(m.score),
-          sub:
-            cap?.mosh ??
-            (m.song?.title
-              ? `La „${m.song.title}" – ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
-              : m.song?.artist
-                ? `În timpul setului ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
-                : m.source === "video"
+          // melodia e diferențiatorul Moshpit Meter: când o știm, are prioritate față de textul AI (QA)
+          sub: m.song?.title
+            ? `La „${m.song.title}" – ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
+            : m.song?.artist
+              ? `În timpul setului ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
+              : (cap?.mosh ??
+                (m.source === "video"
                   ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
-                  : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`),
-          ...aiMark(cap?.mosh),
+                  : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`)),
+          ...aiMark(m.song?.artist ? null : cap?.mosh),
         }
       : {
           key: "mosh",

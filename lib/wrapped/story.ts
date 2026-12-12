@@ -50,6 +50,14 @@ async function imagesForAI(candidates: CapturedMedia[], onStatus?: (s: string) =
   return { ids, b64 };
 }
 
+/** Badge-ul stă pe slide-ul „cea mai lungă zi”: îl dăm doar din pozele acelei zile (QA: Carti era din altă zi). */
+function nightMedia(stats: { longestDay: { firstAt?: Date; lastAt?: Date } | null }, media: StoryInput["inWindowMedia"]) {
+  const d = stats.longestDay;
+  if (!d?.firstAt || !d.lastAt) return media;
+  const [a, b] = [d.firstAt.getTime(), d.lastAt.getTime()];
+  return media.filter((m) => m.capturedAt && m.capturedAt.getTime() >= a && m.capturedAt.getTime() <= b);
+}
+
 export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
   const stats = withDayRange(inp.buildWrappedStats(inp.media, inp.matches, inp.peaks), inp.inWindowMedia);
   const sig = summarizeSignals(inp.signals);
@@ -91,7 +99,7 @@ export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
   const slides = buildSlides(stats, persona, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
     festivalName: META.festivalName,
     nextEdition: META.nextEdition,
-    badges: badgesFor(inp.inWindowMedia, BADGES),
+    badges: badgesFor(nightMedia(stats, inp.inWindowMedia), BADGES),
     collage,
     wristband: inp.wristband ?? null,
   });

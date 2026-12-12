@@ -92,3 +92,50 @@ describe("buildSlides", () => {
     expect(lineup.find((x) => x.key === "sets")!.sub ?? "").not.toContain("X");
   });
 });
+
+describe("QA: fapte înaintea textului AI", () => {
+  const caps = { intro: "a", sets: "b", night: "Ultima poză la 05:00, legendă.", mosh: "Scor de mosh 94, wow.", moments: "e", outro: "f" };
+  const day = (h1: string, h2: string) => ({
+    day: 2,
+    hours: 5,
+    firstAt: new Date(`2026-07-09T${h1}:00+03:00`),
+    lastAt: new Date(`2026-07-10T${h2}:00+03:00`),
+  });
+
+  it("slide-ul mosh păstrează melodia chiar dacă AI-ul a scris un text", () => {
+    const s = buildSlides(
+      { ...empty, topMosh: { score: 94, peakG: 4.1, at: new Date(), song: { artist: "Yeat", title: "Breathe", estimated: false }, source: "live" } },
+      "mosh_pit_menace",
+      { personaLine: null, captions: caps },
+      opts,
+    ).find((x) => x.key === "mosh");
+    expect(s?.sub).toContain("Breathe");
+  });
+
+  it("cea mai lungă zi: textul AI cu o oră din afara zilei e înlocuit cu intervalul real", () => {
+    const s = buildSlides({ ...empty, inWindowCount: 6, longestDay: day("20:40", "01:45") }, "night_shift", { personaLine: null, captions: caps }, opts).find(
+      (x) => x.key === "night",
+    );
+    expect(s?.sub).toContain("20:40");
+    expect(s?.sub).toContain("01:45");
+    expect(s?.sub).not.toContain("05:00");
+    expect(s?.aiNote).toBeFalsy();
+  });
+
+  it("cea mai lungă zi: textul AI care folosește orele zilei rămâne (cu eticheta AI)", () => {
+    const ok = { ...caps, night: "Ai ținut-o de la 20:40 la 01:45." };
+    const s = buildSlides({ ...empty, inWindowCount: 6, longestDay: day("20:40", "01:45") }, "night_shift", { personaLine: null, captions: ok }, opts).find(
+      (x) => x.key === "night",
+    );
+    expect(s?.sub).toBe(ok.night);
+    expect(s?.aiNote).toBe(true);
+  });
+
+  it("„l-ai pozat cel mai mult” nu apare când top artistul e adăugat din lineup, fără poze", () => {
+    const set = { slotId: "x", artist: "INNA", stageId: "main", day: 1, firstAt: new Date(), lastAt: new Date(), minutes: 60, mediaIds: [] };
+    const s = buildSlides({ ...empty, inWindowCount: 3, sets: [set], topArtist: "INNA" } as unknown as WrappedStats, "night_shift", null, opts).find(
+      (x) => x.key === "sets",
+    );
+    expect(s?.sub ?? "").not.toContain("pozat");
+  });
+});

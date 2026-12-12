@@ -4,6 +4,9 @@ import demo from "@/data/wristband-demo.json";
 
 export type Wristband = { entries: number; topUps: number; topSpend: string | null };
 
+/** Codul brățării demo, din data/ (la trecerea pe „Demo Fest” se schimbă doar JSON-ul). */
+export const DEMO_WRISTBAND_CODE: string = demo.code;
+
 const CATEGORY: Record<string, string> = { food: "mâncare", drinks_non_alcoholic: "băuturi răcoritoare", merch: "merch" };
 const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
