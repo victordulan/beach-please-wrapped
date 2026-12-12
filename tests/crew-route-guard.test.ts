@@ -1,6 +1,8 @@
 // CR9, partea a doua: la /crew/%E0 Next 16.5 aruncă DecodeError încă din router (route-matcher), înainte de pagină,
 // deci catch-ul din crewCodeFromParams nu prinde, iar pe Vercel rămâne doar shell-ul static, fără hidratare.
 // Paza e un script inline din app/crew/[code]/layout.tsx: e în shell și rulează cât se parsează HTML-ul.
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { isCrewCode, normalizeCrewCode } from "@/lib/crew";
 import { isMalformedPath, MALFORMED_CREW_TARGET, malformedPathGuard } from "@/lib/crewRoute";
@@ -68,3 +70,33 @@ describe("ținta pazei (CR9)", () => {
   });
 });
 
+describe("app/crew/[code]/layout.tsx (CR9)", () => {
+  const load = async () => (await import("@/app/crew/[code]/layout")).default;
+
+  it("pune paza în HTML-ul de pe server, neescapată, lângă pagină", async () => {
+    const Layout = await load();
+    const html = renderToStaticMarkup(Layout({ children: createElement("p", null, "pagina") }));
+    expect(html).toContain(`<script>${malformedPathGuard(MALFORMED_CREW_TARGET)}</script>`);
+    expect(html).toContain("<p>pagina</p>");
+  });
+
+  it("scriptul din HTML, rulat ca în browser: /crew/%E0 → ținta, /crew/DEMO42 rămâne", async () => {
+    const Layout = await load();
+    const html = renderToStaticMarkup(Layout({ children: null }));
+    const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
+    expect(runGuard(script, "/crew/%E0")).toHaveBeenCalledWith(MALFORMED_CREW_TARGET);
+    expect(runGuard(script, "/crew/DEMO42")).not.toHaveBeenCalled();
+  });
+
+  it("nu citește params: rămâne în shell-ul static (PPR), deci ajunge în browser chiar dacă router-ul aruncă", async () => {
+    const Layout = await load();
+    const props: { children: ReactNode } = { children: null };
+    Object.defineProperty(props, "params", {
+      enumerable: true,
+      get: () => {
+        throw new Error("layout-ul a citit params");
+      },
+    });
+    expect(() => renderToStaticMarkup(Layout(props))).not.toThrow();
+  });
+});
