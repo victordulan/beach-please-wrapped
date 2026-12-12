@@ -47,7 +47,9 @@ const safe = (fn: () => void) => {
 };
 
 // supabase.channel() întoarce canalul existent pe același topic, deci trimiterea și
-// ascultarea pe același topic împart obiectul. Un singur ascultător per topic per pagină.
+// ascultarea pe același topic împart obiectul. De aceea listen() ține o singură abonare per topic+eveniment
+// și o împarte între toți ascultătorii din pagină (ex. /stage + overlay-ul B), cu numărătoare (M1).
+// Un topic are un singur eveniment ascultat (mosh → score, stage → now_playing).
 const CHANNEL_OPTS = { config: { broadcast: { self: false, ack: false } } };
 const sb = supabase;
 const env: LinkEnv | null = sb
@@ -155,6 +157,10 @@ function wireGlobal() {
   });
 }
 
+// Abonările împărțite: un subscribeWithRetry per topic+eveniment, oprit doar când pleacă ultimul ascultător.
+type Shared = { sub: Subscription | null; key: object; handlers: Set<(p: unknown) => void> };
+const shared = new Map<string, Shared>();
+
 function listen<T>(topic: string, event: string, cb: (p: T) => void): () => void {
   if (!env) {
     const bc = local(topic);
@@ -166,25 +172,42 @@ function listen<T>(topic: string, event: string, cb: (p: T) => void): () => void
     return () => bc.removeEventListener("message", h);
   }
   wireGlobal();
-  const key = {};
-  let alive = true;
-  const sub = subscribeWithRetry(
-    env,
-    topic,
-    event,
-    (p) => cb(p as T),
-    (s) => {
-      if (!alive) return;
-      subStates.set(key, s);
-      emit();
-    },
-  );
-  active.add(sub);
+  const id = `${topic}\u0000${event}`;
+  let entry = shared.get(id);
+  if (!entry) {
+    const e: Shared = { sub: null, key: {}, handlers: new Set() };
+    shared.set(id, e); // înainte de abonare: starea inițială vine sincron
+    e.sub = subscribeWithRetry(
+      env,
+      topic,
+      event,
+      (p) => {
+        for (const h of [...e.handlers]) safe(() => h(p));
+      },
+      (st) => {
+        if (shared.get(id) !== e) return;
+        subStates.set(e.key, st);
+        emit();
+      },
+    );
+    active.add(e.sub);
+    entry = e;
+  }
+  const e = entry;
+  const h = (p: unknown) => cb(p as T);
+  e.handlers.add(h);
+  let done = false;
   return () => {
-    alive = false;
-    active.delete(sub);
-    subStates.delete(key);
-    sub.stop();
+    if (done) return;
+    done = true;
+    e.handlers.delete(h);
+    if (e.handlers.size) return; // mai ascultă cineva: abonarea rămâne
+    if (shared.get(id) === e) shared.delete(id);
+    if (e.sub) {
+      active.delete(e.sub);
+      e.sub.stop();
+    }
+    subStates.delete(e.key);
     emit();
   };
 }
@@ -237,14 +260,36 @@ export function onScores(cb: (p: MoshBroadcast) => void): () => void {
   });
 }
 
-export function publishNowPlaying(p: NowPlaying): Promise<boolean> {
-  wireGlobal();
-  return nowSender.push(p);
+// „Ce cântă acum” vine pe un topic public: îl tratăm ca text străin (AI2). Fără caractere de control sau
+// invizibile (inclusiv inversările bidi), fără etichete HTML, spații strânse, cel mult 80 de caractere.
+const NOW_MAX = 80;
+const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+function cleanSongText(raw: string): string {
+  const t = raw
+    .replace(/\s+/g, " ") // rânduri noi / tab-uri → spațiu, ca să nu lipim cuvintele
+    .replace(INVISIBLE, "")
+    .replace(/<\/?[a-z!][^>]*>/gi, "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return Array.from(t).slice(0, NOW_MAX).join("").trim();
 }
 
-export function onNowPlaying(cb: (p: NowPlaying) => void): () => void {
-  return listen<NowPlaying>(STAGE, EV_NOW, (p) => {
-    if (!p || typeof p.title !== "string") return;
-    cb({ artist: String(p.artist ?? ""), title: p.title, startedAt: Number(p.startedAt) || Date.now() });
+/** null = operatorul a oprit melodia: pleacă „oprit” (titlu gol), ca telefoanele s-o șteargă (M3). */
+export function publishNowPlaying(p: NowPlaying | null): Promise<boolean> {
+  wireGlobal();
+  return nowSender.push(p ?? { artist: "", title: "", startedAt: Date.now() });
+}
+
+/** Primește melodia validată, sau null când s-a oprit (payload null sau titlu gol după curățare). */
+export function onNowPlaying(cb: (p: NowPlaying | null) => void): () => void {
+  return listen<NowPlaying | null>(STAGE, EV_NOW, (p) => {
+    if (p === null || p === undefined) return cb(null);
+    if (typeof p !== "object" || typeof p.title !== "string") return;
+    if (p.artist !== undefined && p.artist !== null && typeof p.artist !== "string") return;
+    const title = cleanSongText(p.title);
+    if (!title) return cb(null);
+    const at = Number(p.startedAt);
+    cb({ artist: cleanSongText(p.artist ?? ""), title, startedAt: Number.isFinite(at) && at > 0 ? at : Date.now() });
   });
 }

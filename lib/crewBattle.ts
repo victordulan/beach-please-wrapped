@@ -1,6 +1,7 @@
 // Bătălia de crew pe /stage: crew-urile se întrec în Mosh Mode, live.
-// Energia unui crew = suma celor mai buni 3 scoruri live / 3. Lipsurile contează 0, deci un om singur nu bate
-// trei oameni care se mișcă: ca să ajungeți la 100 trebuie să fiți toți trei în pit.
+// Energia unui crew = media celor mai buni min(3, n) scoruri live (n = câți sunt live acum). Cu 1–2 oameni în pit
+// numărul de pe proiector seamănă cu ce arată telefoanele lor (e2e M6: un jurat la 69 → 69, nu 23).
+// La egalitate câștigă crew-ul cu mai mulți oameni live.
 // Pur: fără React, fără ceas global (primește `now`), ca să se poată testa.
 import { cleanNickname } from "@/lib/nickname";
 import type { CrewTag } from "@/lib/types";
@@ -47,7 +48,7 @@ export function crewStandings(
     .map(([code, c]) => {
       const best = [...c.scores].sort((a, b) => b - a);
       const sum = best.slice(0, topN).reduce((a, b) => a + b, 0);
-      return { code, name: c.name, live: best.length, energy: Math.round(sum / topN), top: best[0] ?? 0 };
+      return { code, name: c.name, live: best.length, energy: Math.round(sum / Math.max(1, Math.min(topN, best.length))), top: best[0] ?? 0 };
     })
     .sort((a, b) => b.energy - a.energy || b.live - a.live || a.code.localeCompare(b.code));
 }

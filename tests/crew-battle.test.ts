@@ -1,5 +1,5 @@
-// Bătălia de crew pe /stage: energia unui crew = suma celor mai buni 3 scoruri live / 3.
-// Un crew de 1 om nu bate un crew de 3: ca să ajungi la 100 trebuie să vă mișcați toți trei.
+// Bătălia de crew pe /stage: energia unui crew = media celor mai buni min(3, n) scoruri live
+// (cu 1–2 oameni în pit, numărul mare de pe proiector seamănă cu ce arată telefoanele, e2e M6).
 import { describe, expect, it } from "vitest";
 import { cleanCrewTag, crewStandings, headToHead } from "@/lib/crewBattle";
 
@@ -32,11 +32,17 @@ describe("cleanCrewTag", () => {
 });
 
 describe("crewStandings", () => {
-  it("energia = suma celor mai buni 3 / 3 (lipsurile contează 0)", () => {
+  it("energia = media celor mai buni 3 (cu 3+ oameni live)", () => {
     const r = crewStandings([s("a", 90, "SOLO11"), s("b", 80, "TRIO22"), s("c", 70, "TRIO22"), s("d", 60, "TRIO22")], NOW);
+    expect(r.find((x) => x.code === "TRIO22")).toMatchObject({ energy: 70, live: 3 });
+  });
+
+  it("sub 3 oameni live: media celor prezenți, min(3, n), nu împărțit la 3 (e2e M6: un jurat la 69 → 69, nu 23)", () => {
+    const r = crewStandings([s("a", 69, "ALFA11"), s("b", 39, "BETA22"), s("c", 80, "DUO333"), s("d", 61, "DUO333")], NOW);
     expect(r.map((x) => [x.code, x.energy, x.live])).toEqual([
-      ["TRIO22", 70, 3],
-      ["SOLO11", 30, 1],
+      ["DUO333", 71, 2],
+      ["ALFA11", 69, 1],
+      ["BETA22", 39, 1],
     ]);
   });
 
@@ -51,7 +57,7 @@ describe("crewStandings", () => {
   });
 
   it("egalitate → mai mulți oameni live, apoi codul", () => {
-    const r = crewStandings([s("a", 60, "BBBBBB"), s("b", 30, "AAAAAA"), s("c", 30, "AAAAAA"), s("d", 60, "CCCCCC")], NOW);
+    const r = crewStandings([s("a", 60, "BBBBBB"), s("b", 60, "AAAAAA"), s("c", 60, "AAAAAA"), s("d", 60, "CCCCCC")], NOW);
     expect(r.map((x) => x.code)).toEqual(["AAAAAA", "BBBBBB", "CCCCCC"]);
   });
 
@@ -71,7 +77,7 @@ describe("headToHead", () => {
     const h = headToHead(st);
     expect(h?.a.code).toBe("AAAAAA");
     expect(h?.b?.code).toBe("BBBBBB");
-    expect(h?.shareA).toBeCloseTo(90 / 100);
+    expect(h?.shareA).toBeCloseTo(90 / 120);
   });
   it("un singur crew → b = null, bara toată la el", () => {
     const h = headToHead(crewStandings([s("a", 40, "AAAAAA")], NOW));
