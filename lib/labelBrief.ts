@@ -6,6 +6,7 @@
 // același format, scris local, fără AI. Nu importă lib/realtime și nici lib/songHeat: pagina nu are nevoie de ele.
 import { type BriefSong, cleanBrief, type LabelBrief, LabelBriefRequest, MAX_BRIEF_SONGS } from "@/lib/ai/labelBriefSchema";
 import { record } from "@/lib/ledger";
+import { readQA } from "@/lib/qa";
 
 export type SongHeatAgg = {
   key: string;
@@ -177,6 +178,15 @@ export function confidenceOf(phones: number): Confidence {
 
 export function realEnough(rows: readonly SongHeatAgg[]): boolean {
   return rows.filter((r) => r.phones >= REAL_MIN_PHONES).length >= REAL_MIN_SONGS;
+}
+
+/**
+ * Modul test al proiectorului: doar ?qa din URL-ul lui, fără bpw.qa ținut minte și fără să-l scrie (isQA() face
+ * ambele). Altfel, după repetiția pe /label?qa, /label de la demo ar include rândurile de test, iar QR-ul ar trimite
+ * telefoanele juriului în /mosh?qa.
+ */
+export function labelQaMode(search: string): boolean {
+  return readQA(search, null);
 }
 
 /** Ce pleacă la Claude (doar cifre) și titlurile care rămân aici, pe aceiași indici. Primește ieșirea din playOrder. */

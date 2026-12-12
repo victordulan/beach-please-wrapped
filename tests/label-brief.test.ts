@@ -10,6 +10,7 @@ import {
   createPoller,
   currentSet,
   fillSongRefs,
+  labelQaMode,
   loadSongHeat,
   parseAggRows,
   playOrder,
@@ -308,6 +309,22 @@ describe("readCachedBrief (proiectorul nu rămâne gol)", () => {
     expect(readCachedBrief("{")).toBeNull();
     expect(readCachedBrief(JSON.stringify({ ...c, brief: { ...GOOD, bestSongIdx: 7 } }))).toBeNull();
     expect(readCachedBrief(JSON.stringify({ ...c, source: "x" }))).toBeNull();
+  });
+});
+
+describe("labelQaMode (proiectorul)", () => {
+  it("doar ?qa din URL-ul paginii: nu moștenește și nu scrie bpw.qa, deci /label de la demo e pe datele reale", () => {
+    const setItem = vi.fn();
+    const removeItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => "1", setItem, removeItem }); // laptopul ține minte modul test
+    expect(labelQaMode("")).toBe(false);
+    expect(labelQaMode("?min=60")).toBe(false);
+    expect(labelQaMode("?qa")).toBe(true);
+    expect(labelQaMode("?qa=1")).toBe(true);
+    expect(labelQaMode("?qa=0")).toBe(false);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 

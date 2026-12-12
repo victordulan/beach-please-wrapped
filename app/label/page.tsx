@@ -12,7 +12,6 @@ import Qr from "@/components/Qr";
 import { displayFont, PrimaryButton, SecondaryButton } from "@/components/wrapped/ui";
 import { ARTISTS, FEATURED_ARTIST_ID } from "@/lib/artists";
 import { BRAND, HEAT } from "@/lib/brand";
-import { isQA } from "@/lib/events";
 import {
   AGG_COLUMNS,
   type AggQuery,
@@ -24,6 +23,7 @@ import {
   createPoller,
   currentSet,
   fillSongRefs,
+  labelQaMode,
   loadCachedBrief,
   loadSongHeat,
   type OrderedSong,
@@ -139,8 +139,9 @@ export default function LabelPage() {
   const poller = useRef<Poller | null>(null);
 
   // ?qa și raportul salvat există doar în browser: se citesc după montare (fără hydration mismatch).
+  // Modul test vine doar din URL-ul paginii (labelQaMode), nu din bpw.qa ținut minte de la repetiție.
   useEffect(() => {
-    const qa = isQA();
+    const qa = labelQaMode(window.location.search);
     setQaMode(qa); // eslint-disable-line react-hooks/set-state-in-effect
     setIncludeQa(qa);
     setBrief(loadCachedBrief());
