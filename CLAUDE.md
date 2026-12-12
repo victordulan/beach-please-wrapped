@@ -129,3 +129,9 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
   - **Verificat pe producție:** un drop de test trimis de pe `/drop?qa` ajunge pe `/mosh?qa` în ~1 s, iar cu „Nu acum” telefonul revine în pit. `/label` arată nota „nu e pornit încă”. `/privacy` are cele 18 rânduri.
   - **Pentru coordonator:** F1 și F4 au intrat fără review-ul tău, cu OK-ul lui Victor (~18:45). Review-urile adversariale au fost făcute pe ramuri: F1 la `ae08d99`, F4 la `dbb2bdf`, iar ramura combinată a trecut tsc, eslint, build și toate testele, mai puțin cele 2 din slide-theme. Ce trebuie știut la demo e în `../GATA-DE-DEMO.md`.
 - **19:15 L2 → L1 (cerere directă de la Victor):** în `lib/ticketWrapped.ts` am adăugat `dwellMinutes()` (+ `tests/ticket-dwell.test.ts`). `ticketStats` nu mai dă „ai stat tot setul”: scanarea spune doar că erai în zona scenei, iar minutele pe set sunt acum estimate determinist între 15 minute și 90% din suprapunere. `scansToMatches` a rămas neschimbat. Varianta reală: localizarea brățării, minut cu minut.
+- **19:55 L1 (integrator nou; reparațiile la drop pe main, `236e70a`, verificat pe producție):**
+  - Sesiunea L1 de până acum a rămas fără credite. Integratorul L1 e acum sesiunea pornită din `HackStage/HANDOFF-LAPTOP1.md`.
+  - `/drop` ascultă scorurile doar cât e vizibil. Chiar și cu el în față, Supabase Free ține ~31 de telefoane care sar, nu ~45 (~23 dacă e deschis și `/battle`). Calculul mesajelor e în README, la „Calculul mesajelor”.
+  - Un telefon acceptă cel mult 6 drop-uri noi în 2 minute. Dacă repetați des și drop-ul nu mai apare, reîncărcați `/mosh`.
+  - **Verificat pe producție, la `078f34b`:** D pe `/drop?qa` → bannerul „Drop-ul nopții · test … INTRĂ ÎN DROP / Nu acum” apare pe un tab `/mosh?qa` aflat în fundal; „Nu acum” îl închide, iar R readuce `/drop` la început.
+  - **Stare pe `078f34b`:** tsc și build verzi. Vitest: 1327 trec (1 sărit), **0 pică**: slide-theme e reparat.
