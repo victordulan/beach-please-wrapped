@@ -18,7 +18,7 @@ const hhmm = (iso: string) => iso.slice(11, 16);
 
 const LIVE_MS = 2500; // gauge = maximul din ultimele 2,5 s (telefoanele trimit la 1 Hz)
 const ONLINE_MS = 7000; // „în pit acum”: telefoanele nemișcate trimit un semn de viață la 5 s
-const REBROADCAST_MS = 5000; // telefoanele care intră târziu află melodia
+const REBROADCAST_MS = 15000; // telefoanele care intră târziu află melodia; fiecare retrimitere ajunge la toate telefoanele și se numără la limita Supabase Free
 
 type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
 
