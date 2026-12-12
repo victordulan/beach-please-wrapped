@@ -224,6 +224,12 @@ export const SAVE_HINT: Record<SaveVia, string> = {
 
 // Telefon/tabletă: ecranul tactil e intrarea principală. Pe desktop „salvează” = fișier, nu foaia sistemului.
 const touchFirst = () => typeof matchMedia !== "function" || matchMedia("(pointer: coarse)").matches;
+// Doar iOS: acolo <a download> duce în Fișiere, iar foaia are „Salvează imaginea”. Pe Android descărcarea ajunge
+// oricum în galerie, iar foaia de share n-are o opțiune universală de salvare.
+const isIOS = () =>
+  typeof navigator !== "undefined" &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent ?? "") ||
+    (navigator.platform === "MacIntel" && (navigator.maxTouchPoints ?? 0) > 1)); // iPad în modul „desktop”
 
 /**
  * Pune imaginile în galeria telefonului. Pe iPhone, <a download> duce în Fișiere (sau deschide poza într-un tab),
@@ -234,7 +240,7 @@ const touchFirst = () => typeof matchMedia !== "function" || matchMedia("(pointe
  * cu rezultatul și, sincron, `via`, ca apelantul să poată arăta hint-ul potrivit (SAVE_HINT). Se poate și ignora.
  */
 export function saveToPhotos(files: File[]): Promise<SaveResult> & { via: SaveVia } {
-  if (files.length && touchFirst() && canShareFiles(files)) {
+  if (files.length && isIOS() && touchFirst() && canShareFiles(files)) {
     // doar fișierele, fără text/titlu: cu text, iOS nu mai arată „Salvează imaginea”
     const done = navigator.share({ files }).then(
       () => "sheet" as const,

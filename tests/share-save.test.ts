@@ -21,8 +21,12 @@ function stubDom({ coarse = true }: { coarse?: boolean } = {}) {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse") ? coarse : false, media: q }));
 }
 
-function stubNavigator(nav: { share?: unknown; canShare?: unknown }) {
-  vi.stubGlobal("navigator", nav);
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
+const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36";
+
+// implicit: iPhone (singurul loc unde foaia de share e calea spre Poze)
+function stubNavigator(nav: { share?: unknown; canShare?: unknown; userAgent?: string }) {
+  vi.stubGlobal("navigator", { userAgent: IPHONE, ...nav });
 }
 
 beforeEach(() => stubDom());
@@ -94,6 +98,16 @@ describe("saveToPhotos", () => {
     stubNavigator({ share: () => Promise.reject(new DOMException("x", "NotAllowedError")), canShare: () => true });
     const p = saveToPhotos([png()]);
     expect(p.via).toBe("sheet");
+    await expect(p).resolves.toBe("downloaded");
+    expect(anchors).toHaveLength(1);
+  });
+
+  it("Android cu share de fișiere → descarcă: descărcarea apare oricum în galerie, foaia n-are „Salvează imaginea”", async () => {
+    const share = vi.fn(() => Promise.resolve());
+    stubNavigator({ share, canShare: () => true, userAgent: ANDROID });
+    const p = saveToPhotos([png()]);
+    expect(share).not.toHaveBeenCalled();
+    expect(p.via).toBe("download");
     await expect(p).resolves.toBe("downloaded");
     expect(anchors).toHaveLength(1);
   });
