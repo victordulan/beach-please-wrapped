@@ -81,7 +81,7 @@ export default function ConfirmScreen({
         <button onClick={onBack} className="press flex min-h-11 items-center rounded-full px-2 text-[15px] font-semibold text-white/65">
           {totalCount === 0 ? "‹ Înapoi" : "‹ Alte poze"}
         </button>
-        <span className="edge inline-flex h-8 items-center rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/80 uppercase tabular-nums">
+        <span className="edge inline-flex h-8 items-center rounded-full bg-white/[0.08] px-3 text-[13px] font-semibold text-white/80 tabular-nums">
           {plural(count, "set ales", "seturi alese")}
         </span>
       </header>
@@ -119,26 +119,23 @@ export default function ConfirmScreen({
         )}
 
         {matches.length > 0 && (
-          <section className="space-y-2">
-            {matches.map((m, i) => {
+          // o singură listă cu rânduri despărțite de hairline (nu un teanc de carduri identice)
+          <section className="rise edge divide-y divide-white/[0.09] overflow-hidden rounded-[20px] bg-[#0B1B45]">
+            {matches.map((m) => {
               const on = !removed.has(m.slotId);
               return (
                 <button
                   key={m.slotId}
                   onClick={() => toggleMatch(m.slotId)}
                   aria-pressed={on}
-                  style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
-                  className={`press rise flex min-h-[72px] w-full items-center gap-3 rounded-[20px] px-4 py-3.5 text-left ${
-                    on ? "edge-2 bg-[#0B1B45]" : "edge bg-[#0B1B45]/40"
-                  }`}
+                  className="press flex min-h-[76px] w-full items-center gap-3 px-4 py-3.5 text-left active:bg-white/[0.04]"
                 >
-                  <span className={`ease-ui min-w-0 flex-1 transition-opacity ${on ? "" : "opacity-45"}`}>
-                    <span className="line-clamp-2 block text-[26px] leading-[0.95] font-black break-words uppercase" style={displayFont()}>
+                  <span className={`ease-ui min-w-0 flex-1 transition-opacity ${on ? "" : "opacity-40"}`}>
+                    <span className="line-clamp-2 block text-[30px] leading-[0.92] font-black break-words uppercase" style={displayFont(62)}>
                       {m.artist}
                     </span>
                     <span className="mt-1 block text-[14px] text-white/65 tabular-nums">
-                      Ziua {m.day} · {localHHMM(m.firstAt)} · {stageById(m.stageId)?.name ?? m.stageId} ·{" "}
-                      {plural(m.mediaIds.length, "poză", "poze")}
+                      Ziua {m.day}, {localHHMM(m.firstAt)}, {stageById(m.stageId)?.name ?? m.stageId}. {plural(m.mediaIds.length, "poză", "poze")}.
                     </span>
                   </span>
                   <Check on={on} />
@@ -167,7 +164,6 @@ export default function ConfirmScreen({
         </section>
 
         <section className="space-y-3">
-          <Eyebrow>Extra</Eyebrow>
           <WristbandConnect value={wristband} onChange={setWristband} />
           {showConsent && inWindowCount > 0 && <ConsentAI checked={consent} onChange={setConsent} />}
         </section>
@@ -184,11 +180,9 @@ export default function ConfirmScreen({
           {canGo ? "Fă-mi Wrapped-ul" : "Alege cel puțin un set"}
         </PrimaryButton>
         <p className="mt-2.5 text-center text-[13px] text-balance text-white/48">
-          {count > 0 ? plural(count, "set", "seturi") : "Fără seturi"}
-          {wristband ? " · cu brățara" : ""} ·{" "}
           {consent
-            ? "la AI: statistici + max. 24 poze mici, fețe blurate"
-            : "pozele rămân pe telefon · la AI doar statistici"}
+            ? "La AI pleacă statisticile și cel mult 24 de poze mici, cu fețele blurate."
+            : "Pozele rămân pe telefon. La AI pleacă doar statisticile."}
         </p>
       </BottomBar>
     </Screen>

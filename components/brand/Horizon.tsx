@@ -7,12 +7,15 @@ export function Horizon({
   id = "hz",
   className = "",
   rise = true,
+  progress,
 }: {
   /** id unic pe pagină (gradientul și clip-ul SVG). */
   id?: string;
   className?: string;
   /** soarele urcă o dată la încărcare */
   rise?: boolean;
+  /** 0–1: soarele răsare odată cu progresul (ecranul de procesare); înlocuiește `rise` */
+  progress?: number;
 }) {
   const W = 400;
   const H = 206;
@@ -43,7 +46,10 @@ export function Horizon({
       </defs>
       <rect x="0" y="0" width={W} height={hy} fill={`url(#${id}-glow)`} />
       <g clipPath={`url(#${id}-sky)`}>
-        <g className={rise ? "sun-rise" : undefined}>
+        <g
+          className={progress === undefined ? (rise ? "sun-rise" : undefined) : "sun-progress"}
+          style={progress === undefined ? undefined : { transform: `translateY(${((1 - Math.min(1, Math.max(0, progress))) * (r + 6)).toFixed(1)}px)` }}
+        >
           <circle cx={cx} cy={hy} r={r} fill={`url(#${id}-sun)`} />
           {stripes.map((s) => (
             <rect key={s.f} x="0" y={hy - r + r * s.f} width={W} height={s.h} fill={NIGHT} />

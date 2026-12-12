@@ -2,6 +2,7 @@
 
 // Căutare în lineup, grupat pe zile (Task 4 Step 1). Numele vin doar din data/ (Art. 9.1).
 import { useMemo, useState } from "react";
+import { Check } from "@/components/wrapped/ui";
 import { stageById } from "@/lib/festival";
 import { SLOTS } from "@/lib/timetable";
 import type { SetSlot } from "@/lib/types";
@@ -43,10 +44,11 @@ export default function LineupPicker({
         className="field"
       />
       {byDay.length === 0 && <p className="text-[15px] text-white/65">Niciun artist găsit.</p>}
+      {/* ca un program de festival: ora mare în stânga, artistul și scena, bifa în dreapta; un bloc per zi */}
       {byDay.map(([day, slots]) => (
-        <div key={day} className="space-y-2.5">
-          <p className="label">Ziua {day}</p>
-          <div className="flex flex-wrap gap-2">
+        <section key={day} className="space-y-2">
+          <h3 className="label">Ziua {day}</h3>
+          <div className="edge divide-y divide-white/[0.09] overflow-hidden rounded-[20px] bg-[#0B1B45]">
             {slots.map((s) => {
               const on = selected.has(s.id);
               return (
@@ -54,20 +56,24 @@ export default function LineupPicker({
                   key={s.id}
                   onClick={() => onToggle(s)}
                   aria-pressed={on}
-                  className={`press min-h-11 rounded-full px-4 py-2.5 text-left text-[15px] leading-tight font-bold ${
-                    on ? "bg-[#73F94C] text-[#001030]" : "edge-2 bg-[#0B1B45] text-white"
-                  }`}
+                  className="press flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left active:bg-white/[0.04]"
                 >
-                  {on ? "✓ " : ""}
-                  {s.artist}
-                  <span className="ml-2 font-normal tabular-nums opacity-65">
-                    {hhmm(s.start)} · {stageById(s.stageId)?.name ?? s.stageId}
+                  <span
+                    className={`w-[52px] shrink-0 text-[22px] leading-none font-black tabular-nums ${on ? "text-[#FD7FD2]" : "text-white/48"}`}
+                    style={{ fontFamily: "var(--font-display)", fontStretch: "62%", fontVariationSettings: '"wdth" 62' }}
+                  >
+                    {hhmm(s.start)}
                   </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] leading-tight font-semibold break-words text-white">{s.artist}</span>
+                    <span className="block text-[13px] text-white/48">{stageById(s.stageId)?.name ?? s.stageId}</span>
+                  </span>
+                  <Check on={on} />
                 </button>
               );
             })}
           </div>
-        </div>
+        </section>
       ))}
     </div>
   );
