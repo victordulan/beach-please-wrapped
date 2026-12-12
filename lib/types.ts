@@ -111,6 +111,8 @@ export type SlideData = {
   quiz?: { question: string; options: string[]; answer: number };
   /** Doar pe outro: datele cardului-rezumat de la final (PNG în lib/share.ts, scena Remotion la L2). */
   summary?: WrappedSummary;
+  /** Doar pe slide-ul mosh, din sesiunea salvată a vârfului (Mod buzunar). Lipsește fără sesiune măsurată. */
+  moshMore?: { minutesInPit: number; longestSec: number; waves: number };
 };
 
 /** Cardul-rezumat (ca la Spotify): tipul, top seturi, cifrele cheie, deja formatate. */
