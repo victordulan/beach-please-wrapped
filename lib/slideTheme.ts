@@ -40,6 +40,7 @@ const RAW: Record<string, Omit<SlideColors, "from" | "to">> = {
   wristband: solid(B.lime, B.night, B.magenta, B.night),
   moments: solid(B.deep, B.white, B.lime, B.white),
   persona: solid(B.pink, B.night, B.white, B.night),
+  quiz: solid(B.mist, B.night, B.magenta, B.magenta),
   outro: {
     css: `linear-gradient(180deg, ${B.night} 0%, ${B.plum} 50%, ${B.deep} 72%, ${B.pink} 100%)`,
     stops: [[0, B.night], [0.5, B.plum], [0.72, B.deep], [1, B.pink]],

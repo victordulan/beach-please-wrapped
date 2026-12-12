@@ -9,8 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { expandWithQuiz, QUIZ_HOLD, shouldHoldQuiz } from "@/lib/quizFlow";
 import type { SlideData } from "@/lib/types";
-import type { StoryExtras } from "./remotion/scenes";
+import { QUIZ_OPT, type StoryExtras } from "./remotion/scenes";
 import {
   FPS,
   STORY_H,
@@ -35,7 +36,10 @@ export default function RemotionStory({
   footer?: (i: number) => ReactNode;
 }) {
   const player = useRef<PlayerRef>(null);
-  const tl = useMemo(() => timeline(slides), [slides]);
+  // #22: quiz-ul e un slide în plus înaintea seturilor; `orig` duce înapoi la slide-ul real (Salvează/Distribuie)
+  const flow = useMemo(() => expandWithQuiz(slides), [slides]);
+  const tl = useMemo(() => timeline(flow.slides), [flow]);
+  const [quizAnswer, setQuizAnswer] = useState<number | null>(null);
   const total = tl.length
     ? tl[tl.length - 1].start + tl[tl.length - 1].frames
     : 1;
@@ -44,7 +48,7 @@ export default function RemotionStory({
     0,
     tl.findLastIndex((t) => frame >= t.start),
   );
-  const inputProps = useMemo(() => ({ slides, extras }), [slides, extras]);
+  const inputProps = useMemo(() => ({ slides: flow.slides, extras: { ...extras, quizAnswer } }), [flow, extras, quizAnswer]);
 
   // Cifrele uriașe sunt în Archivo: pornim abia când fonturile sunt încărcate, altfel primul cadru „sare".
   const [fontsReady, setFontsReady] = useState(false);
@@ -68,13 +72,36 @@ export default function RemotionStory({
     return () => p.removeEventListener("frameupdate", onFrame);
   }, [fontsReady]);
 
+  const origIdx = flow.orig[idx] ?? 0;
   const lastIdx = useRef(-1);
   useEffect(() => {
-    if (idx !== lastIdx.current) {
-      lastIdx.current = idx;
-      onIndexChange?.(idx);
+    if (origIdx !== lastIdx.current) {
+      lastIdx.current = origIdx;
+      onIndexChange?.(origIdx);
     }
-  }, [idx, onIndexChange]);
+  }, [origIdx, onIndexChange]);
+
+  // Quiz: auto-avansul se oprește când au intrat variantele, până la tap.
+  useEffect(() => {
+    const t = tl[idx];
+    if (t && shouldHoldQuiz(t, frame, quizAnswer)) {
+      player.current?.pause();
+      player.current?.seekTo(t.start + QUIZ_HOLD);
+    }
+  }, [frame, idx, tl, quizAnswer]);
+
+  /** Tap pe o variantă a quiz-ului: din coordonatele ecranului în cele ale compoziției (player-ul face „contain”). */
+  const quizHit = (clientX: number, clientY: number, r: DOMRect): number | null => {
+    const q = flow.slides[idx]?.quiz;
+    if (flow.slides[idx]?.key !== "quiz" || !q || quizAnswer !== null) return null;
+    const scale = Math.min(r.width / STORY_W, r.height / STORY_H);
+    const x = (clientX - r.left - (r.width - STORY_W * scale) / 2) / scale;
+    const y = (clientY - r.top - (r.height - STORY_H * scale) / 2) / scale;
+    if (x < QUIZ_OPT.x || x > QUIZ_OPT.x + QUIZ_OPT.w) return null;
+    const k = Math.floor((y - QUIZ_OPT.y) / (QUIZ_OPT.h + QUIZ_OPT.gap));
+    const inRow = y - QUIZ_OPT.y - k * (QUIZ_OPT.h + QUIZ_OPT.gap) <= QUIZ_OPT.h;
+    return k >= 0 && k < Math.min(q.options.length, 4) && inRow ? k : null;
+  };
 
   const go = useCallback(
     (n: number) => {
@@ -136,6 +163,13 @@ export default function RemotionStory({
               return;
             }
             const r = e.currentTarget.getBoundingClientRect();
+            const hit = quizHit(e.clientX, e.clientY, r);
+            if (hit !== null) {
+              setQuizAnswer(hit);
+              player.current?.seekTo(tl[idx].start + QUIZ_HOLD);
+              player.current?.play();
+              return;
+            }
             go((e.clientX - r.left) / r.width < 0.3 ? idx - 1 : idx + 1);
           }}
           onPointerLeave={() => player.current?.play()}
@@ -158,7 +192,7 @@ export default function RemotionStory({
       </div>
       {footer && (
         <div className="z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {footer(idx)}
+          {footer(origIdx)}
         </div>
       )}
     </div>
