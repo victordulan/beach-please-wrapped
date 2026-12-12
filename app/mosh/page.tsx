@@ -7,9 +7,22 @@ import { HEAT } from "@/lib/brand";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
-import { moshCardSlide } from "@/lib/moshCard";
+import { type MoshBest, moshCardSlide } from "@/lib/moshCard";
 import { isRealMotion } from "@/lib/mosh/motion";
-import { saveMoshPeak } from "@/lib/mosh/sessions";
+import {
+  endSession,
+  formatElapsed,
+  gapLine,
+  hideSession,
+  type MoshSession,
+  type MoshSessionStats,
+  sessionStats,
+  shouldBuzz,
+  startSession,
+  statsLine,
+  tickSession,
+} from "@/lib/mosh/session";
+import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
 import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
@@ -17,14 +30,20 @@ import type { NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
 type ErrorKind = "denied" | "no-sensor" | null;
-type Best = { score: number; peakG: number; song: NowPlaying | null };
+type Best = MoshBest; // recordul afișat sub „Cel mai mare mosh al tău” și pe cardul de share
+/** Rezultatul sesiunii abia încheiate (QA: după o sesiune de 0, titlul „Cel mai mare” nu mai arată 0). */
+type SessionResult = { score: number; stats: MoshSessionStats; newRecord: boolean };
 
 const CARD_FOOTER = `Moshpit Meter · ${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}`;
 const NO_CARD = "N-am putut pregăti imaginea. Fă un screenshot.";
 
 const WINDOW_MS = 1000;
 const UI_MS = 100; // 10 Hz pe ecran
-
+const POCKET_UI_MS = 1000; // în buzunar: cifra vizibilă se schimbă o dată pe secundă (scorul și trimiterea rămân la fel)
+const HOLD_MS = 1000; // ieșirea din buzunar: apăsare lungă, ca atingerile din buzunar să nu iasă
+const HOLD_SLOP_PX = 30; // degetul care alunecă mai mult de atât anulează apăsarea
+const RING_R = 52;
+const RING_C = 2 * Math.PI * RING_R;
 
 const toVec = (a: DeviceMotionEventAcceleration | null): Vec3 | null =>
   a && a.x !== null ? { x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0 } : null;
@@ -34,7 +53,13 @@ export default function MoshPage() {
   const [nickname, setNickname] = useState("");
   const [score, setScore] = useState(0);
   const [g, setG] = useState(0);
-  const [best, setBest] = useState<{ score: number; peakG: number; song: NowPlaying | null } | null>(null);
+  const [best, setBest] = useState<Best | null>(null);
+  const [result, setResult] = useState<SessionResult | null>(null);
+  const [pocket, setPocket] = useState(false);
+  const [elapsed, setElapsed] = useState(0); // ms în pit, afișat în buzunar (1 Hz)
+  const [gapNote, setGapNote] = useState<string | null>(null); // „Ai blocat ecranul: …” după revenire
+  const [awake, setAwake] = useState<boolean | null>(null); // wake lock activ? (false = ecranul se poate stinge)
+  const [holding, setHolding] = useState<"sweep" | "fade" | null>(null); // apăsarea lungă (fade = reduce motion)
   const [song, setSong] = useState<NowPlaying | null>(null);
   const [error, setError] = useState<ErrorKind>(null);
   const [link, setLink] = useState<LinkStatus>("connecting"); // legătura cu ecranul mare (pastila din pit)
@@ -51,6 +76,15 @@ export default function MoshPage() {
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const timers = useRef<number[]>([]);
   const noSensorTimer = useRef<number | null>(null);
+  const starting = useRef(false); // review: dublu-tap pe „Intru în pit” pornea două seturi de intervale
+  const session = useRef<MoshSession>(startSession(0));
+  const lastSampleAt = useRef<number | null>(null); // ultimul `devicemotion` (Date.now), pentru pauze
+  const pocketRef = useRef(false);
+  const lastUiAt = useRef(0);
+  const recordBefore = useRef(0); // recordul salvat dinainte de sesiune (vibrația din buzunar)
+  const lastBuzz = useRef<{ peak: number; at: number } | null>(null);
+  const holdTimer = useRef<number | null>(null);
+  const holdFrom = useRef<{ id: number; x: number; y: number } | null>(null);
 
   // Cardul de share (PNG 1080×1920) se desenează cât timp e afișat rezultatul, ÎNAINTE de click:
   // share-ul trebuie să plece sincron din click (Safari pierde gestul după un await). Legat de `best`,
@@ -110,19 +144,31 @@ export default function MoshPage() {
     );
     gravity.current = r.gravityEstimate;
     samples.current.push({ t: performance.now(), m: r.magnitude });
+    lastSampleAt.current = Date.now();
   }).current;
 
   async function requestWakeLock() {
     try {
-      wakeLock.current = (await navigator.wakeLock?.request("screen")) ?? null;
+      const lock = (await navigator.wakeLock?.request("screen")) ?? null;
+      wakeLock.current = lock;
+      setAwake(!!lock);
+      lock?.addEventListener("release", () => setAwake(false)); // sistemul îl poate lua (ecran ascuns, baterie)
     } catch {
       /* baterie slabă / mod economisire: mergem și fără */
+      setAwake(false);
     }
   }
 
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState === "visible" && phase === "pit") requestWakeLock();
+      if (phase !== "pit") return;
+      if (document.visibilityState === "hidden") {
+        // ecran blocat / altă aplicație: de aici nu mai măsurăm (iOS și Android opresc JS-ul și senzorul)
+        session.current = hideSession(session.current, Date.now());
+        holdCancel();
+      } else {
+        requestWakeLock();
+      }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
@@ -133,6 +179,12 @@ export default function MoshPage() {
     track("mosh_join", id);
     lastSent.current = null;
     maxSent.current = null;
+    session.current = startSession(Date.now());
+    lastSampleAt.current = null;
+    lastBuzz.current = null;
+    lastUiAt.current = 0;
+    recordBefore.current = bestMoshPeak()?.score ?? 0;
+    setGapNote(null);
     const nick = nickname.trim().slice(0, 16) || "Anonim";
     timers.current.push(
       window.setInterval(() => {
@@ -142,10 +194,24 @@ export default function MoshPage() {
         shown.current = smooth(shown.current, windowScore(mags));
         const s = Math.round(shown.current);
         const pg = peakG(mags);
-        setScore(s);
-        setG(pg);
+        const at = Date.now();
+        const gapsBefore = session.current.gapCount;
+        session.current = tickSession(session.current, at, s, lastSampleAt.current);
+        if (session.current.gapCount !== gapsBefore) setGapNote(gapLine(sessionStats(session.current)));
+        // în buzunar ecranul se schimbă o dată pe secundă (mai puțină muncă), în mână la 10 Hz
+        if (!pocketRef.current || at - lastUiAt.current >= POCKET_UI_MS) {
+          lastUiAt.current = at;
+          setScore(s);
+          setG(pg);
+          if (pocketRef.current) setElapsed(at - session.current.startedAt);
+        }
         if (!bestRef.current || s > bestRef.current.score) {
           bestRef.current = { score: s, peakG: pg, at: new Date(), song: songRef.current };
+          // record personal nou cu telefonul în buzunar: o vibrație scurtă (Android; pe iPhone nu face nimic)
+          if (pocketRef.current && shouldBuzz(s, at, recordBefore.current, lastBuzz.current)) {
+            lastBuzz.current = { peak: s, at };
+            haptic("success");
+          }
         }
       }, UI_MS),
       window.setInterval(() => {
@@ -176,11 +242,16 @@ export default function MoshPage() {
 
   function enterPit() {
     // Totul pornește sincron, în handler-ul de click (Safari cere gestul).
+    // requestPermission() se rezolvă asincron chiar dacă e deja „granted”: un dublu-tap rapid chema begin() de două
+    // ori (intervale și trimiteri dublate). Garda se pune aici, sincron, și se scoate la ieșire sau la refuz.
+    if (starting.current) return;
+    starting.current = true;
     setError(null);
     localStorage.setItem("bpw.nickname", nickname.trim());
     const DME = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } })
       .DeviceMotionEvent;
     if (!DME) {
+      starting.current = false;
       setError("no-sensor");
       return;
     }
@@ -191,10 +262,14 @@ export default function MoshPage() {
       setPhase("pit");
       startLoops();
     };
+    const denied = () => {
+      starting.current = false;
+      setError("denied");
+    };
     if (typeof DME.requestPermission === "function") {
       DME.requestPermission()
-        .then((r) => (r === "granted" ? begin() : setError("denied")))
-        .catch(() => setError("denied"));
+        .then((r) => (r === "granted" ? begin() : denied()))
+        .catch(denied);
     } else {
       begin();
     }
@@ -208,11 +283,58 @@ export default function MoshPage() {
     noSensorTimer.current = null;
     wakeLock.current?.release().catch(() => {});
     wakeLock.current = null;
+    holdCancel();
+    pocketRef.current = false;
+    setPocket(false);
+    starting.current = false;
+  }
+
+  // ——— mod buzunar: ecran aproape negru, ecranul rămâne aprins (wake lock), noi măsurăm ———
+  function enterPocket() {
+    pocketRef.current = true;
+    lastUiAt.current = Date.now();
+    setElapsed(Date.now() - session.current.startedAt);
+    setPocket(true);
+    haptic("tap");
+    if (!wakeLock.current || wakeLock.current.released) requestWakeLock(); // gest de click: îl cerem din nou dacă s-a pierdut
+  }
+
+  function exitPocket() {
+    pocketRef.current = false;
+    setPocket(false);
+    haptic("tap");
+  }
+
+  function holdStart(id: number, x: number, y: number) {
+    if (holdTimer.current !== null) return; // al doilea deget nu repornește apăsarea
+    holdFrom.current = { id, x, y };
+    setHolding(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "fade" : "sweep");
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null;
+      holdFrom.current = null;
+      setHolding(null);
+      exitPocket();
+    }, HOLD_MS);
+  }
+
+  function holdCancel(id?: number) {
+    if (id !== undefined && holdFrom.current && holdFrom.current.id !== id) return;
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    holdFrom.current = null;
+    setHolding(null);
+  }
+
+  function holdMove(id: number, x: number, y: number) {
+    const f = holdFrom.current;
+    if (f && f.id === id && Math.hypot(x - f.x, y - f.y) > HOLD_SLOP_PX) holdCancel(); // material care freacă ecranul
   }
 
   function leavePit() {
     stopAll();
     const b = bestRef.current;
+    const stats = sessionStats(endSession(session.current, Date.now()));
+    const before = bestMoshPeak();
     if (b && b.score > 0) {
       track("mosh_peak");
       saveMoshPeak({
@@ -221,9 +343,18 @@ export default function MoshPage() {
         at: b.at,
         song: b.song ? { artist: b.song.artist, title: b.song.title, estimated: false } : null,
         source: "live",
+        session: stats,
       });
     }
-    setBest(b ? { score: b.score, peakG: b.peakG, song: b.song } : null);
+    // Sub „Cel mai mare mosh al tău” stă recordul (de pe telefonul ăsta), nu sesiunea: o sesiune de 0 după un 95
+    // nu mai arată 0. Cardul de share folosește tot recordul.
+    const mine: Best | null = b ? { score: b.score, peakG: b.peakG, song: b.song ? { artist: b.song.artist, title: b.song.title } : null } : null;
+    const record: Best | null =
+      before && before.score > (mine?.score ?? 0)
+        ? { score: before.score, peakG: before.peakG, song: before.song ? { artist: before.song.artist, title: before.song.title } : null }
+        : mine;
+    setBest(record);
+    setResult({ score: mine?.score ?? 0, stats, newRecord: !!mine && mine.score > 0 && mine.score > (before?.score ?? 0) });
     bestRef.current = null;
     shown.current = 0;
     samples.current = [];
@@ -238,6 +369,87 @@ export default function MoshPage() {
   const displayNum = displayFont(62);
   // scorul e singurul lucru care se schimbă pe ecran: tranziție scurtă, cu easing-ul comun
   const scoreEase = "var(--dur-press) var(--ease)";
+
+  if (phase === "pit" && pocket) {
+    // OLED: negru pur = pixeli stinși. Doar o cifră mică, palidă, și timpul; restul ecranului e zona de ieșire.
+    const fade = holding === "fade";
+    return (
+      <main
+        className="fixed inset-0 flex flex-col bg-black text-white select-none"
+        style={{ fontFamily: "var(--font-text), system-ui, sans-serif" }}
+      >
+        <div className="flex items-baseline justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-[15px] text-white/35 tabular-nums">
+          <span>
+            <span className="sr-only">Scor </span>
+            {score}
+          </span>
+          <span>
+            <span className="sr-only">Timp în pit </span>
+            {formatElapsed(elapsed)}
+          </span>
+        </div>
+        {(gapNote || awake === false) && (
+          <div className="space-y-1 px-5 pt-3 text-[13px] leading-snug text-white/35">
+            {gapNote && <p role="status">{gapNote}</p>}
+            {awake === false && <p>Ecranul se poate stinge singur: pune Blocare automată pe Niciodată cât ești în pit.</p>}
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label="Ține apăsat o secundă ca să ieși din modul buzunar"
+          className="flex flex-1 touch-none flex-col items-center justify-center pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none select-none focus-visible:bg-white/[0.04]"
+          style={{ WebkitTouchCallout: "none", WebkitTapHighlightColor: "transparent" }}
+          onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={(e) => {
+            holdStart(e.pointerId, e.clientX, e.clientY);
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId); // touch e capturat oricum; aici doar pentru mouse
+            } catch {
+              /* pointer deja inactiv: apăsarea merge și fără captură */
+            }
+          }}
+          onPointerMove={(e) => holdMove(e.pointerId, e.clientX, e.clientY)}
+          onPointerUp={(e) => holdCancel(e.pointerId)}
+          onPointerCancel={(e) => holdCancel(e.pointerId)}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+              e.preventDefault();
+              holdStart(-1, 0, 0);
+            }
+          }}
+          onKeyUp={() => holdCancel(-1)}
+          onBlur={() => holdCancel()}
+        >
+          <svg aria-hidden width="128" height="128" viewBox="0 0 128 128" className="-rotate-90">
+            <circle cx="64" cy="64" r={RING_R} fill="none" stroke="rgb(255 255 255 / 0.10)" strokeWidth="3" />
+            <circle
+              cx="64"
+              cy="64"
+              r={RING_R}
+              fill="none"
+              stroke="rgb(255 255 255 / 0.55)"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={RING_C}
+              style={
+                fade
+                  ? // reduce motion: inelul nu se rotește, doar se aprinde în 1 s
+                    { strokeDashoffset: 0, opacity: 1, transition: `opacity ${HOLD_MS}ms linear` }
+                  : {
+                      strokeDashoffset: holding ? 0 : RING_C,
+                      opacity: holding ? 1 : 0,
+                      transition: holding
+                        ? `stroke-dashoffset ${HOLD_MS}ms linear`
+                        : "stroke-dashoffset 150ms ease-out, opacity 150ms ease-out",
+                    }
+              }
+            />
+          </svg>
+          <span className="mt-5 text-[13px] text-white/35">{holding ? "Mai ține…" : "Ține apăsat ca să ieși"}</span>
+        </button>
+      </main>
+    );
+  }
 
   if (phase === "pit") {
     return (
@@ -279,10 +491,24 @@ export default function MoshPage() {
               <span className="truncate text-white/65">· {song.artist}</span>
             </p>
           )}
+          {gapNote && (
+            <p role="status" className="mx-auto mt-4 max-w-[34ch] text-[13px] leading-snug text-pretty text-white/48">
+              {gapNote}
+            </p>
+          )}
         </div>
-        <SecondaryButton onClick={leavePit} className="material h-16">
-          Ies din pit
-        </SecondaryButton>
+        <div className="w-full space-y-2">
+          <button
+            type="button"
+            onClick={enterPocket}
+            className="press h-12 w-full rounded-full text-[15px] font-bold text-white/65 underline underline-offset-4"
+          >
+            Pune-l în buzunar
+          </button>
+          <SecondaryButton onClick={leavePit} className="material h-16">
+            Ies din pit
+          </SecondaryButton>
+        </div>
       </Screen>
     );
   }
@@ -298,23 +524,47 @@ export default function MoshPage() {
         </Title>
       </div>
 
-      {phase === "done" && best && (
+      {phase === "done" && result && (
         <div className="rise depth rounded-[20px] bg-[#0B1B45] p-5">
-          <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
-          <p
-            className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
-            style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
-          >
-            {best.score}
-          </p>
-          <p className="mt-2 text-[15px] text-white/65 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
-          {best.song && (
-            <p className="mt-3 text-[15px] text-white/65">
-              la ♪ <b className="font-semibold text-white">{best.song.title}</b> · {best.song.artist}
-            </p>
+          {best && best.score > 0 ? (
+            <>
+              <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
+              <p
+                className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
+                style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
+              >
+                {best.score}
+              </p>
+              <p className="mt-2 text-[15px] text-white/65 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
+              {best.song && (
+                <p className="mt-3 text-[15px] text-white/65">
+                  la ♪ <b className="font-semibold text-white">{best.song.title}</b> · {best.song.artist}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <Eyebrow>Sesiunea asta</Eyebrow>
+              <p
+                className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
+                style={{ ...displayNum, color: HEAT[0] }}
+              >
+                {result.score}
+              </p>
+            </>
           )}
-          {best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
-          {best.score > 0 && (
+          <div className="mt-4 space-y-1 border-t border-white/[0.09] pt-3 text-[13px] leading-snug text-white/65 tabular-nums">
+            {best && best.score > 0 && (
+              <p>
+                <b className="font-semibold text-white">Sesiunea asta: {result.score}</b>
+                {result.newRecord && " · record nou"}
+              </p>
+            )}
+            <p>{statsLine(result.stats)}</p>
+            {gapLine(result.stats) && <p className="text-white/48">{gapLine(result.stats)}</p>}
+          </div>
+          {best && best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
+          {best && best.score > 0 && (
             <>
               <SecondaryButton onClick={onShareScore} disabled={!cardFiles} aria-busy={!cardFiles} className="mt-4">
                 Distribuie scorul
@@ -329,9 +579,14 @@ export default function MoshPage() {
         </div>
       )}
 
-      <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
-        Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.
-      </p>
+      <div className="space-y-2">
+        <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+          Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.
+        </p>
+        <p className="text-[15px] leading-[1.4] text-pretty text-white/48">
+          Merge și cu telefonul în buzunar: ecranul rămâne aprins, noi măsurăm.
+        </p>
+      </div>
 
       <div className="space-y-3">
         <input
