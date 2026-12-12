@@ -58,6 +58,19 @@ function nightMedia(stats: { longestDay: { firstAt?: Date; lastAt?: Date } | nul
   return media.filter((m) => m.capturedAt && m.capturedAt.getTime() >= a && m.capturedAt.getTime() <= b);
 }
 
+/**
+ * W2: badge-urile câștigate oriunde (spec: oricine are poze în interval primește badge-ul). Cele din cea mai lungă zi
+ * stau pe slide-ul zilei; celelalte nu se mai pierd, merg pe slide-ul seturilor.
+ */
+export function splitBadges(
+  stats: { longestDay: { firstAt?: Date; lastAt?: Date } | null },
+  media: StoryInput["inWindowMedia"],
+  badges: Badge[] = BADGES,
+): { night: string[]; other: string[] } {
+  const night = badgesFor(nightMedia(stats, media), badges);
+  return { night, other: badgesFor(media, badges).filter((b) => !night.includes(b)) };
+}
+
 export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
   const stats = withDayRange(inp.buildWrappedStats(inp.media, inp.matches, inp.peaks), inp.inWindowMedia);
   const sig = summarizeSignals(inp.signals);
@@ -96,10 +109,12 @@ export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
   }
 
   const persona = ai?.persona ?? localPersona;
+  const badges = splitBadges(stats, inp.inWindowMedia);
   const slides = buildSlides(stats, persona, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
     festivalName: META.festivalName,
     nextEdition: META.nextEdition,
-    badges: badgesFor(nightMedia(stats, inp.inWindowMedia), BADGES),
+    badges: badges.night,
+    otherBadges: badges.other,
     collage,
     wristband: inp.wristband ?? null,
   });
