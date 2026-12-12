@@ -1,0 +1,404 @@
+{
+ "name": "Wrapped Kinetic — Ștafeta (Shape Relay)",
+ "thesis": "Wrapped Kinetic turns the festival into a 16-card relay. Every card is one saturated AFTR color field, one giant geometric shape and one number, and the shape that ends a card floods the screen to start the next: the sun becomes the next field, the LED ring becomes the playlist, the #1 row floods lime. Spotify's engagement grammar is translated card for card (a tactile opener, guess-then-reveal polls, a Top-5 countdown with a #1 slam, a time-of-day clock, a live playlist, a collectible pack, a personality reveal, a poster summary), but every value comes from WrappedStats or data/ and is labeled when estimated or simulated, and a card simply doesn't appear when its data is missing. Premium comes from rhythm and restraint inside the noise: a 120 BPM beat grid, four springs, one hero per beat, three slams per story, no ornaments, and everything settled by 60% of the card so every hold is a clean poster. It wins this jury because the first number lands at about 2.4 s, a peak arrives roughly every 25 s, a juror's own Mosh Mode score shows up in their demo story, and the story ends on a card worth posting, all on transform/opacity and all in L2 files.",
+ "tokens": {
+  "color": "Fields: one flat full-bleed field per card, never the same field twice in a row. Palette: night #001030, plum #3A1260, magenta #EE43DF, pink #FD7FD2, deep #D12696, mist #F3EEF6. Lime #73F94C is a field exactly once (the Top-5 #1 flood).\n\nLime means 'your peak / go'. It is used only on: Top-5 #1, the Mosh number and its shock ring, the correct quiz bar, the lit constellation dots, and the presale CTA. Never decorative.\n\nStatic gradients, in three places only:\n- Intro/Outro sunset: night 0 → plum .45 → deep .82 → magenta 1; the outro ends in pink.\n- Night card sky trio: dusk (plum→deep), night, dawn (night→plum→deep), crossfaded by opacity.\n- Persona/Rezumat aura.\n\nAuras stay light so the ink can stay night. Two analogous families, precomputed in OKLab in lib/aura.ts:\n- Energy (lime · mist · white) for Mosh Pit Menace, Squad Captain and Headliner Hunter.\n- Pink (magenta · pink · mist · white) for the rest.\nNever put lime next to pink/magenta; that mix goes khaki.\n\nInk pairs:\n- Night ink on mist 16.5:1, lime 13.8, pink 8.2, magenta 5.8.\n- White ink on night 18.8, plum 14.6, deep 5.1 (100% opacity only).\n\nSecondary ink: white/72 on night and plum; night/72 on mist and pink; night/85 on magenta; none on deep.\n\nOne accent per card: lime on night/plum; plum on mist/pink/lime; white on magenta only at ≥120px display.\n\nThe HEAT ramp is used only on the Mosh LEDs.\n\nChrome ink flips with the field: night bars and icons on mist/pink/magenta/lime.\n\nslideTheme gains every new key, plus edgeTop/edgeBottom (paints the letterbox invisibly) and chromeInk.",
+  "type": "Families: Archivo 900 for display, Inter for text. Three voices.\n\n- D0, hero numerals: wdth 62, 560–820px fitted to 936px (1 digit 820, 2 digits 680, 3 digits 560). Line-height .80, tracking −0.04em, lining + tabular nums, manual −0.08em kern after '1'.\n- D1, statements and names: wdth 75, 110–170px, lh .88, −0.01em, UPPERCASE, text-wrap balance, ≤3 lines (names ≤2).\n- D2, list rows: wdth 75, 64–104px.\n- T1, setup/lead: Inter 700 60/1.12, −0.015em, sentence case.\n- T2, body and AI text: Inter 600 48–52/1.22, −0.01em.\n- T3, eyebrow: Inter 800 38, UPPERCASE, +0.08em, ink/72.\n- T4, meta/legal floor: Inter 600 38/1.2, tabular.\n\nLimits:\n- Nothing under 38 comp px (≈13pt at the 0.344 in-app scale).\n- At most 2 display + 2 text levels per card.\n- No per-letter or font-size animation.\n\nShared primitives:\n- One <AiLabel/>: 28px spark + „Text generat cu AI”, Inter 600 38, 100% ink, always 16px under the AI text it qualifies.\n- One <Tag/> for „Estimat”, „Simulat” and „Date demo”: h64, r32, fill ink/10.\n\nRomanian:\n- deRo(n): „287 de poze”, „14 seturi”.\n- „…” quotes and a decimal comma („11,5”).\n- Weekday + „noaptea/seara” instead of „Ziua N”.\n- Mask boxes get padding-top .08em so Ă Â Î Ș Ț never clip.\n\nCanvas PNGs use a static Archivo ExtraCondensed Black instance (wdth 62/75), because canvas can't set the wdth axis.",
+  "spacing_radius": "Composition: 1080×1920 on an 8px base (16/24/32/48/72/96/144). Side margin 72.\n\nSafe bands:\n- In-app: y 200–1700 (chrome overlays the rest).\n- Share PNG: y 250–1580 (Instagram's header and reply bar cover the rest).\n\nDefault lockup: eyebrow at y 220 → 24 → setup/hero → 32 → lead → 72 → proof → late beat. Left-aligned; centered only on radial cards (Mosh, Ceasul, Persona).\n\nRadii (comp px):\n- Capsule = h/2 for buttons, chips (h72 r36), bars and quiz options (h176 r88).\n- Tiles and photo cells 28; receipt 40; ticket 48; flap tiles 16.\n- Summary card 56 at inset 48.\n- Concentric rule: inner = outer − padding.\n\nPhone UI (CSS px): 20 margin, 52px buttons, 44px icon targets, radii 12/20/28/36, gaps 8–12.",
+  "motion": "Beat grid: 120 BPM = 15 frames at 30fps.\n\nCard structure:\n- Relay f0–10.\n- Content beats at f10/25/40/55/70…\n- Everything settled by 60% of the card, then a still hold (the screenshot is the poster).\n- A 6f Exit Lift on auto-advance.\n\nRemotion springs (mass 1):\n- SNAP {stiffness 322, damping 31.6}, ζ .88, ≈9f: rows, chips, shrink, FLIP.\n- HERO {110, 17.2}, ζ .82, ≈14f, ~1% overshoot: one hero per card.\n- SLAM {180, 16.8}, ζ .63, ≈16f, ~8% overshoot: exactly three per story (Top-5 #1, Mosh number, Persona badge).\n- SLOW {49, 14}, ζ 1, ≈25f: sun rise/set, sky.\n\nCurves:\n- EASE_OUT bezier(.23,1,.32,1), 12f (400ms): mask rises.\n- FLOOD bezier(.65,0,.35,1), 10f (333ms).\n- EXIT bezier(.4,0,1,1), 6f (200ms).\n\nStaggers: 2–4f; countdown rows 8f.\n\nNumerals use a different mechanic per card:\n- Odometer on Intro and Rezumat only.\n- Pop-count on Seturile.\n- Scrub-count on Night.\n- Bar-fill counters on Quiz and Top 5.\n- Slam on Mosh.\n\nTokens live in lib/kinetic.ts: MOTION = {BEAT, RELAY, SNAP, HERO, SLAM, SLOW, EASE_OUT, FLOOD, EXIT}.\n\nTaps vs auto-advance: manual taps hard-cut to start+10 (no flood replay); auto-advance plays the relay.\n\nReduced motion: same timeline. Every move becomes a 200ms opacity fade and relays become an 8f crossfade. Numbers render final. No flips, slams, shock ring, sheen, Ken Burns or haptics.",
+  "depth_texture": "Flat color is the material. Never: grain, blur, glows, text-shadow, hard offset shadows, outlined pills, looping motion.\n\nDepth only on physical objects (ticket, receipt, pack cards, summary card, photo prints): a static two-layer night-tinted shadow (0 8px 16px rgb(0 16 48/.18), 0 48px 96px −32px rgb(0 16 48/.40)). When an object lifts, animate the opacity of that pre-rendered layer, never box-shadow.\n\nSpecular sheen: one skewed white band (16–30%) translated once, on Rezumat and the Persona badge only.\n\nChips: fill ink/10 + inset 1px ink/14.\n\nShape family, all AFTR-owned (no Spotify marks):\n- Soare: disc with three stripe cut-outs clipped to the disc.\n- Orizont: three bands (chapter stripes and horizon).\n- Brățară: capsule (bars, chips, quiz, the relay into the receipt).\n- Insignă: PersonaBadge star/scallop; its path is copied into an L2 shapes module.\n- Bilet: notched ticket.\n\nEach card shows one giant shape, cropped by the frame when useful."
+ },
+ "story_structure": "ORDER\nGates are in brackets; f = frames at 30fps. Every card is a relay (f0–10), then beats on the 15f grid, then a still hold. Manual taps cut to start+10.\n\nACT I · ÎNCEPUTUL\n1. Biletul (NEW). Night field; first card; 66f (2.2s). Ticket idles, auto-tears at f30 (or on tap), sun crown rises. Always shown.\n2. Intro. Sunset gradient; shared element (the sun keeps rising); 135f (4.5s). „5 ZILE.” at f6 → „287” lands at f44 → „178 dintre ele, la concerte.” at f62. [inWindowCount > 0]\n3. Primul set (NEW). Mist; disc from the sun; 105f (3.5s). [≥1 set]\n\nACT II · SETURILE TALE\n4. Quiz. Magenta; Chapter Stripes; 40f + hold (auto-reveal after 10s) + 75f. [L1 quiz present]\n5. Top 5 (NEW). Night, then lime flood at f90; disc from the correct option; 210f (7s). PEAK 1: the #1 slam at f102. [≥3 artists]\n6. Seturile (sets → Constelația). Plum; disc from the #1 name; 120f (4s). [≥1 set]\n7. Cursa scenelor (NEW). Mist; disc; 120f. [≥2 stages and runner-up ≥20%; first card dropped when over budget]\n\nACT III · NOPȚILE TALE\n8. Ceasul tău (NEW). Pink; Chapter Stripes; 150f (5s). [≥3 photo-backed sets]\n9. Ghicește ora (NEW). Mist; disc from the dial; 40f + hold (auto after 12s) + 60f. [latestShot between 21:00 and 06:00]\n10. Cea mai lungă zi. Sky trio (dusk → night → dawn); disc from the true-time marker; 165f (5.5s). [longestDay]\n11. Momentele tale. Deep; photo-tile relay; 150f (5s). [collage photos; not shown in /wrapped?demo]\n\nACT IV · PITUL\n12. Mosh. Night; Chapter Stripes; 195f (6.5s). PEAK 2: the slam at f84. [always; empty state when there is no peak]\n13. Playlist-ul tău live (NEW). Pink; Ring→Disc relay from the LED ring; 150f (5s). [≥3 guarded setlist rows]\n14. Bonul de festival (wristband). Plum; capsule relay; 150f (5s). [wristband slide]\n\nACT V · TU\n15. Cartonașele tale (NEW). Mist; Chapter Stripes; 45f + hold (auto after 4s) + 120f. [≥1 badge rule passes]\n16. Premiile gașcii (NEW). Magenta; disc; 180f. [crew membership; DEMO42 shows „Date demo”]\n17. Persona. Night, then aura; disc; 225f (7.5s). PEAK 3: star flood at f60, badge flip at f74.\n18. Rezumat. Night + aura card; shared element (the badge flies into the card); 180f, holds at f150 until tap. Share moment.\n19. Outro. Sunset; Chapter Stripes; 150f, then the end state with the lime „Presale 2027 →”.\n\nPACING RULES\n- The hero is readable by f24–40 on every card.\n- Never two cards of the same type or field in a row.\n- Mix of card types: statements ≈3.5s, heroes 4.5–6.5s, lists 5–7s.\n- An interactive beat every 3–4 cards: cards 1, 4, 9, 15 and 18.\n- Chapter Stripes go on the first present card of each act; every other relay is a disc or a shape handoff.\n- Budget: at most 17 cards. Drop order: Cursa → Ghicește → Primul set.\n\nTOTALS\n- /wrapped?demo (no photos, no crew, stage gate fails): 16 cards (1,2,3,4,5,6,8,9,10,12,13,14,15,17,18,19).\n  - 2381f ≈ 79s of autoplay, plus ≈9s of typical interaction ≈ 88s.\n  - First number at 2.4s; Top-5 #1 ≈ 20s; Mosh hit ≈ 48s; Persona flip ≈ 72s; Rezumat ≈ 77s.\n- Real flow with photos and crew (capped at 17 cards): ≈ 95–100s.\n- Lineup-only flow (0 photos): Biletul → Quiz → Top 5 → Seturile → Mosh → Playlist → Cartonașe → Persona → Rezumat → Outro ≈ 55s.\n\nENGINEERING (all L2)\n- WrappedComposition swaps TransitionSeries for <Series>: no overlap, one mounted scene at a time.\n- Each scene receives prev = {field, exit: {x, y, d, shape}}, renders its own relay in f0–10, and puts its content in <Sequence from={10}>.\n- timeline() becomes plain cumulative frames.\n- HOLDS = {quiz: 40, guess: 40, pack: 45, summary: 150}.\n- lib/quizFlow.ts: expandWithQuiz becomes expandStory(slides, extras). It inserts ticket/firstSet/top5/race/clock/guess/playlist/pack/crew with the gates above and returns orig[] (−1 for L2-only cards).\n- lib/storyExtras.ts computes every structured field from WrappedStats + data/, with one Vitest test per derivation.\n- Scenes stop regex-parsing slide.big.\n- StoryScreen merges L2 PNGs (lib/storyCards.ts) by card key.\n\nOptional add-only requests to L1:\n- lib/share.ts: 250/250 safe zones and a 38px text floor for keys L2 doesn't draw.\n- lib/slides.ts: the closing ” quote, and „Fii primul la presale-ul {ediție}.”\n- SlideData.photoTimes?: string[] for the Moments time codes.\n- Mosh Mode: no vibration while sampling.",
+ "slide_redesigns": [
+  {
+   "slide": "intro — Răsărit numărat (Sunrise Count)",
+   "concept": "The sun carried over from the ticket keeps rising while your photo count rolls, so the festival starts exactly as the number lands. Three beats: setup → payoff → bridge to the sets. Numbers come structured from extras (x.days, x.photos = inWindowCount, x.atConcerts = Σ mediaIds). No regex on slide.big, no footer, no logo, and no „Ultima: 04:12” (Ghicește ora pays that off later).",
+   "layout": "Field: static sunset gradient (night 0% → plum 45% → deep 82% → magenta 100%).\n\n- Eyebrow T3 white/72 at (72, 220).\n- Beat 1: D1 wdth 75, 150px, white at (72, 290).\n- Hero: D0 wdth 62, 560px for 3 digits (680 for 2, 820 for 1), white, lh .80, −0.04em, at (56, 440); spans ≈440–890.\n- Unit: T1 Inter 700 60 white at (72, 912).\n- Bridge: T2 Inter 600 50 white at (72, 1000). Or the AI intro caption (≤2 lines) with <AiLabel/> 16px below it.\n- Sun: HTML disc Ø720 centered at x 540, inside a horizon box clipped at y 1600. Three night stripe cut-outs (10/16/22px) clipped inside the disc, static.\n- Sea: y 1600–1920, flat night, with 3 static pink reflection bars (35/22/12%) at y 1630/1662/1694.\n- Exit: sun center (540, 1600), d 720.",
+   "animation": "Sunrise Odometer.\n\n- f0–40: sun translateY +270→0 (SLOW), continuing the Biletul rise.\n- f6: „5 ZILE.” mask-rise (EASE_OUT 12f).\n- f18–44: hero odometer. One column per digit; columns start 3f apart, right to left. Each rolls 6–8 rows, the rightmost 2 extra, landing as the sun tops out. No Pop or overshoot stacked on top.\n- f46: unit mask-rise.\n- f62: bridge line (AiLabel at f68).\n- f70–129: hold with a one-shot content push, scale 1→1.02 (linear).\n- f129–135: Exit Lift on text only; the sun stays for the relay.\n\nReduced motion: final frame, 200ms fade, static sun.",
+   "copy_ro": "„WRAPPED · {FESTIVAL} {EDIȚIE}” / „5 ZILE.” (1 → „1 ZI.”; no days → beat dropped) / „287” / „de poze și clipuri.” / „178 dintre ele, la concerte.” (hidden if 0). All counts go through deRo()."
+  },
+  {
+   "slide": "quiz — Sondajul (Poll Bars)",
+   "concept": "The multiple-choice beat becomes a live poll whose result is the truth. Every option turns into a bar filled with your real minutes at that artist; the correct one finishes last, and the payoff carries into the Top-5 #1. Minutes come from x.artistMinutes, computed in L2 from stats.sets, so no L1 change is needed.",
+   "layout": "Field magenta, ink night.\n\n- Eyebrow T3 night/85 at (72, 220).\n- Question: D1 wdth 75, 128px, night at (72, 290), balanced, ≤3 lines (≈290–630).\n- QUIZ_OPT {x 72, y 740, w 936, h 176, gap 28}: true capsules (radius 88), fill night.\n  - Label: Archivo wdth 75, 88px, white, uppercase, 56px padding-left.\n  - Minutes counter: Inter 700 48, tabular, white/72, right padding 56; hidden until the reveal.\n  - Result bar: 12px capsule inside the option at y h−36, x 56→880, scaleX = minutes/max.\n- Correct marker: 64px lime disc with an SVG check (night) at the capsule's right edge.\n- Hint / verdict zone at (72, 1352): verdict D1 120 + T1 56.\n- Meta T4 night/85 at (72, 1600).",
+   "animation": "Poll Bars.\n\n- f0–10: Chapter Stripes (Act II).\n- f10: eyebrow. f14/18/22: question lines mask-rise.\n- f26/30/34: options rise 48px (SNAP).\n- f40: HOLD.\n\nOn tap:\n- Picked capsule presses .97→1 (4f).\n- f44–74: bars fill (HERO), staggered 3f. The correct one starts last (f50) and lands at f74; minutes odometer inside each bar.\n- f62: a wrong pick nudges translateX 0→−10→8→−4→0 (10f).\n- f74: the check stroke draws (8f; the card's only SVG stroke). Correct bar lime, others white/40. Android haptic at f74.\n- f78: verdict mask-rise.\n\nNo tap within 10s → auto-reveal with „Răspunsul: …”.\n\nExit: correct capsule center, d 176.",
+   "copy_ro": "„ÎNTREBARE RAPIDĂ” / „La ce concert ai stat cel mai mult?” / options from L1 / „Atinge varianta ta.” / correct: „AI GHICIT.” + „Ai stat cel mai mult la {artist}: 1h 10m.” / wrong: „APROAPE.” + „Era {artist}: 1h 10m.” / timeout: „Răspunsul: {artist}.” / meta: „Minute estimate din orele pozelor.”"
+  },
+  {
+   "slide": "sets — Constelația (14 din 128)",
+   "concept": "„14” alone means nothing; 14 out of the whole programme is a story. The full timetable appears as 128 faint dots (one per set, placed by day, stage and start time). Your sets light up one by one while the hero counts with them. L1's sets sub or AI text becomes the closing line.",
+   "layout": "Field plum, ink white, accent lime.\n\n- Eyebrow T3 white/72 at (72, 220).\n- Hero row (flex, baseline): „14” D0 wdth 62, 520px, white at (56, 280). Right block: D1 wdth 75, 110px, white/60, two lines „DIN 128 / DE SETURI”, at x = numeral right + 32.\n- Constellation box: x 72–1008, y 760–1320.\n  - 5 day columns (width 172, gap 19), each split into 3 stage lanes of 56px.\n  - y = start time on a 14:00→06:00 axis (35px per hour).\n  - Dim dots: Ø18 white/22, all in ONE static SVG.\n  - Lit dots: Ø30 lime, as up to 30 divs.\n- Day labels T3 white/72 at y 1340.\n- Closing line T2 white at (72, 1420), ≤2 lines; AiLabel under it when aiNote.\n- Legend T4 white/72 at (72, 1580).\n- Exit: last lit dot.",
+   "animation": "Constellation Count.\n\n- f0–10: disc relay from the Top-5 #1 block.\n- f10: eyebrow.\n- f14–34: dim dots appear as 5 column groups (opacity, 4f stagger, left to right).\n- f20: „DIN 128 / DE SETURI” mask-rise.\n- f40–82: your dots pop in chronological order every 3f (scale .4→1.5→1 over 8f, SNAP). The hero counts up 1→14, one tick per pop (tabular, no roll).\n- f88: closing line mask-rise. f96: legend.\n- Hold to f120.",
+   "copy_ro": "„DIN TOT PROGRAMUL” / „14” / „DIN 128 / DE SETURI” / „Cel mai pozat set: {artist}, 24 de cadre.” (or L1's AI caption + „Text generat cu AI”) / „MIE · JOI · VIN · SÂM · DUM” / legend: „Fiecare punct e un set din program (fără anulări). Cele aprinse sunt ale tale.”"
+  },
+  {
+   "slide": "night — Derularea nopții (Night Scrub)",
+   "concept": "The hours aren't stated, they're lived. A playhead runs from your first to your last photo of that day while the clock ticks, the sky passes dusk → night → dawn, and the hours counter climbs to 11,5. If the day is Friday (day 3), the card ends with the organizers' crowd figure. Badges move to the Cartonașe pack.",
+   "layout": "Field: sky trio stacked and crossfaded by opacity: dusk (linear plum→deep), night (#001030), dawn (night 0–55% → plum 85% → deep 100%). Ink white.\n\n- Eyebrow T3 white/72 at (72, 220): weekday + date from FESTIVAL.windowStart.\n- Hero: D0 wdth 62, fitted to 936px (≤560px), tabular, at (56, 300).\n- Unit: D1 wdth 75, 110px, lime at (72, 770), ≤2 lines.\n- Sentence: T1 white at (72, 1000).\n- Timeline: x 72–1008, mapped 16:00→06:00.\n  - That day's sets: 28px white/90 capsules on a lane at y 1150, dimmed to .3 until the playhead passes them.\n  - Track: 16px white/16 at y 1200, with a lime fill bar (scaleX).\n  - Playhead: 4×96px white line with a 28px knob.\n  - Readout chip (night fill, Inter 700 44, tabular) rides above the knob at y 1100.\n  - Ticks „16 20 00 04”: T4 white/72 at y 1250.\n- Late beat: T2 white at (72, 1340) + source T4 white/72 at (72, 1410).\n- Exit: playhead end.",
+   "animation": "Night Scrub.\n\n- f0–10: disc relay (in the dusk color) from the Ghicește marker.\n- f10: eyebrow.\n- f20–80: the playhead travels from first to last photo (60f, ease-in-out cubic). The readout ticks HH:MM every frame and the hero counts 0,0→11,5 with it. Set blocks light as they're passed. The night layer fades in between 21:00 and 23:00, the dawn layer between 03:30 and 04:30.\n- f80: hero settles, scale 1.04→1 (HERO).\n- f84: unit mask-rise. f92: sentence. f110: late beat.\n- Hold to f165.",
+   "copy_ro": "„CEA MAI LUNGĂ ZI · VINERI, 10 IULIE” / „11,5” / „ORE ÎN PICIOARE.” / „De la 16:42 la 04:12.” (or the AI night caption + label) / only for day 3: „Vineri ați fost 155.000 de oameni acolo.” + „Cifra organizatorilor, din presă (12.07.2026).”"
+  },
+  {
+   "slide": "mosh — Lovitura (The Hit)",
+   "concept": "The song is the Moshpit Meter's differentiator, so it opens the card like a 'now playing' reveal. Then the same 42-LED instrument as the phone and /stage cascades to the score, and the number lands with the story's second slam. If a juror jumped at our table today, their own score appears here, honestly dated („Măsurat azi”), and is never mapped to a festival set.",
+   "layout": "Field night.\n\nBeat 1:\n- Setup T1 white/72 at (72, 520).\n- Song: D1 wdth 75, 150px, white at (72, 600), in „…” quotes, ≤2 lines.\n- Meta T2 white/72 at (72, 896).\n\nBeat 2:\n- The song shrinks into a header at y 210–460 (scale .62). The meta line only translates and stays 48px.\n- LED ring: 42 segments over a 240° sweep, 1.6° gaps, outer R 420 / inner R 336, centered at (540, 1010). Unlit segments white/10; lit ones colored by heatStep() (the same bands as HeatGauge).\n- Number: D0 wdth 62, 400px, lime, centered at (540, 1010).\n- „din 100”: T4 white/72 at (540, 1250).\n\nBeat 3:\n- Stats row at y 1420: 3 columns centered at x 220/540/860. Value D2 wdth 62 96px white; label T4 white/72.\n- Meta T4 at y 1610, plus a „Date demo” Tag when the session is simulated.\n\nEmpty state: unlit ring, „?” in D0 360px white/25, two lines of copy, no loop.\n\nExit: ring center, d 672.",
+   "animation": "LED Cascade + Shock Ring.\n\n- f0–10: Chapter Stripes (Act IV).\n- f10: setup mask-rise. f16: song lines. f28: meta.\n- f48–60: header shrink (SNAP); the setup line exits.\n- f56–84: LEDs light on an accelerating stagger (LED i at f56 + 28·(i/N)^0.7). The cascade overshoots by 2 LEDs, then settles back (f84–92).\n- f84: number SLAM (scale 1.3→1 + opacity). One lime shock ring (Ø600 div, scale .8→1.8, opacity .6→0, 15f). Android haptic [12,40,24].\n- f90: „din 100”.\n- f110/114/118: stats rise (SNAP). f130: meta.\n- Hold to f195.\n\nEmpty state: one LED sweep 0→100→0 over 30f, then still.",
+   "copy_ro": "„Cel mai tare ai sărit la” / song „Breathe” in „…” quotes / „Yeat · piesă estimată după program” (live operator song: „{artist} · melodia de pe scenă”) / „94” / „din 100” / „minute în pit” · „cel mai lung mosh” · „valuri” / „Vârf 4,8 g · 01:22” / „Date demo” / today's peak: „Măsurat azi, la 14:32, în Mosh Mode.” / empty state: „Încă n-ai un vârf măsurat.” + „Intră în Mosh Mode la următorul concert și aflăm la ce piesă ai sărit cel mai tare.”"
+  },
+  {
+   "slide": "wristband — Bonul de festival (Receipt Print)",
+   "concept": "Cashless data is literally a receipt. It prints out of a slot in stepped ticks, and the compliance label becomes the punchline: a SIMULAT stamp lands last. No band, no glow, no lime background, and no currency (the data has none).",
+   "layout": "Field plum, ink white.\n\n- Printer slot: 820×16 night capsule at (130, 292).\n- Receipt: 760 wide at x 160, inside a clip box starting at y 300. Full height 1040 (to y 1340), white, 24px zigzag bottom (static SVG), padding 56, static soft shadow.\n- Inside the receipt:\n  - Header T3 night + T4 night/72 („{FESTIVAL} {EDIȚIE}”), then a dashed divider.\n  - Rows every 120px: label T2 night on the left, dotted leader, value Archivo wdth 62 96px night on the right.\n  - Divider, then footer T4 night/72.\n- Stamp: magenta rounded rect 520×150 (r24), rotated −8°, centered at (600, 1180), „SIMULAT” in Archivo wdth 75 110px white.\n- Field note: T4 white/72 at (72, 1440).\n- Exit: stamp center.",
+   "animation": "Receipt Print + Stamp.\n\n- f0–10: capsule relay from the Playlist #1 row.\n- f14/26/38/50: the receipt drops in 260px translateY steps (6f SNAP + 6f still each), from fully hidden to fully out.\n- f70–80: values fade in row by row (3f stagger).\n- f84: the stamp lands: scale 1.5→1, rotate −14°→−8°, opacity 0→1 (spring stiffness 300, damping 18). The receipt dips 6px and back (8f).\n- f96: field note.\n- Hold to f150.",
+   "copy_ro": "„BONUL TĂU DE FESTIVAL” / „{FESTIVAL} {EDIȚIE}” / „Intrări …… 4” / „Reîncărcări …… 4” / „Cel mai mult pe …… mâncare” / „Mulțumim! Ne vedem în {ediția următoare}.” / „SIMULAT” / „Date simulate pentru demo, de la brățara cashless.”"
+  },
+  {
+   "slide": "moments — Montajul (Montage → Contact Sheet)",
+   "concept": "Your own photos become a five-beat music-video cut, then collapse into a contact sheet you'd pin on a wall. Photos stay in-app by default because they may show faces (Art. 10.2); the Moments PNG is opt-in.",
+   "layout": "Montage:\n- Photo layers 1080×1920, object-fit cover.\n- Static bottom scrim (transparent → rgb(0 16 48/.6)) over y 1320–1920.\n- Time code: Archivo wdth 62 120px white at (72, 1500), only if L1 provides photo times.\n\nContact sheet, on a deep field:\n- Title: D1 150px white at (72, 240).\n- Grid: x 72–1008, y 520–1460; 2 columns × 3 rows; cells 462×304, gap 12, radius 28.\n- Cell 6: a night tile with „Ultima poză” (T4 white/72) + „04:12” (D2 white), only if latestShot exists.\n- AI caption: T2 white at (72, 1500), with AiLabel 16px below.\n\nPhotos ≤720px.\n\nExit: grid center.",
+   "animation": "Montage → Contact Sheet.\n\n- f0–10: photo-tile relay. Photo 1, in a 480px rounded tile at the previous card's exit point, scales to full-bleed.\n- f10–85: photos 1–5 hold 15f each, with hard cuts on the beat (f25/40/55/70). Each gets a Ken Burns scale 1→1.06 (linear); its time code mask-rises at cut+2.\n- f85–105: FLIP. Photo 5 shrinks into its cell (translate + scale, HERO); photos 1–4 fly in (scale .6→1 + opacity, 3f stagger, SNAP).\n- f100: title mask-rise. f110: caption + AiLabel.\n- Hold to f150.",
+   "copy_ro": "„MOMENTELE TALE.” / „Ultima poză” + „04:12” / AI caption + „Text generat cu AI” / share toggle in chrome: „Include pozele (pot apărea oameni)”"
+  },
+  {
+   "slide": "persona — Roata și insigna (Roulette → Star Flood → Flip)",
+   "concept": "Spotify's identity reveal, with festival honesty. All 8 types are on screen; a highlight runs through them like a slot reel and stops on yours. Your insignia floods the screen in your aura colors, the badge flips, and two or three real facts explain why. The 'why' chips appear only for rules that are actually true for this user, because Claude may override the rule-based persona.",
+   "layout": "Suspense, on night:\n- Setup T1 white at (72, 260).\n- 4×2 grid of PersonaBadge at 180px: x 96/336/576/816, y 600/840, all at opacity .16.\n\nReveal, on the static aura (radial blobs from lib/aura.ts, OKLab stops), ink night:\n- Eyebrow T3 night/72 centered at y 220.\n- Badge 360px centered at (540, 640).\n- Name: D1 wdth 75, 170px, night, centered at y 900, ≤2 lines, balanced.\n- Line: T2 Inter 600 50, night/85, centered at y 1240, ≤2 lines; AiLabel 16px below when the line is AI.\n- 'Why' chips: centered at y 1470; h72, r36; fill night/10 + inset 1px night/14; Inter 700 40 night.\n\nExit: badge center, d 360 (shared element into Rezumat).",
+   "animation": "Roulette → Star Flood → Flip.\n\n- f0–10: disc relay.\n- f10: setup mask-rise.\n- f12–56: roulette. The highlight (opacity 1 vs .16) steps through the grid at f12, 15, 18, 21, 25, 30, 36, 43, 51, landing on yours.\n- f58: setup exits (EXIT).\n- f60–72: Star flood. The star path, centered on your badge and filled with the aura's dominant color, scales .2→14 and rotates 0→30° (FLOOD), revealing the aura; the star then fades over 6f.\n- f74–92: badge flips rotateY 90→0 (SLAM, perspective 1400). Haptic: 18ms.\n- f92–112: one sheen across the badge (skewed white/30 band, clipped to the badge).\n- f100/106: name lines mask-rise. f120: line. f126: AiLabel.\n- f132/135/138: chips rise.\n- Hold to f225.",
+   "copy_ro": "„Există 8 tipuri de festivalieri.” / „TIPUL TĂU DE FESTIVALIER” / „MOSH PIT MENACE.” / „Unde se deschidea cercul, apăreai tu.” (or the AI line + „Text generat cu AI”) / chips, only when true: „Mosh 94” · „14 seturi” · „Ultima poză 04:12” · „7 poze la apus”"
+  },
+  {
+   "slide": "summary — Cardul (Card Lift & Sheen)",
+   "concept": "The persona badge flies into a physical card that wears your aura. Rows assemble, the card lifts, a single sheen crosses it, and then the story waits for you. This frame is both the screenshot and the share PNG, pixel for pixel: SUMMARY_LAYOUT is shared with the canvas drawer.",
+   "layout": "Field night.\n\nCard: x 48–1032, y 200–1660, radius 56, overflow hidden. Background = the persona aura; ink night; static soft shadow layer.\n\nInside (padding 64):\n- Badge 112px at (112, 264) + eyebrow T3 night/72 at (248, 276).\n- Name: D1 wdth 75, 120px, night at (112, 410), ≤2 lines.\n- „TOP 5 SETURI”: T3 at (112, 660).\n- 5 rows from y 712, every 84px: rank Archivo wdth 62 68px plum (w64) + artist Archivo wdth 75 68px night (ellipsis at 780px).\n- Stats 2×2 at y 1150/1340, columns x 112/540: label T4 night/72 + value D2 wdth 62 104px night. Order [Seturi, La concerte, Ultima poză, Mosh, Zile]; the first four present.\n- Meta T4 night/72 at (112, 1560).",
+   "animation": "Card Lift & Sheen.\n\n- f0–14: shared element. The badge flies from (540, 640) Ø360 to (168, 320) Ø112 (translate + scale, SNAP), while the card scales .92→1 + opacity (HERO, f4–22).\n- f20–60: rows build top-down, 2f stagger, rising 24px (SNAP).\n- f40–70: numbers roll (odometer).\n- f80: lift. Card scale 1→.965 (HERO) + shadow layer opacity 0→1.\n- f92–118: one sheen. A skewed (−20°) white/22 band, 200px wide, translateX −400→1500 inside the card (EASE_OUT).\n- f120: share emphasis.\n- f150: HOLD until tap.",
+   "copy_ro": "„WRAPPED · {FESTIVAL} {EDIȚIE}” / „MOSH PIT MENACE” / „TOP 5 SETURI” / „1 YEAT … 5 PUYA” / „Seturi 14” · „La concerte 11h 32m” · „Ultima poză 04:12” · „Mosh 94” / „5 zile · 287 de poze și clipuri” / chrome: „Distribuie cardul”"
+  },
+  {
+   "slide": "outro — Apusul (Sunset Close)",
+   "concept": "The bookend to the opening sunrise: the sun sets into the sea while next year's edition rises. The presale line is a real overlaid button, not a pulsing label. The copy is true whatever the presale state („Fii primul…”).",
+   "layout": "Field: static sunset gradient (night 0 → plum .5 → deep .72 → pink 1).\n\n- Setup T1 white at (72, 260).\n- Festival name: D1 wdth 75, 150px, white at (72, 340), ≤2 lines; from data.\n- Edition: D0 wdth 62, 520px, pink at (56, 600).\n- CTA line: T2 white (100%) at (72, 1060).\n- Sun: Ø600, centered at x 540, clipped at horizon y 1500. Stripe cut-outs clipped to the disc, static.\n- Reflections: static pink at 35/22/12% opacity, y 1530/1560/1590.\n- AI outro caption only if aiNote, with AiLabel.",
+   "animation": "Sunset Close.\n\n- f0–10: Chapter Stripes (finale).\n- f10: setup. f16/22: festival lines mask-rise.\n- f34: the edition rises through a mask (HERO, no roll).\n- f40–100: the sun sets, translateY 0→160 (SLOW).\n- f70: CTA line mask-rise.\n- f84: the chrome shows the lime „Presale 2027 →” with its one-shot emphasis.\n- f100: reflections fade in (12f).\n- Hold to f150, then the end state.",
+   "copy_ro": "„Ne vedem la” / „{FESTIVAL}” / „2027.” / „Fii primul la presale-ul 2027.” / CTA: „Presale 2027 →” / end state: „Reia de la început”"
+  }
+ ],
+ "new_slides": [
+  {
+   "name": "Biletul (overture)",
+   "hook": "Tearing your ticket is the universal 'I'm in' gesture. The first second is tactile and personal (your nickname is on it), the tap is a real user gesture that unlocks haptics and audio, and the sun it reveals carries straight into the Intro.",
+   "data_from": "FESTIVAL_BRAND.name + FESTIVAL_BRAND.edition (data/festival.json). Optional nickname via loadNickname() from lib/crewApi.ts (localStorage 'bpw.nickname', already cleaned by lib/nickname.ts), read client-side in RemotionStory. No stats and no invented values.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field night):\n- T1 white at (72, 300).\n- Ticket: 880×400, mist, at (100, 720), radius 48. Perforation at x 720 with two Ø64 notch cut-outs (static SVG mask).\n- Left part: T3 night/72 „WRAPPED” at (156, 780); D1 wdth 75 96px night „{FESTIVAL} {EDIȚIE}” at (156, 830); T2 night/72 „Pentru {poreclă}” at (156, 1030).\n- Stub: AftrMark 80px + „INTRARE” (T3, rotated 90°).\n- Hint: T2 white/72 at (72, 1240).\n- Sun crown hidden below the horizon at y 1600.\n\nMotion (Ticket Tear):\n- f0: everything is present (no blank first frame).\n- f8: hint mask-rise.\n- f10–20: stub nudge, rotate 0→−3°→0 (SNAP).\n- f30: auto-tear, or immediately on tap (10ms haptic). Over 18f the stub moves translateX +380, translateY +300 (ease-in cubic) and rotates 0→22°.\n- f34–46: the main part slides out left, translateX −1100 (EXIT).\n- f36–66: the sun rises +400→+270 (SLOW) and match-cuts into the Intro.",
+   "copy_ro": "„Wrapped-ul tău e gata.” / „WRAPPED” / „{FESTIVAL} {EDIȚIE}” / „Pentru {poreclă}” (fallback „Pentru tine”) / „INTRARE” / „Atinge ca să rupi biletul.”",
+   "effort": "S"
+  },
+  {
+   "name": "Primul set — „Totul a început aici”",
+   "hook": "Spotify's 'first song of the year', shown as a departures board. It's nostalgic and specific (a weekday, a minute, a stage), the kind of card you send to whoever stood next to you at 22:25.",
+   "data_from": "first = stats.sets sorted by firstAt, [0] → artist; day → weekday via FESTIVAL.windowStart + (day−1); localHHMM(firstAt), or slotById(slotId).start when mediaIds.length === 0; stageById(stageId).name.\n\nOptional song = SETLISTS[slotId][floor((firstAt − slot.start)/210 s)], only if 0 ≤ i < length and the title passes data/title-blocklist.json. Always labeled 'estimat'.\n\nGate: ≥1 set.\nDemo: miercuri · 22:25 · Killa Fonic · Essence Stage. That slot has no setlist, so there is no song line.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field mist, ink night, accent plum):\n- Eyebrow T3 at (72, 220).\n- Weekday row: up to 8 flap tiles, 104×150, gap 8, from (72, 320). Glyph Archivo wdth 75 110px white on night tiles (r16), with a static mist split line.\n- Time row: 5 tiles, 172×250, gap 10, from (72, 500); glyph Archivo wdth 62 210px.\n- T2 night/72 at (72, 900).\n- Artist: D1 wdth 75, 150px, night at (72, 960), ≤2 lines.\n- Stage: T1 plum at (72, 1260).\n- Song line: T2 night/72 at (72, 1340).\n\nMotion (Split-flap Board):\n- f0–10: disc relay from the sun.\n- f10: eyebrow.\n- f16–32: weekday tiles each flip once, from blank to their letter. The top half rotates rotateX 0→−90° (3f), the bottom half 90→0 (3f); tiles 2f apart. There are no intermediate digits, so a wrong time never flashes.\n- f28–40: time tiles flip.\n- f48: „Primul tău set:” mask-rise.\n- f54: artist Stretch-in (scaleX .6→1 + opacity, HERO, origin left).\n- f66: stage. f76: song.\n- Hold to f105.",
+   "copy_ro": "„TOTUL A ÎNCEPUT AICI” / „MIERCURI” / „22:25” / „Primul tău set:” / „{ARTIST}” / „{Scenă}” / optional: „Se cânta „{titlu}” (estimat).”",
+   "effort": "M"
+  },
+  {
+   "name": "Seturile tale de top (countdown #5 → #1)",
+   "hook": "Spotify's most-shared card, rebuilt as a countdown. You can compare it with friends line by line, the #1 slam pays off the quiz you just answered, and the lime #1 frame is the poster people post.",
+   "data_from": "Σ stats.sets[].minutes per artist (multi-slot artists merged), sorted descending; top 5 with their minutes.\n\n#1 meta comes from that artist's longest set: weekday + 'noaptea/seara' from day and localHHMM(firstAt); stageById(stageId).name; localHHMM(firstAt)–localHHMM(lastAt).\n\nQuiz payoff: extras.quizAnswer compared with the L1 quiz options. Minutes are a heuristic, so the meta line says 'estimate'.\n\nGate: ≥3 distinct artists.\nDemo: Yeat 70 · Future 67 · Don Toliver 61 · Tyla 60 · Puya 55.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout before the flood (field night, ink white):\n- Eyebrow T3 white/72 at (72, 220); setup T1 at (72, 290).\n- Rows #2/#3/#4/#5 at y 700/880/1060/1240, h150:\n  - Rank: Archivo wdth 62 96px white/40 at x 72 (w110).\n  - Artist: D2 wdth 75 84px white at x 200 (ellipsis at 560px).\n  - Minutes: Inter 700 48, tabular, white/72, right-aligned at 1008.\n  - 8px pink bar at y+128, from x 200 to 1008, scaleX = min/max.\n\nLayout after the flood (field lime, ink night, accent plum):\n- Eyebrow at (72, 220).\n- Artist: D1 wdth 75, 170px, night at (72, 300), ≤2 lines.\n- Meta T2 night/72 at (72, 660).\n- „1h 10m”: D1 wdth 75, 220px, plum at (72, 760).\n- Quiz chip: night capsule h72 with lime text at (72, 1020).\n- Meta T4 night/72 at (72, 1600).\n\nMotion (Countdown Stack + Lime Slam):\n- f0–10: disc relay from the correct quiz capsule.\n- f10: eyebrow. f14: setup.\n- Rows #5→#2 drop in at f30/38/46/54 (translateY −40→0 + opacity, SNAP). Bars fill 4f later (HERO) while the minutes roll.\n- f70: dark beat. Rows dim to .38 and scale to .97; the setup crossfades to „Și numărul unu…”.\n- f90–100: lime flood. A Ø480 disc from (540, 470) scales 0→6.4 (FLOOD).\n- f102: artist SLAM (scale 1.18→1, origin left) + Android haptic [20,40,60] + share emphasis.\n- f114: meta. f118: minutes Stretch-in. f134: quiz chip rises.\n- Hold to f210.",
+   "copy_ro": "„SETURILE TALE DE TOP” / „Din 14 seturi, astea cinci.” / rows: „5 · {ARTIST} · 55 min” … / „Și numărul unu…” / „NUMĂRUL 1” / „{ARTIST}” / „Vineri noaptea · {scenă} · 01:02–02:12” / „1h 10m” / „Ai ghicit la quiz.” or „La quiz ai zis {artist}.” / „Minute estimate din orele pozelor.”",
+   "effort": "M"
+  },
+  {
+   "name": "Ceasul tău de festival",
+   "hook": "When you actually lived the festival, as a radial poster. Everyone's clock looks different, 'after midnight' is a brag, and the golden-hour line is a soft flex for the sunset crowd.",
+   "data_from": "For photo-backed sets (mediaIds.length > 0), add every minute of [firstAt, lastAt) to its local hour (Europe/Bucharest via OFFSET_MS) → byHour[24].\n- peakHour = argmax (ties → the later hour).\n- afterMidnight = Σ byHour[0..7] / Σ byHour.\n- golden = stats.goldenHourCount: photos taken 20:00–21:15 (a clock window).\n\nGate: ≥3 photo-backed sets; the golden chip shows only if golden ≥1.\nDemo: peak 23:00 (150 min), 42% after midnight, 7 golden-hour photos.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field pink, ink night, accent plum):\n- Eyebrow T3 night/72 at (72, 220).\n- 24h dial centered at (540, 860), 00:00 at the top, 15° per hour.\n  - 24 petals: 40px-wide capsules starting at r120, length 40 + 300·byHour/max. Empty hours stay as 40px dots.\n  - Peak petal plum, the rest night.\n  - Labels „00 06 12 18”: T4 night/72 at r470.\n  - Pointer: 6×56px night capsule at r130–186, aimed at the peak.\n  - Center readout: „23:00” in Archivo wdth 62 150px night + T4 „ora ta de vârf”.\n- Lead: T1 night at (72, 1380), ≤2 lines.\n- Golden chip at (72, 1540): h72, fill night/10.\n\nMotion (Clock Bloom):\n- f0–10: Chapter Stripes (Act III).\n- f10: eyebrow.\n- f16–52: petals grow (scaleY 0→1 from their inner end), clockwise from 00:00, 1.5f apart (HERO).\n- f40–60: the pointer rotates from 0° to the peak angle (HERO).\n- f56: the peak petal turns plum (opacity overlay).\n- f60: readout mask-rise.\n- f72: lead, with the % counting 0→42 over 18f.\n- f96: golden chip rises.\n- Hold to f150.",
+   "copy_ro": "„CEASUL TĂU DE FESTIVAL” / „23:00” / „ora ta de vârf” / „42% din timpul tău la concerte a fost după miezul nopții.” / „7 poze la ora de aur, între 20:00 și 21:15.”",
+   "effort": "M"
+  },
+  {
+   "name": "Ghicește ora — „La ce oră ai făcut ultima poză?”",
+   "hook": "A second participation beat mid-story. People love being almost right („Ai greșit cu 18 minute”) or hilariously wrong, and it sets up the Night card's reveal.",
+   "data_from": "stats.latestShot.at → minutes after 21:00 local; weekday via festivalDay(latestShot.at). The guess is client-only state: never stored, never sent.\n\nGate: latestShot is between 21:00 and 06:00 and no earlier card printed latestShot.label. The redesigned Intro no longer shows it.\nDemo: 04:12, vineri noaptea.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field mist, ink night, accent plum):\n- Eyebrow T3 at (72, 220).\n- Question: D1 wdth 75, 120px, night at (72, 290), ≤3 lines.\n- Arc: semicircle centered at (540, 1180), r400, from 21:00 (left) over the top to 06:00 (right), 20° per hour; 20px track in night/14.\n- Labels „21 00 03 06”: T4 night/72 at r460.\n- Knob: 72px night disc.\n- Guess readout: Archivo wdth 62 200px night, centered at (540, 1080).\n- Overlay: <input type=range min=0 max=540 step=5 aria-label='Ora ultimei poze'> over the arc (pointer position → angle; arrow keys ±5 min), plus a 'Gata' capsule at y 1420–1560 in composition coordinates.\n\nMotion (Arc Drag & Reveal):\n- f0–10: disc relay from the dial.\n- f10: eyebrow. f14/18/22: question lines. f28: arc and knob rise.\n- f40: HOLD. The action bar hides; auto-continue after 12s.\n\nOn 'Gata':\n- f40–52: the real marker (40px plum disc + „04:12” chip) drops onto the arc (translateY −40→0 + opacity, SNAP).\n- f52–70: the arc between guess and truth fills plum (the card's single stroke-dashoffset path).\n- f70: the verdict mask-rises in place of the button. 8ms haptic.\n- Hold to f100.",
+   "copy_ro": "„ÎNTREBARE RAPIDĂ” / „La ce oră ai făcut ultima poză?” / „Trage de ac.” / „Gata” / ≤5 min off: „Fix pe minut. Respect.” / ≤60 min off: „Aproape! Ai greșit cu 18 minute.” / later than guessed: „Mult mai târziu decât credeai: 2h 10m.” / earlier: „Mai devreme decât credeai: 1h 05m.” / „Ultima ta poză: 04:12, vineri noaptea.”",
+   "effort": "M"
+  },
+  {
+   "name": "Playlist-ul tău live (estimat)",
+   "hook": "Spotify's Top Songs for a festival: the songs most likely playing when you raised your phone at each favourite set. It's a setlist souvenir, and the 'same song at two sets' kicker is a conversation starter people forward.",
+   "data_from": "Rows: top sets by Σ minutes (≤5) that have SETLISTS[slotId] (data/setlists.json, fan-entered).\n- title = setlist[floor((firstAt − slot.start)/210 s)], only if 0 ≤ i < length. Never clamp, unlike songAt in lib/mosh/song.ts. Skip titles in data/title-blocklist.json.\n- sub = artist + weekday 'noaptea/seara' + localHHMM(firstAt).\n\nKicker: normalized titles present in ≥2 attended setlists whose estimated times (slot.start + i·210 s) fall inside each set's [firstAt, lastAt].\n\nCount: Σ per set of (min(len−1, i_last) − max(0, i_first) + 1). Shown as 'Peste 100' only if ≥100.\n\nGate: ≥3 rows.\nDemo:\n- Rows: Purpose General (Yeat, 01:02), Ran To Atlanta (Future, 01:20), OPPOSITE (Don Toliver, 01:09).\n- Kicker: Rendezvous, at Yeat (≈01:45) and Don Toliver (≈01:19).\n- Count ≈140.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field pink, ink night, accent plum):\n- Eyebrow T3 night/72 at (72, 220), followed by an 'ESTIMAT' Tag (h64, r32, plum fill, Inter 800 38 white).\n- Rows from y 340, every 200 (≤5):\n  - Rank: T3 night/72 at x 72.\n  - Title: D2 wdth 75 96px night, uppercase, at x 140 (1 line, ellipsis at 868px).\n  - Sub: T4 night/72 at (140, y+104).\n- Kicker: T2 night at (72, 1360), ≤2 lines.\n- Meta: T4 night/72 at (72, 1560).\n\nMotion (Ticker Freeze):\n- f0–10: Ring→Disc relay. The Mosh LED ring's inner disc grows into the pink field.\n- f10: eyebrow.\n- f16–64: titles enter like a stage ticker, rows 6f apart. Each starts at translateX +1100, runs linear for 16f, then brakes over 10f (EASE_OUT) to 0.\n- Rank and sub mask-rise 2f after each row stops.\n- f60: 'ESTIMAT' chip scale .8→1 (SNAP).\n- f72: kicker. f84: meta.\n- Hold to f150.",
+   "copy_ro": "„PLAYLIST-UL TĂU LIVE” / „ESTIMAT” / „1 · PURPOSE GENERAL — Yeat · vineri noaptea, 01:02” / „2 · RAN TO ATLANTA — Future · sâmbătă noaptea, 01:20” / „3 · OPPOSITE — Don Toliver · duminică noaptea, 01:09” / „„Rendezvous” s-a cântat la două seturi la care ai fost: Yeat și Don Toliver.” / „Peste 100 de piese cântate cât ai fost acolo (estimat).” / meta: „Estimare după setlist-urile fanilor și ora primei tale poze.”",
+   "effort": "M"
+  },
+  {
+   "name": "Cartonașele tale (pachetul)",
+   "hook": "Collecting plus a variable reward. Opening the pack is the most tactile moment in the story, and every card is a separate image you can share and brag about („5 din 5 zile”, „Pasăre de noapte”).",
+   "data_from": "Rule checks over real stats. Thresholds and titles live in data/badges.json (extended, L2):\n- '5 din 5 zile': |daysPresent ∪ sets[].day| = 5.\n- 'Ora de aur': goldenHourCount ≥ 5.\n- 'Pasăre de noapte': latestShot hour between 03 and 07.\n- 'Fan de la primul minut': among photo-backed, high-confidence sets, (firstAt − slot.start) ≤ 10 min for ≥60% of them and ≥3 sets.\n- 'Trei scene într-o noapte': ≥3 distinct stageIds on one day.\n- 'Ai rezistat până la {artist}': latestShot.at inside the badge window, or the badge's slotId attended (existing Carti entry).\n\nEach card prints the stat that unlocked it. No rarity tiers (there is no population data).\n\nGate: ≥1 card.\nDemo: 5 din 5 zile, Ora de aur (7), Pasăre de noapte (04:12), Fan de la primul minut (11 din 13).",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field mist, ink night):\n- Eyebrow T3 at (72, 220).\n- Sealed pack: 560×780, night, r48, centered at (540, 980), with a 140px white AftrMark + T3 white 'PACHETUL TĂU'.\n- Hint: T2 night, centered at y 1460.\n- Cards: 340×480, r28, each on its own field (night/plum/deep with white ink; one lime with night ink).\n  - 120px AFTR shape icon (sun, stripes, capsule or star).\n  - Title: D2 wdth 75 64px.\n  - Stat line: T4, ≤2 lines.\n  - Back face: night with the AftrMark.\n\nMotion (Pack Fan & Flip):\n- f0–10: Chapter Stripes (Act V).\n- f10: eyebrow. f16: the pack rises (SNAP).\n- f45: HOLD. Tap the 'Deschide' overlay, or auto after 4s; 10ms haptic on tap.\n\nAfter opening:\n- f45–57: the pack's top strip lifts away (translateY −260, rotate −12°, fade).\n- f50–74: cards slide up out of the pack and fan out: rotateZ −15/−5/5/15°, translateX −330/−110/110/330, 4f stagger, SNAP. The pack body drops away (translateY +120, fade).\n- f74–104: cards flip one by one, rotateY 180→0 (6f each, backface hidden).\n- Hold to f165.",
+   "copy_ro": "„AI DEBLOCAT 4 CARTONAȘE” / „Atinge ca să deschizi pachetul.” / „5 DIN 5 ZILE — Ai fost acolo în fiecare zi.” / „ORA DE AUR — 7 poze între 20:00 și 21:15.” / „PASĂRE DE NOAPTE — Ultima poză: 04:12.” / „FAN DE LA PRIMUL MINUT — La 11 din 13 seturi, prima poză e din primele 10 minute.” / „TREI SCENE ÎNTR-O NOAPTE — {zi}: {scena 1}, {scena 2}, {scena 3}.” / „AI REZISTAT PÂNĂ LA {ARTIST}” (title from data/badges.json)",
+   "effort": "M"
+  },
+  {
+   "name": "Cursa scenelor — „Scena ta”",
+   "hook": "Stage loyalty as a five-day race. Friends argue about whose stage was the real one, and a race reads at a glance.",
+   "data_from": "Σ stats.sets[].minutes by stageId, cumulative over days 1–5. Stage names from FESTIVAL.stages (data/). share = stage minutes / total.\n\nGate: ≥2 stages and the runner-up ≥20%. The demo (94/6) hides it; the live demo pack (64/36) shows it.\n\nThe stage comes from the timetable, not GPS, and overlapping sets resolve to the main stage. The meta line says so.",
+   "computable_in_L2_layer": true,
+   "animation": "Layout (field mist, ink night, accent plum):\n- Eyebrow T3 at (72, 220).\n- Day ticker: D1 wdth 75 120px night at (72, 290).\n- 3 lanes at y 640/860/1080: name T2 night at x 72; a 40px bar capsule at y+70 from x 72 (max 864px); value T4, tabular, right-aligned at 1008.\n- Finish lines: T1 at (72, 1300) + T2 at (72, 1380).\n- Meta: T4 night/72 at (72, 1560).\n\nMotion (Stage Race):\n- f0–10: disc relay.\n- f10: eyebrow.\n- f16–76: five 12f steps. Bars scaleX to the cumulative minutes through day k (SNAP), and the day word swaps (mask). Lanes re-order with FLIP translateY when the lead changes.\n- f80: the leader's bar fills plum (opacity overlay); finish lines mask-rise.\n- Hold to f120.",
+   "copy_ro": "„CURSA SCENELOR” / „MIERCURI → DUMINICĂ” / lanes: „{Scenă} · 6h 52m” / „Casa ta a fost {scenă}.” / „64% din timpul tău la concerte.” / „Fără GPS: scena vine din programul setului.”",
+   "effort": "M"
+  },
+  {
+   "name": "Premiile gașcii",
+   "hook": "Social comparison is what makes Wrapped spread. The awards name your friends (nicknames only), and „Geamănul tău de festival” is an instant tag-a-friend that drives crew invites.",
+   "data_from": "Crew payloads via getCrew(code) from lib/crewApi.ts, for each crew in myCrews() from lib/crew.ts.\n- me = crewPayloadFromStats(stats, persona).\n- crewHighlights(members) → topMosher, nightOwl, topSet.\n- rankCompanions(me, members)[0] → minutes together + shared slotIds.\n\nOffline demo: demoCrewData() from data/crew-demo.json (fictitious nicknames), with the „Date demo” Tag.\n\nNicknames only, no identities (Art. 9.5).\nGate: crew membership + ≥2 members with payloads.\n\nThis needs an async fetch inside components/story, so storyExtras alone can't derive it.",
+   "computable_in_L2_layer": false,
+   "animation": "Layout (field magenta, ink night):\n- Eyebrow T3 night/85 at (72, 220).\n- Up to 4 award cards: 936×200, r28, night fill, white ink, at y 360/590/820/1050.\n  - 120px medal disc (lime/pink/mist with an AFTR shape) at x 112.\n  - Award name in T3 white/72; value in D2 wdth 75 80px white.\n- Twin line: T1 night at (72, 1300).\n- 'Date demo' Tag when the crew is DEMO42.\n\nMotion (Medal Drop):\n- f0–10: disc relay.\n- f10: eyebrow.\n- Cards drop from −300px at f16/24/32/40 (spring stiffness 260, damping 22, ~3% overshoot). Each medal flips rotateY 180→0 as its card lands (8f).\n- f70: twin line mask-rise.\n- Hold to f180.",
+   "copy_ro": "„PREMIILE GAȘCII · {numele crew-ului}” / „Ultimul plecat acasă: {nume} · {ora}” / „Cel mai tare în pit: {nume} · {scor}” / „Cel mai văzut set: {artist}” / „Geamănul tău de festival: {nume} · {n} seturi împreună” / „Date demo”",
+   "effort": "L"
+  }
+ ],
+ "animation_vocabulary": [
+  {
+   "name": "Relay Flood (Ștafeta)",
+   "description": "Frames 0–10 of a card, in layers:\n- A static full-screen layer in the previous card's field color.\n- Two Ø480 discs centered on the previous card's exit point {x, y, d}:\n  - Disc A, in the exit shape's color, fades 1→0 over f0–4.\n  - Disc B, in this card's field color, scales from d/480 up to full coverage (≤ ~7×) over f0–10 with FLOOD.\n- At f10 these layers unmount and the content starts (<Sequence from={10}>).\n\nVariants share the same mechanics:\n- Capsule: 480×240, r120.\n- Photo tile.\n- Ring→Disc.\n- Shared element: no flood; the element itself translates and scales.",
+   "used_on": "Every card except Biletul. Disc by default; Capsule → Bonul; Photo tile → Momentele; Ring→Disc → Playlist; Shared element → Intro (sun) and Rezumat (badge).",
+   "perf_note": "One 480px element scaled by transform. will-change: transform only while 0 < p < 1. Never a pre-sized 4400px layer and never a full-screen clip-path. Skipped entirely on manual taps."
+  },
+  {
+   "name": "Chapter Stripes (Orizontul)",
+   "description": "Three full-width 1080×640 bands in the new field color scale X 0→1 from the left, 2f apart, 10f total (FLOOD). The AFTR horizon marks a new act.",
+   "used_on": "Act openers: Quiz, Ceasul tău, Mosh, Cartonașele, Outro (or the first present card of each act).",
+   "perf_note": "3 composited layers, scaleX only."
+  },
+  {
+   "name": "Mask Rise",
+   "description": "Each line sits in an overflow:hidden box (padding-top .08em for diacritics) and moves translateY 100%→0 with EASE_OUT over 12f. Lines are 4f apart.",
+   "used_on": "All text on all cards.",
+   "perf_note": "Per line, never per letter; ≤4 lines per beat."
+  },
+  {
+   "name": "Exit Lift",
+   "description": "In the last 6f of an auto-advanced card, text and secondary elements move translateY 0→−24 and fade (EXIT). Only the field and the exit shape remain for the next relay.",
+   "used_on": "Every auto-advanced card; skipped on manual taps.",
+   "perf_note": "Transform/opacity on ≤10 groups."
+  },
+  {
+   "name": "Stretch-in",
+   "description": "An impact word enters with scaleX .6→1 + opacity (HERO, transform-origin left). Never animates font-size or letter-spacing.",
+   "used_on": "Primul set (artist); Top-5 #1 minutes.",
+   "perf_note": "One element."
+  },
+  {
+   "name": "Header Shrink",
+   "description": "The setup block moves up and scales to .62 as the hero arrives (SNAP, 12f). Text that would drop under 38px is not scaled; it only translates.",
+   "used_on": "Mosh (song → header).",
+   "perf_note": "2–3 transforms."
+  },
+  {
+   "name": "Ticket Tear",
+   "description": "The stub nudges (−3°). Then, on auto (f30) or tap, it tears away: translateX +380, an ease-in fall of translateY +300, rotate 22° over 18f. The main part slides out left (EXIT), and the sun crown rises behind to become the Intro's sun.",
+   "used_on": "Biletul.",
+   "perf_note": "2 groups + 1 disc. Notches are a static SVG mask."
+  },
+  {
+   "name": "Sunrise Odometer",
+   "description": "The sun disc moves translateY +270→0 (SLOW) while each digit column rolls 6–8 rows (rightmost +2). Columns start 3f apart, right to left, and land as the sun tops out. No overshoot stacked on top.",
+   "used_on": "Intro. The odometer grammar is reused only for the Rezumat numbers.",
+   "perf_note": "The disc is an HTML layer with static clipped stripes; ≤4 digit columns."
+  },
+  {
+   "name": "Split-flap Board",
+   "description": "Each tile flips once, from blank to its glyph: top half rotateX 0→−90° (3f), bottom half 90→0 (3f), perspective 800. Tiles are 2f apart. With no intermediate digits, a wrong time never flashes.",
+   "used_on": "Primul set.",
+   "perf_note": "≤13 tiles × 2 halves, backface-visibility hidden."
+  },
+  {
+   "name": "Poll Bars",
+   "description": "After the tap, every option becomes a result bar. 12px bars scaleX to minutes/max (HERO) with counters rolling inside. The correct bar finishes last, in lime, while an SVG check draws; a wrong pick nudges ±10px.",
+   "used_on": "Quiz.",
+   "perf_note": "3 scaleX bars + 1 stroke-dashoffset path."
+  },
+  {
+   "name": "Countdown Stack + Lime Slam",
+   "description": "Rows #5→#2 drop in 8f apart and stack while their bars fill. A dark beat dims them. Then a lime disc floods from the #1 slot and the #1 name slams in (SLAM 1.18→1) with a haptic.",
+   "used_on": "Top 5.",
+   "perf_note": "≤5 rows + 5 bars; the flood uses the Relay Flood mechanics."
+  },
+  {
+   "name": "Constellation Count",
+   "description": "The whole programme appears as 128 faint dots, in 5 column groups. Your sets then pop in chronological order every 3f (scale .4→1.5→1) while the hero counts 1→N, one tick per pop.",
+   "used_on": "Seturile (sets).",
+   "perf_note": "The 128 dim dots are one static SVG; only 5 group opacities + ≤30 lit divs animate."
+  },
+  {
+   "name": "Stage Race",
+   "description": "Three stage bars grow in five day steps (12f each, SNAP) while the day word swaps. Lanes re-order with FLIP translateY when the lead changes, and the winner's bar fills plum.",
+   "used_on": "Cursa scenelor.",
+   "perf_note": "3 scaleX bars + 3 translateY lanes."
+  },
+  {
+   "name": "Clock Bloom",
+   "description": "24 petals grow clockwise from 00:00 (scaleY from the inner end), 1.5f apart. A pointer rotates to the peak hour, the peak petal turns plum, and the percentage counts up.",
+   "used_on": "Ceasul tău.",
+   "perf_note": "Each petal's rotation is static; only its inner scaleY and one pointer rotate animate."
+  },
+  {
+   "name": "Arc Drag & Reveal",
+   "description": "A knob follows the finger along a 21:00→06:00 arc; a range input is mapped to the arc. On 'Gata', the true marker drops in and the arc between guess and truth fills.",
+   "used_on": "Ghicește ora.",
+   "perf_note": "Knob = translate; one stroke-dashoffset path at the reveal."
+  },
+  {
+   "name": "Night Scrub",
+   "description": "A playhead travels from the first to the last photo of that day (60f, ease-in-out) while the clock readout and the hours counter tick with it. Set blocks light as they're passed, and three static sky layers crossfade dusk → night → dawn.",
+   "used_on": "Cea mai lungă zi.",
+   "perf_note": "translateX + opacity. The readout uses tabular-nums so text changes never reflow."
+  },
+  {
+   "name": "Montage → Contact Sheet",
+   "description": "Five photos play full-bleed for one beat each, with a 1→1.06 Ken Burns and hard cuts on the beat. They then FLIP into a 2×3 contact sheet.",
+   "used_on": "Momentele tale.",
+   "perf_note": "Only the visible photo scales; photos ≤720px; the FLIP is translate + scale."
+  },
+  {
+   "name": "LED Cascade + Shock Ring",
+   "description": "42 LEDs light on an accelerating stagger up to the score, overshoot by two LEDs and settle. The number slams in (1.3→1) and one lime ring scales .8→1.8 while fading out.",
+   "used_on": "Mosh.",
+   "perf_note": "One SVG of 42 precomputed paths, repainted only during the 30f cascade. The ring is one div (scale + opacity). No shake, white flash or text-shadow."
+  },
+  {
+   "name": "Ticker Freeze",
+   "description": "Song titles run in from the right like a stage LED ticker (linear, 16f), brake to a stop (EASE_OUT, 10f) and become a numbered list. The 'ESTIMAT' chip pops.",
+   "used_on": "Playlist-ul tău live.",
+   "perf_note": "≤5 rows, translateX only."
+  },
+  {
+   "name": "Receipt Print + Stamp",
+   "description": "The receipt comes out of a slot in four 260px stepped ticks (6f move + 6f pause). A SIMULAT stamp then lands (scale 1.5→1, rotate −14°→−8°) and the paper dips 6px.",
+   "used_on": "Bonul de festival (wristband).",
+   "perf_note": "One group with stepped translateY + one stamp element."
+  },
+  {
+   "name": "Pack Fan & Flip",
+   "description": "A tap tears the pack strip away. Four cards slide out, fan (rotateZ ±5–15°, spread on translateX) and flip one by one (rotateY 180→0).",
+   "used_on": "Cartonașele tale.",
+   "perf_note": "≤5 card layers, backface hidden, perspective on the wrapper."
+  },
+  {
+   "name": "Medal Drop",
+   "description": "Award cards drop from −300px with ~3% overshoot, 8f apart. Each medal flips once as its card lands.",
+   "used_on": "Premiile gașcii.",
+   "perf_note": "≤4 cards + 4 medals, transform only."
+  },
+  {
+   "name": "Roulette → Star Flood → Flip",
+   "description": "A highlight steps through 8 dimmed badges on a decelerating schedule and stops on yours. Your insignia star floods the screen (scale .2→14, rotate 30°) and reveals the aura. The badge flips in (SLAM) and one sheen crosses it.",
+   "used_on": "Persona.",
+   "perf_note": "8 opacity changes. The star is one SVG scaled with will-change for 12f. The aura is static radial gradients, no blur."
+  },
+  {
+   "name": "Card Lift & Sheen",
+   "description": "The persona badge flies into the card (shared element) and the rows assemble. The card lifts (scale 1→.965 + the pre-rendered shadow's opacity) and one specular band crosses it. Then the story holds.",
+   "used_on": "Rezumat.",
+   "perf_note": "Card scale + shadow-layer opacity + one band translateX inside overflow:hidden."
+  },
+  {
+   "name": "Sunset Close",
+   "description": "The sun sinks 160px into the sea (SLOW) while the edition rises through a mask; the reflections fade in once.",
+   "used_on": "Outro.",
+   "perf_note": "HTML disc translateY; stripes and reflections are static."
+  }
+ ],
+ "chrome": "FULL-BLEED PLAYER (RemotionStory, L2)\n- The 1080×1920 canvas is scaled by s = min(vw/1080, vh/1920) inside a fixed inset-0 container.\n- The container background is the live card's edge colors (slideTheme(key).edgeTop/edgeBottom, crossfaded over 160ms), so letterboxing and pillarboxing are invisible.\n- Chrome overlays the canvas instead of stacking above and below it, so the card renders ≈19% larger on iPhone Safari.\n- Scenes keep critical content in y 200–1700.\n\nTOP\n- Static scrim: 112px, ink-dark 28% → 0; 10% on light fields.\n- Progress bars:\n  - One segment per card: 3px tall, 4px gap, rounded-full.\n  - Track ink/30, fill ink. The fill is transform scaleX(p), written through refs in the Player's frameupdate listener, with no React state per frame.\n  - Each segment has a 24px-tall hit area; tapping it jumps to that card (seek start+10).\n- Row 2 (44px):\n  - Left: AftrMark 20px + „Wrapped · {festival}” 13px/600 ink/70 (festival from data).\n  - Right: optional sound toggle + an SVG close button (44×44). The close button moves from the bottom-right to here.\n- Chrome ink flips with the field: night on mist/pink/magenta/lime, white elsewhere.\n\nGESTURES\n- Tap: right 70% = next, left 30% = back. A tap is a hard cut to start+10 (the relay is skipped; auto-advance keeps it).\n- Hold ≥200ms pauses and fades all chrome to 0 over 160ms, giving a clean screenshot; releasing restores it over 200ms.\n- Swipe down ≥120px closes. Content follows the finger at 0.5× and springs back below the threshold.\n- Keys: ←/→, Space = pause, Esc = close.\n- Back on the first card = a rubber-band nudge (translateX 16→0, SNAP).\n- Pause on visibilitychange.\n- First-run hint on card 1 for 2s: a night/92 capsule, „Atinge ca să continui · ține apăsat ca să oprești”.\n\nBOTTOM ACTION BAR\n- One fixed 52px row that never changes height, on a static scrim (transparent → ink-dark 35%, 140px). No backdrop-filter: blurring over a canvas that changes every frame costs a re-render per frame.\n- Layout: [contextual primary capsule, flex-1] [Salvează icon 52×52] [Trimite-l gașcii icon 52×52].\n- Contextual primary:\n  - „Distribuie”: shares this card's PNG.\n  - Hidden on Biletul, and while a hold waits for input.\n  - „Distribuie cardul” on Rezumat: only wrapped-rezumat.png.\n  - Lime „Presale {nextEdition} →” on Outro (link + presale_click event); its secondaries are share, invite and replay.\n- On the lime field (Top-5 #1), the primary renders night with white text.\n- One-shot emphasis (scale 1→1.04→1, SNAP) when the Top-5 #1, Mosh, Persona and Rezumat heroes land. Never loops.\n- Notes become a toast capsule 76px above the bar (night/92, 2.5s). The in-app-browser warning is a one-time toast, not in-flow, so the canvas never resizes.\n\nHOLDS AND OVERLAYS (RemotionStory HOLDS map, real buttons in composition coordinates)\n- Biletul: auto-tears at f30; a tap tears it now.\n- Quiz, f40:\n  - Real radiogroup capsules over QUIZ_OPT; border-radius matches the composition capsule.\n  - No autoFocus; focus ring 3px white with a 6px night offset; :active scale .97.\n  - Auto-reveal after 10s.\n- Ghicește, f40: range input on the arc + 'Gata'; auto-continue after 12s.\n- Pachetul, f45: 'Deschide' button over the pack; auto-open after 4s.\n- Rezumat, f150: holds until tap.\n- During a hold, the action bar fades out. Taps outside the overlay do nothing except the left 30% (back) and a small „Sari” text button.\n\nHAPTICS (Android navigator.vibrate only; none with reduced motion)\n- User-triggered: tear 10ms; quiz correct [12,40,18], wrong 8ms; guess reveal 8ms; pack open 10ms.\n- Automatic, exactly three: Top-5 #1 [20,40,60], Mosh hit [12,40,24], Persona flip 18ms.\n- iPhone gets none (Safari has no Vibration API). Every haptic has a visual twin.\n\nSOUND (P3, off by default)\n- Procedural WebAudio only: relay whoosh, odometer ticks ≤12/s, slam thump, a 1.4s riser before Persona.\n- Toggle in the top bar; muted while the page is hidden.\n\nEND\n- After the Outro: a „Toate cardurile” grid built from the already-generated PNG thumbnails, plus „Reia de la început” (P3).",
+ "other_screens": [
+  {
+   "screen": "Story share PNGs (new lib/storyCards.ts; lib/share.ts stays as the fallback)",
+   "owner": "L2",
+   "concept": "WYSIWYG posters. Each card's final frame is redrawn on canvas from the same exported LAYOUT constants as its scene.\n\nCards drawn: top5, sets/constellation, clock, night, mosh, playlist, receipt, pack fan + each badge card, persona, summary, outro, guess.\n\nDrawing rules:\n- 1080×1920, with content in Instagram's safe band (y 250–1580).\n- One footer line at y 1700: „Wrapped · {festival} · {host}/wrapped” (Inter 600 38, ink/70).\n- QR only on the summary.\n- Labels travel with the image: „Text generat cu AI”, „Estimat”, „Simulat”, „Date demo”.\n- A static Archivo ExtraCondensed instance (canvas can't set wdth).\n- No outlined pills or offset shadows.\n\nStoryScreen merges these Files with buildStoryFiles(), and storyFileName() maps them by card key. The Moments PNG is opt-in (faces) and excluded from „Salvează tot”.\n\nRequest to L1: move drawSlide/drawSummary content into the same 250/250 safe zones, with a 38px floor, for any key L2 doesn't draw."
+  },
+  {
+   "screen": "Processing → story handoff (components/wrapped/ProcessingScreen.tsx)",
+   "owner": "L1",
+   "concept": "„Noaptea ta se desenează”. Styling is L2's per the 16:20 handover in CLAUDE.md; the logic and the Progress payload stay with L1.\n\n- A big real counter: Archivo wdth 62, 88px, tabular, digits rolling per column, e.g. „137 / poze citite din 412”.\n- Phase-true steps: „Citim ora fiecărei poze” → „Căutăm momentele” → „Măsurăm mosh-ul din clipuri” (the last only if clips were picked).\n- ≤400 dots drop onto 5 day lanes (21:00→06:00) as EXIF times are read. Needs an add-only Progress.at.\n- The sun only peeks (≤18% of the disc) and the sky glow's opacity follows progress, so Biletul/Intro own the sunrise. The horizon sits at 83% of the viewport, the same as the story.\n- Generating phase: numbers we already hold drop in 600ms apart („14 seturi.” / „287 de poze și clipuri.” / „Gata?”), then a cut to Biletul.\n- Screen Wake Lock while processing.\n- No phrase carousel."
+  },
+  {
+   "screen": "Hub (app/page.tsx)",
+   "owner": "L1",
+   "concept": "Quiet frame, loud show (styling is L2's per the 16:20 handover).\n\n- Flat night with one light source: the AFTR sun (stripes clipped to the disc, glow centered on it, no teal halo).\n- Eyebrow „{festival} {ediție} · Wrapped” from data.\n- Title lines rise once per session through masks (560ms, 70ms apart).\n- One lime CTA „Fă-ți Wrapped-ul”; controls in sentence-case Inter 600 17px.\n- An inset grouped list. Rows ≥64px: glyph tile, title, a 15px meta line, SVG chevron, background press. Rows:\n  - „Mosh Mode · Cât de tare sari, live pe ecranul mare”\n  - „Vezi un Wrapped demo · Un minut, date fictive”\n  - „Crew · Wrapped-ul gașcii tale”\n- Teaser strip: the 8 PersonaBadge silhouettes at 40px (opacity .14) shuffle once like a slot reel and stop on „?”: „8 tipuri de festivalier. Unul e al tău.”\n- Height-aware title, clamp(52px, min(19vw, 9.5svh), 84px), so everything fits at 360×640.\n- ≥lg: a two-column kiosk with a 320px QR on a white tile."
+  },
+  {
+   "screen": "/wrapped landing, confirm, wristband connect",
+   "owner": "L1",
+   "concept": "Landing: TimeMatch becomes the hero and animates once.\n- Set blocks fade in 40ms apart.\n- A 1px playhead sweeps 21:00→06:00 in 1.2s.\n- Pins drop with a spring as it passes photos, and the blocks they hit ignite.\n- Tap to replay; the axis starts at 21:00.\n\nConfirm („Am ghicit bine?”):\n- Title count-up: „te-am văzut la 14 seturi”.\n- Rows stagger in 45ms apart (cap 8).\n- Above the list, a compact „Noaptea ta” timeline from the user's real SetMatch; tapping a block toggles that set.\n\nOther changes:\n- WristbandConnect and ConsentAI move above the lineup.\n- A „Folosește codul demo” chip fills BP26-DEMO and connects, with a one-shot lime ring.\n- LineupPicker gets a sticky day segmented control with a sliding thumb, showing one day at a time.\n- Scroll resets on every phase change; cheap swaps use view transitions (view-transition-name sun/title)."
+  },
+  {
+   "screen": "/mosh (app/mosh, components/mosh/*)",
+   "owner": "L1",
+   "concept": "The same instrument as the story's Mosh card: 42 LEDs over a 240° sweep, HERO-banded by heatStep.\n\nIntro:\n- Meter idle at 16%, lit up to your record when one exists, with a big „0”.\n- Marks at 50 („mosh”) and 70 („val”).\n- „Intru în pit” pinned in the BottomBar; copy cut to one line.\n\nPit:\n- Tier stamps on upward crossings: Mosh at 50, Val at 70, Cutremur at 90 (opacity + scale 1.35→1, 220ms, cubic-bezier(.34,1.56,.64,1)).\n- „Record nou” chip.\n- A 2s pill: „Live pe ecranul mare ca {poreclă}”.\n- A quiet row: „2:41 în pit · 3 valuri”.\n- Hand-held exit becomes hold-to-exit (700ms ring).\n- The heat vignette is one static radial layer whose opacity follows the score; no box-shadow repaint.\n\nDone screen, a 4-beat mini-Wrapped: LED cascade + count-up → tier stamp → stat row → 9:16 share preview, with „Distribuie” + „Încă o dată”.\n\nL1 logic: never vibrate while sampling."
+  },
+  {
+   "screen": "/crew and /battle (app/crew, components/crew/*, components/CrewBattle.tsx, app/battle)",
+   "owner": "L1",
+   "concept": "Crew:\n- One decision: „Creează crew-ul” pinned; „Am un cod” reveals the code field.\n- A tappable demo-crew card that previews the payoff: „4h 20m cu Ana” + „Date demo”.\n- Crew hero count-up, transform-only so it stays visible even if the animation freezes.\n- OverlapNight bars grow by scaleX in start-time order; shared sets show as soft magenta columns; the segmented control's thumb slides.\n- A shareable „Crew Blend” card built through buildStoryFiles.\n\nBattle:\n- Smoothed energies (lerp .3, redrawn twice a second).\n- On a lead change: a scale kick + the toast „{crew} preia conducerea”.\n- Key R → „3 · 2 · 1 · Sari!” stamps, then a 30s round with a scaleX timer, then a full-bleed winner wipe (scaleY from the bottom) in the winner's color.\n- Midline ticks sit outside the clipped bar; the fill animates as scaleX."
+  },
+  {
+   "screen": "/stage projector (app/stage)",
+   "owner": "L2",
+   "concept": "The projector speaks the story's grammar.\n\n- Flat #000820 with one static magenta glow.\n- The 42-LED meter (geometry in a shared L2 module, same heatStep) at wall size, with the score in Archivo wdth 62 at ~38cqw.\n- vh type scale: floor 2.6vh, rows 8vh, hero 34–40vh.\n- Attract mode immediately when no phone is online: QR ≥50vh on white, „Scanează și intră în pit”, meter idle.\n- „Acum cântă” block: eyebrow 2.8vh, title 6vh/800, artist 3.6vh. Song changes swap with a 12px slide.\n- Leaderboard re-sorts once a second with FLIP translateY (320ms), plus a „Record nou: {poreclă} · 94” banner.\n- Join ticker „{poreclă} a intrat în pit”, sliding in from the right.\n- „Sala face val! · 74”: a full-bleed lime wipe (scaleY, 180ms) instead of animate-pulse.\n- Operator controls run on Victor's phone (/stage?op) and are never drawn on the projector."
+  },
+  {
+   "screen": "/dashboard (app/dashboard, components/dashboard)",
+   "owner": "L2",
+   "concept": "The organizer view as a Festival Wrapped.\n\nPanou:\n- One hero: Wrapped-uri generate, a magenta→pink static gradient numeral.\n- Base + delta chips: „64.700” [Simulat] „+27 din sală” [Live].\n- A 2×2 hairline KPI grid with fluid projector type.\n- DOM odometer (only changed digits roll), starting after the first successful poll, so there is no fake growth flash.\n- Static live dot, with a one-shot ring on new events.\n- Heatmap in HEAT colors with a peak callout and a playhead sweep.\n\nKey P = „Prezintă”: 5 full-bleed cards using the story's Relay Flood and kinetic type:\n1. Wrapped-uri.\n2. The reach equation, built term by term.\n3. Heatmap time-lapse.\n4. Top mosh #1.\n5. Presale clicks + the jurors' own „Au intrat în pit”.\nSimulat/Live chips on every card. Idle showcase after 20s.\n\nArtists tab: a chip rail + a 9:16 artist story card (Simulat)."
+  },
+  {
+   "screen": "/email preview (app/email)",
+   "owner": "L2",
+   "concept": "- A lock-screen banner („{festival} · Wrapped-ul tău e gata”) slides down (translateY, 420ms) and scales into the open email (FLIP from the banner's rect).\n- One night canvas, one #0B1B45 card.\n- Lime 52px primary „VEZI-ȚI WRAPPED-UL”; presale as a quiet row.\n- Stat tiles tease instead of spoiling: „Ai prins 14 seturi.” plus locked tiles „Ultima ta poză: ??:??” and „Tipul tău de festivalier: ???” (lock glyph, Exemplu chip).\n- Safe at 375px: stats stack, pills don't wrap, NBSP inside the festival name, balanced H1."
+  },
+  {
+   "screen": "Open Graph / link previews (lib/ogImage.tsx)",
+   "owner": "L2",
+   "concept": "- A static Archivo ExtraCondensed Black (wdth 62) subset.\n- Two lines, „WRAPPED-UL TĂU / E GATA.”, at 150–160px, line 2 in lime, no offset shadows.\n- The AftrLogo SVG inlined instead of typed text.\n- Horizon geometry ported exactly: stripes clipped to the disc, 1px pink horizon, 3 reflection bars.\n- A safe 630px center for square crops.\n\nLater: personal previews (/w/{code}) with the persona badge + two stats, AI-labeled when the persona came from the model."
+  }
+ ],
+ "perf_guardrails": [
+  "Animate only transform and opacity. On SVG: at most one stroke-dashoffset path per frame, plus the 30-frame LED cascade. Never animate width/height/top/left, border-radius, box-shadow, text-shadow, filter, backdrop-filter or background-position.",
+  "Replace TransitionSeries with <Series>: one mounted scene at a time. TransitionSeries keeps the entering presentation mounted (the cause of the 1.07× zoomed Mosh scene) and doubles React and paint work during overlaps. Relays live inside each scene's first 10 frames.",
+  "Floods use a 480px element scaled ≤~7× by transform. Set will-change: transform only while 0 < p < 1. Never pre-size a ~4400px layer (GPU memory on a mid Android), never use full-screen clip-path, and skip the relay on manual taps.",
+  "No blur or backdrop-filter inside or over the Player. Story chrome uses static gradient scrims and solid pills, because a blur over a canvas that changes every frame re-renders every frame.",
+  "Node budget: ≤150 DOM/SVG nodes per scene, ≤40 changing per frame. Large static sets, like the 128 constellation dots, are one SVG with no per-dot styles. Precompute geometry at module scope or in useMemo, and never call Remotion random() per node per frame.",
+  "Only static gradients (sunset, sky trio, aura), with ≤3 pre-rendered layers crossfaded by opacity. Aura blobs are radial-gradients (no blur) with OKLab-precomputed stops. Never animate a gradient.",
+  "No loops: no sin() wiggles, pulses, rotating rays, halftone or a breathing Bg. Every card settles by 60% of its duration. The hold renders an identical frame, which is cheap and gives clean screenshots.",
+  "Chrome without per-frame React state: progress fills set style.transform = scaleX(p) through refs in the frameupdate listener. React state changes only on card-index change, which removes today's 30×/s re-render of RemotionStory and the footer.",
+  "Text: no per-letter animation over 16 characters (use line masks). Ticking readouts use tabular-nums so text changes never reflow. Keep the document.fonts.ready gate. Subset Archivo and Inter with Romanian diacritics.",
+  "Images: collage photos ≤720px on the long edge (shrinkToJpeg); revoke object URLs on unmount. Ken Burns ≤1.06, and only the visible photo animates.",
+  "Share PNGs: build in requestIdleCallback after the first card (existing behavior), with L2 drawers lazy-loaded. Canvas text uses static condensed font instances, so nothing depends on ctx.fontStretch support in Safari.",
+  "Reduced motion: same timeline length, final frames + 200ms opacity fades, relays as 8f crossfades. No flips, slams, shock ring, sheen, Ken Burns or haptics; the sun stays static. Story scrims also respect prefers-reduced-transparency.",
+  "Verification gate:\n- scripts/perf-story.mjs at 6× CPU throttle on the full 16-card demo path: median ≥55 fps, and no frame over 50ms during relays, the LED cascade or the Constellation.\n- A real mid-range Android over USB, because CDP throttling doesn't slow raster/GPU.\n- iPhone Safari with the toolbars visible.\n- scripts/shot-story.mjs contact sheets for every card at start+10, at hero-land and at the end.",
+  "Side effects stay off the frame path: navigator.vibrate only in event handlers or once per peak. WebAudio is optional, created lazily on the first user gesture, and suspended while the page is hidden."
+ ],
+ "risks": [
+  "Scope vs the code freeze (~13h). Ship in tiers:\n- P0 (+4h): tokens, overlay chrome, the Series/relay engine, hard-cut taps, Quiz poll, Top 5, Mosh, Rezumat hold.\n- P1 (+4h): Constellation, Ceasul, Night scrub, Receipt, Persona roulette/flood, Outro.\n- P2 (+3h): Biletul, Primul set, Playlist, Pack, Ghicește.\n- P3: Cursa, Premiile gașcii, sound, end grid.\nIf late, cut in this order: Premiile → Cursa → Ghicește → Primul set → Pack.",
+  "Ownership mismatch. The computed list puts the hub, /mosh, /crew, /battle and globals.css under L1, but app-wrapped/CLAUDE.md (16:20 and 16:25 entries) says L2 took over their markup and style and L1 now touches only logic. Confirm before anyone edits them. Everything in the story plan stays inside L2 files, plus optional add-only requests to L1 (share.ts safe zones and strings, slides.ts quote and presale line, SlideData.photoTimes, no vibration while sampling).",
+  "Data honesty traps:\n- Minutes are a heuristic (15-min floor; full slot for sets added from the lineup), so they're labeled 'estimate'.\n- Playlist and song-at-two-sets are estimates from fan-entered setlists and are always labeled „estimat”.\n- Setlist titles include profanity and slurs, so a data/title-blocklist.json must exist before any title renders.\n- „128 de seturi” differs from the 136-row research CSV (8 cancelled or placeholder rows dropped); the copy says „din program (fără anulări)”.\n- 155.000 is a press figure for day 3 only, so it's cited and shown only then.\n- The demo pit session is fictitious, so it gets the „Date demo” Tag.\n- Mosh peaks from the hackathon day fall outside the festival window: show „Măsurat azi” and never map them to a set.",
+  "Regulations:\n- Artist and festival names reach the screen only through data/ and stats; the names in this spec are demo values.\n- The AI label sits directly under the AI text; the new cards carry no AI text.\n- No artist images or audio.\n- The Moments PNG is opt-in because photos may show faces (Art. 10.2).\n- No 'top X%' and no rarity tiers, since there is no population data.",
+  "Lime as a field once (Top-5 #1) bends the 'lime = action' rule. Mitigation: the chrome primary switches to night on that card, and lime elsewhere only means peak/go (Mosh number, correct answer, lit dots, presale CTA).",
+  "Story length: ≈79s of autoplay plus holds ≈ 88s on the demo path. Jurors tap fast, so the hero must be readable by f24–40, taps hard-cut, progress segments allow jumping, and the story is capped at 17 cards with a defined drop order.",
+  "Interactive holds could stall a live pitch. Every hold auto-continues (ticket at f30, pack after 4s, quiz after 10s, guess after 12s); only Rezumat holds indefinitely. The presenter's clicker sends ArrowRight.",
+  "Canvas PNG fidelity: canvas can't set Archivo's wdth axis, and Safari's ctx.fontStretch support is uncertain. Without a static ExtraCondensed instance (OFL, made with fonttools varLib.instancer), the PNGs won't match the scenes.",
+  "Remotion seek and hold edge cases: keep the existing pause-before-seek fix, seek manual taps to start+10, and keep overlays in composition coordinates under both letterbox and pillarbox fits. Test the quiz and the guess on iPhone Safari with its toolbars both visible and hidden.",
+  "New heavy scenes (Constellation, Clock Bloom, LED cascade, the Persona grid) may dip on a mid Android at 6× throttle. Fallback: replace per-element staggers with group-level animation for that scene if the median falls below 55 fps.",
+  "Romanian typography: diacritics clip in masks at line-heights of .80–.88 (Ă, Î, Ș), so mask boxes need padding-top .08em. Test „ÎNTREBARE RAPIDĂ”, „SÂMBĂTĂ” and „CEASUL TĂU”. The deRo() and weekday helpers need Vitest cases.",
+  "The quiz answer and the Top-5 #1 both rank by minutes, so they agree. But L1 skips the quiz on ties; when the quiz is absent, the #1 quiz chip and the Poll Bars payoff are simply omitted.",
+  "Persona reveal: Claude may override the rule-based persona, so the 'why' chips must come from rule checks that are actually true for this user, never from the persona id alone.",
+  "Brand and trademark: the patterns are borrowed, not the marks. No green circle, equalizer bars, Spotify fonts or copy. Keep a 'Recap' fallback string in data/ in case 'Wrapped' needs to change."
+ ]
+}

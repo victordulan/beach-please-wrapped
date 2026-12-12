@@ -7,7 +7,8 @@
 //   3. schemă + poze (doar cu NEXT_PUBLIC_AI_IMAGES=on, max 24, base64 JPEG < 200 KB);
 //   4. la Claude pleacă doar valori cunoscute: artiști din program, ora HH:MM (fără text liber, fără injecție);
 //   5. limita pe telefon (~10/min pe IP + deviceId; fără deviceId, pe IP) → 429;
-//   6. buget global pe instanță (~100 apeluri AI/min) → 429. Plafonul real de cost e limita lunară din Anthropic Console.
+//   6. buget global pe instanță (~100 apeluri AI/min și 300/oră) → 429. Limita lunară din Anthropic Console nu e pusă,
+//      deci plafonul orar e plafonul de cost: câteva sute de apeluri pe oră pe fiecare instanță Vercel, nu mii.
 // Orice eroare iese ca JSON scurt { error, message }, fără stack. Clientul (lib/ai/client.ts) cade atunci pe
 // textele locale, deci omul nu vede niciun ecran de eroare.
 import Anthropic from "@anthropic-ai/sdk";
@@ -31,6 +32,9 @@ const PER_IP = createRateLimiter({ limit: 60, windowMs: 60_000 });
 const PER_DEVICE = createRateLimiter({ limit: 10, windowMs: 60_000 });
 // Toate apelurile la Claude de pe instanța asta: oprește un flood cu IP-uri rotite să ardă creditul peste noapte.
 const GLOBAL = createRateLimiter({ limit: 100, windowMs: 60_000 });
+// Plafonul de cost pe oră (glisantă): un script care ține fiecare minut sub 100 tot se oprește la 300 pe oră.
+// Verificat după cel pe minut, ca o cerere refuzată pe minut să nu consume din ora, care se reface greu.
+const GLOBAL_HOUR = createRateLimiter({ limit: 300, windowMs: 60 * 60_000 });
 
 const KNOWN_ARTISTS: ReadonlySet<string> = new Set(SLOTS.map((s) => s.artist));
 
@@ -137,6 +141,8 @@ async function analyze(req: Request): Promise<Response> {
   if (!perDevice.ok) return tooMany(perDevice.retryAfterMs);
   const budget = GLOBAL.hit("all");
   if (!budget.ok) return tooMany(budget.retryAfterMs);
+  const hourly = GLOBAL_HOUR.hit("all");
+  if (!hourly.ok) return tooMany(hourly.retryAfterMs);
 
   const stats = sanitizeStats(body.stats, KNOWN_ARTISTS);
 

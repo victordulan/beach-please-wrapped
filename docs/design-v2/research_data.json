@@ -1,0 +1,589 @@
+{
+ "available": [
+  {
+   "field": "stats.photoCount / stats.videoCount",
+   "source": "lib/stats.ts buildWrappedStats ← every selected file (CapturedMedia.kind from lib/media/readTime.ts); WrappedStats reaches lib/storyExtras.ts through buildStoryExtras(out.stats, …) in app/wrapped/page.tsx",
+   "meaning": "Counts of photos and clips the user SELECTED. This is the whole selection, including files from outside the festival window, so it is not a festival-only count. No in-window split by kind exists in WrappedStats.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.undatedCount",
+   "source": "lib/stats.ts ← readTime.ts (EXIF DateTimeOriginal+Offset → video metadata → file.lastModified; any time within ±10 min of 'now' is ignored)",
+   "meaning": "Files with no usable capture time. Only good as an honesty footnote. Demo: 9.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.inWindowCount",
+   "source": "lib/stats.ts (inWindow + festivalDay from lib/festival.ts)",
+   "meaning": "Photos AND clips timed inside the festival window (8 Jul 12:00 → 13 Jul 08:00) and inside a festival day (12:00→08:00; 08:00–12:00 is excluded). The intro scene calls this number 'poze' even though clips are included. Demo: 287.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.daysPresent",
+   "source": "lib/stats.ts (festivalDay of each dated media)",
+   "meaning": "Festival days 1–5 with at least one dated media. Day 1 = Wednesday 8 Jul (only Essence Stage played), day 5 = Sunday 12 Jul. Organizers number the days 0–4, so prefer weekday names on screen. Days that only have lineup-added sets are NOT included, and the list is empty in the 'Fără poze' flow. Demo: [1,2,3,4,5].",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.sets[].slotId / artist / day / stageId",
+   "source": "lib/timetable.ts matchMedia: photo time within slot ±10 min. Tie-break: a set actually playing on any stage, then stage priority Main > Essence > Nibiru, then the latest start. Plus user edits on 'Am ghicit bine?' (lib/wrapped/flow.ts applyEdits: removed, or added from the lineup). slotId joins to data/bp2026-timetable.json and data/setlists.json.",
+   "meaning": "The sets the user attended, confirmed by the user. stageId is the matched slot's stage. GPS is not read and there are 159 cross-stage overlapping slot pairs, so overlaps resolve toward Main Stage (the user can correct this). Stage names come from FESTIVAL.stages in data/. Demo: 14 sets (13 Main, 1 Essence).",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.sets[].mediaIds (count only)",
+   "source": "lib/timetable.ts matchMedia",
+   "meaning": "Number of photos and clips matched to the set. These are bare ids: no kind and no per-photo time. Sets added from the lineup have 0, which is how to detect them. Demo: 178 in total, Yeat 24.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.sets[].firstAt / lastAt",
+   "source": "lib/timetable.ts matchMedia; lib/wrapped/flow.ts matchFromSlot for added sets",
+   "meaning": "Times of the first and last matched media in the set. For lineup-added sets (mediaIds.length === 0) these are the slot's SCHEDULED start and end, not photo times.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.sets[].minutes",
+   "source": "lib/timetable.ts: max(15, lastAt−firstAt) for photo-backed sets; lib/wrapped/flow.ts matchFromSlot: full slot length for lineup-added sets",
+   "meaning": "Heuristic time at the set, not measured: a single photo counts as 15 min, and an added set counts as the whole slot. It feeds the quiz, summary 'La concerte', mainStageMinutes and topSets. Demo: 692 min in total. The demo's Sheck Wes has 12 min, below the real-flow floor of 15.",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "stats.topArtist",
+   "source": "lib/stats.ts (most mediaIds, ties broken by minutes)",
+   "meaning": "The MOST PHOTOGRAPHED set's artist, not the most listened. Demo: Yeat.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.mainStageMinutes",
+   "source": "lib/stats.ts (Σ minutes where stageId = priority-1 stage)",
+   "meaning": "Minutes at Main Stage. Inherits the minutes heuristic and the Main-Stage tie-break bias. Demo: 652.",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "stats.latestShot {at, label}",
+   "source": "lib/stats.ts (max minutesIntoFestivalDay over all days)",
+   "meaning": "The media (photo OR clip) latest into any festival night, with an exact Date and an HH:MM label in festival time. Demo: 04:12 on the night of 10→11 Jul.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.earliestShot {at, label}",
+   "source": "lib/stats.ts (min minutesIntoFestivalDay)",
+   "meaning": "The media closest after 12:00 on any day: the earliest time of day across the festival, NOT the festival's first photo. Not used on any slide today. Demo: 16:42.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.goldenHourCount",
+   "source": "lib/stats.ts (photos only, local 20:00–21:15 on any day, hardcoded window)",
+   "meaning": "Photos taken in the sunset clock window. This does not prove a sunset is in the frame. Used only for the persona rule and the AI request; no slide shows it. Demo: 7.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.longestDay {day, hours}",
+   "source": "lib/stats.ts (first→last media span per festival day, 1 decimal)",
+   "meaning": "The festival day with the longest span between first and last media. Demo: day 3 (Friday), 11,5 h.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.longestDay.firstAt / lastAt",
+   "source": "lib/wrapped/flow.ts withDayRange (real flow only)",
+   "meaning": "Exact first and last media time of the longest day. Missing in /wrapped?demo, where storyExtras estimates them from latestShot.",
+   "reliable": true,
+   "in_demo": false
+  },
+  {
+   "field": "stats.topMosh {score, at, source}",
+   "source": "lib/stats.ts takes the max over (a) live peaks saved on this phone (localStorage bpw.moshPeaks via lib/mosh/sessions.ts loadMoshPeaks) and (b) clip peaks (lib/media/videoMosh: 70% motion + 30% loudness, ≤8 clips, 20 s budget)",
+   "meaning": "Best Mosh Meter score 0–100, when it happened, and live vs clip. Live peaks are NOT filtered to festival dates, so a peak from today's hackathon wins. In /wrapped?demo the phone's real live peak replaces the demo 94.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.topMosh.peakG",
+   "source": "/mosh accelerometer (live); 0 for clips",
+   "meaning": "Peak acceleration in g. Only meaningful for live peaks (storyExtras already hides it for clips). Demo: 4,8 g.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "stats.topMosh.song {artist, title, estimated}",
+   "source": "Live: /stage operator NowPlaying (estimated=false), otherwise null. Clip: lib/mosh/song.ts guessSongAt (estimated=true).",
+   "meaning": "The song at the peak. Exact only for live peaks with an operator. The clip estimate assumes 3,5 min per song and CLAMPS to the last title when the setlist is shorter than the set (Tyla has 2 titles for 75 min, so it always says 'Water'). Demo: Yeat – 'Breathe' (estimat).",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "stats.topMosh.session (hidden prop of SavedMoshPeak) → SlideData.moshMore",
+   "source": "lib/mosh/session.ts via /mosh leavePit → saveMoshPeak; lib/slides.ts moshMoreOf (only when ≥1 min, ≥1 s and ≥1 wave)",
+   "meaning": "measuredMs (time in the pit), longestMoshMs (longest continuous run with score ≥50), waves (>70 with reset below 60), peak, gaps[]/gapCount (screen locked). Live sessions only. In /wrapped?demo the values are FICTITIOUS (lib/demo.ts injects 14 min / 38 s / 6 valuri) unless the phone has a real session.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "All saved live mosh peaks (localStorage bpw.moshPeaks, ≤50, each with an optional session)",
+   "source": "lib/mosh/sessions.ts loadMoshPeaks(): a client read that components/story can do without Laptop 1 changes",
+   "meaning": "Every pit session on this phone: score, peakG, at, song, session stats. Per device, any date, not only the festival.",
+   "reliable": true,
+   "in_demo": false
+  },
+  {
+   "field": "persona (PersonaId) + PERSONAS[id] name / emoji / defaultLine",
+   "source": "lib/ai/personas.ts personaFromStats, or Claude's override; passed to buildStoryExtras",
+   "meaning": "The 'festival type' label, a classification rather than a fact. Rules: mosh ≥85 → mosh_pit_menace; latest shot 03–08 → night_shift; group ≥30% → squad_captain; selfie ≥30% → main_character; golden-hour ≥5 → sunset_chaser; ≥10 sets → headliner_hunter; otherwise front_row_warrior. Demo: mosh_pit_menace (score 94), or night_shift if a phone peak below 85 replaces it.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "AI personaLine (≤90 chars) + captions {intro, sets, night, mosh, moments, outro} (≤80 chars each)",
+   "source": "app/api/analyze (claude-opus-5-5, anonymous stats only) → SlideData.sub with aiNote; persona badge 'text generat cu AI'",
+   "meaning": "Generated copy for the 6 existing slides only. It is null on timeout or refusal, and the local fallback is used. New Laptop 2 slides get NO AI text unless Laptop 1 extends lib/ai/schema.ts and the route. Demo: present only if the call answers within 4 s or a 12 h cache (bpw.demoAI.*) exists.",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "PhotoSignals {faces, largestFaceRatio, brightness 0–1, sharpness} + SignalSummary {selfieShare, groupShare, facesAvailable}",
+   "source": "lib/media/signals.ts on device (MediaPipe), ≤150 sampled photos within a 5 s budget; PipelineResult.signals in app/wrapped/page.tsx",
+   "meaning": "Used only for persona and collage picking. NOT in WrappedStats and NOT passed to the story. The shares come from a sample, and faces can be null.",
+   "reliable": false,
+   "in_demo": false
+  },
+  {
+   "field": "AI photoTags {crowd, stage, sunset, beach, night, pit} + highlightIndexes",
+   "source": "app/api/analyze images mode (NEXT_PUBLIC_AI_IMAGES=on + user consent, ≤24 blurred 512 px photos)",
+   "meaning": "Only used in lib/wrapped/story.ts to pick collage photos. The tags are dropped and never reach slides.",
+   "reliable": false,
+   "in_demo": false
+  },
+  {
+   "field": "SlideData.photos (collage, ≤6 Blobs on the 'moments' slide)",
+   "source": "lib/wrapped/story.ts pickCollage (sharpest non-dark photo per top set, or AI highlights) → shrinkToJpeg",
+   "meaning": "The user's own photos, which may contain people. No capture times come with them: StoryExtras.photoTimes exists but is never filled. Absent in /wrapped?demo; present in the demo-pack live flow on phone A.",
+   "reliable": true,
+   "in_demo": false
+  },
+  {
+   "field": "SlideData.quiz (on 'sets') + StoryExtras.quizAnswer",
+   "source": "lib/slides.ts setsQuiz → expanded into a 'quiz' scene by lib/quizFlow.ts; the user's tap is kept in RemotionStory",
+   "meaning": "'La ce concert ai stat cel mai mult?': top 3 artists by summed minutes, alphabetical, with the answer index. Skipped when there are fewer than 2 artists or a tie. Inherits the minutes heuristic, so a lineup-added full slot can win. Demo: Don Toliver / Future / Yeat → Yeat.",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "SlideData.summary (on 'outro', WrappedSummary)",
+   "source": "lib/slides.ts summaryOf",
+   "meaning": "festival, persona as 'emoji name', topSets (top 5 artists by minutes), and stats rows [Seturi, La concerte, Zile, Ultima poză, Mosh], non-empty values only. 'La concerte' and the topSets order inherit the minutes heuristic.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "SlideData.badge on 'night' (first earned badge)",
+   "source": "data/badges.json via lib/wrapped/flow.ts badgesFor (media of the longest day only); demo: data/demo-wrapped.json badges",
+   "meaning": "The real flow knows one badge: 'Ai rezistat până la Carti' (media between 04:45 and 05:35 on 11 Jul). '5 din 5 zile' is a demo-only title and is never computed in the real flow.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "Wristband: 'wristband' slide {entries, topUps, topSpend} + raw data/wristband-demo.json (entries[].day/at, topUps, spendByCategory, stagesScanned)",
+   "source": "lib/wristband.ts lookupWristband('BP26-DEMO') ← ConfirmDraft.wristband (real flow), or always on in /wrapped?demo",
+   "meaning": "SIMULATED cashless data for the demo code only: 4 gate entries (days 2–5, e.g. 19:12), 4 top-ups, spend food 312 / drinks 146 / merch 180 with no currency in the data, and 3 stages scanned. The slide is already marked 'date demo'.",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "Crew payloads of friends: nickname + {sets[{slotId, minutes}], topMosh, daysPresent, latestShot, persona}",
+   "source": "Supabase crew_get via lib/crewApi.ts getCrew (members only; crews listed in localStorage bpw.crews). The demo crew DEMO42 works offline via lib/crewDemo.ts + data/crew-demo.json (fictitious Ana, Mihai, Ioana, Vlad).",
+   "meaning": "Friends' own Wrapped stats. Pure helpers exist: lib/crew.ts (sharedWith, rankCompanions, crewHighlights) and components/crew/overlap.ts (overlapNights). The story does not fetch or use any of this today.",
+   "reliable": true,
+   "in_demo": false
+  },
+  {
+   "field": "Nickname (localStorage bpw.nickname)",
+   "source": "Set in Mosh Mode or crew, filtered by lib/nickname.ts",
+   "meaning": "The user's chosen nickname. It could personalize the story and stays on the device. Present only if this phone entered one, for example the jury in /mosh.",
+   "reliable": true,
+   "in_demo": false
+  },
+  {
+   "field": "Timetable context (data/bp2026-timetable.json + FESTIVAL from lib/festival.ts)",
+   "source": "data/",
+   "meaning": "128 slots, 111 distinct artists, 3 stages (Main 43, Essence 62, Nibiru 23 slots), 5 days. Each slot has start, end and confidence (109 high, 17 medium, 2 low). Start times are the official program. End times are the next artist's start or an estimate. Actual times are confirmed only for INNA, Sheck Wes and Carti. No genre and no headliner tier.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "Setlists (data/setlists.json: slotId → ordered titles)",
+   "source": "setlist.fm, fan-entered (see ../research/bp2026-setlists-si-surse.md)",
+   "meaning": "18 sets only, all on Main Stage. Tyla's is incomplete (2 titles). There are none for Romanian artists, Essence or Nibiru. Reliable for 'this title was performed in that set' (fan-entered, may contain errors); timing inside a set is only an estimate. 11 of the 14 demo sets have one.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "Organizer attendance figure: 155.000 people on day 3",
+   "source": "data/dashboard-sim.json attendees + sources.attendees (zilesinopti.ro, 12.07.2026). The 600.000+ cumulative entries figure is only in ../research/pitch-cifre.md.",
+   "meaning": "A real, sourced aggregate, not per-user. The same JSON also holds simulated values: read only attendees and sources.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "Live app counters (Supabase view event_counts: wrapped_generated n / unique_refs / n_24h)",
+   "source": "lib/events.ts eventCountsStatus()",
+   "meaning": "Real count of Wrapped generations in this app. It includes demo runs (ref 'demo') and hackathon tests; ?qa traffic is excluded. Per-user rows are not readable by anon.",
+   "reliable": true,
+   "in_demo": false
+  },
+  {
+   "field": "Simulated aggregates: data/artists-sim.json (photographers, fansInPit, topSong, peakTime per artist), data/dashboard-sim.json (topMoshes, mostPhotographedSet, moshHeatmap, wrappedGenerated…)",
+   "source": "scripts/gen-artists.mjs and scripts/gen-sim.mjs (fixed seed)",
+   "meaning": "Seeded simulation for the organizer dashboard. It must NOT feed per-user claims such as 'rarest set'. If shown at all, label it 'simulat'.",
+   "reliable": false,
+   "in_demo": true
+  },
+  {
+   "field": "Festival brand (data/festival.json via FESTIVAL_BRAND: name, edition, nextEdition, presaleUrl, featuredArtist)",
+   "source": "data/",
+   "meaning": "The only place the festival name lives (Art. 9.1). featuredArtist (INNA) is for the dashboard and is not a tier.",
+   "reliable": true,
+   "in_demo": true
+  },
+  {
+   "field": "L2 input surface: SlideData[] + StoryExtras (buildStoryExtras(stats, persona, festival))",
+   "source": "app/wrapped/page.tsx (Laptop 1 call sites, real flow and demo) → components/wrapped/StoryScreen.tsx → components/story/RemotionStory.tsx",
+   "meaning": "Everything Laptop 2 receives today. Laptop 2 can insert new scenes the way lib/quizFlow.ts expandWithQuiz inserts quiz and summary, with no Laptop 1 change. But new scenes get no share PNG (lib/share.ts, Laptop 1, draws only SlideData; 'orig' maps a new scene back to an existing PNG) and no AI caption.",
+   "reliable": true,
+   "in_demo": true
+  }
+ ],
+ "derivable": [
+  {
+   "stat": "Total concert time + average per set",
+   "formula": "total = Σ sets[].minutes; avg = total / sets.length. Stricter lower bound: Σ (lastAt − firstAt) over sets with mediaIds.length > 0",
+   "from_fields": "stats.sets[].minutes, firstAt, lastAt, mediaIds",
+   "computable_in_L2_layer": true,
+   "caveats": "Minutes has a 15-min floor per photo-backed set and equals the full slot for lineup-added sets, so it is an estimate. Say „cel puțin” or show the photo-span version. Demo: 692 min (11h 32m), average 49 min."
+  },
+  {
+   "stat": "Lineup coverage (how much of the lineup / of a stage you saw)",
+   "formula": "sets.length / SLOTS.length (128); distinct artists / 111; per stage: your sets on stage / slots on stage (Main 43, Essence 62, Nibiru 23)",
+   "from_fields": "stats.sets[].slotId, artist, stageId + data/bp2026-timetable.json",
+   "computable_in_L2_layer": true,
+   "caveats": "Demo: 14/128 = 10,9%, Main Stage 13/43. Small percentages read like 'you missed most', so frame it as a count („14 din 128 de seturi”). 13 DJs/artists have 2–3 slots each."
+  },
+  {
+   "stat": "Stage split / favourite stage",
+   "formula": "Group sets by stageId → count, Σ minutes, % of total minutes; favourite = argmax minutes; names from FESTIVAL.stages",
+   "from_fields": "stats.sets[].stageId, minutes",
+   "computable_in_L2_layer": true,
+   "caveats": "There is no GPS. With 159 cross-stage overlapping slot pairs, overlaps resolve to Main Stage, so the split is biased toward Main (the user can correct it on 'Am ghicit bine?'). Demo: Main 94% / Essence 6%. Demo photo pack on phone A: Main 64% / Essence 36%."
+  },
+  {
+   "stat": "Per-night breakdown + fullest night",
+   "formula": "Group sets by day → count, Σ minutes, first and last set; fullest = argmax count, ties by minutes. Weekday from FESTIVAL.windowStart: day 1 = miercuri 8 iulie … day 5 = duminică 12 iulie",
+   "from_fields": "stats.sets[].day, minutes, firstAt, lastAt",
+   "computable_in_L2_layer": true,
+   "caveats": "Covers sets only, not every photo. Organizers number days 0–4, so use weekday names, not 'Ziua N'. Demo: vineri, 4 seturi, 216 min, 20:27→02:12."
+  },
+  {
+   "stat": "Attendance streak („X din 5 zile”)",
+   "formula": "days = unique(daysPresent ∪ sets[].day) sorted; streak = longest run of consecutive integers; ratio = days.length / 5",
+   "from_fields": "stats.daysPresent, stats.sets[].day",
+   "computable_in_L2_layer": true,
+   "caveats": "daysPresent alone misses lineup-only days and is empty in the 'Fără poze' flow, so use the union. Wednesday had only Essence Stage. Demo: 5/5. Demo pack: 3 days."
+  },
+  {
+   "stat": "First and last set of your festival",
+   "formula": "Sort sets by firstAt; first = sets[0], last = sets[n−1] → artist, weekday, localHHMM(firstAt) (slot.start for lineup-added sets)",
+   "from_fields": "stats.sets[].firstAt, artist, day, slotId",
+   "computable_in_L2_layer": true,
+   "caveats": "The first set is not the festival's first photo (that needs per-photo times, see the stats-extension rows). Demo: Killa Fonic, miercuri 22:25 → Don Toliver, duminică 01:09. This is the analogue of Spotify's 'first song of the year'."
+  },
+  {
+   "stat": "Latest set of any night",
+   "formula": "argmax over photo-backed sets of minutesIntoFestivalDay(lastAt) (slot.start for added sets)",
+   "from_fields": "stats.sets[].lastAt, slotId, stats.latestShot",
+   "computable_in_L2_layer": true,
+   "caveats": "Demo: Sheck Wes, last photo at 04:03. Pairs naturally with latestShot (04:12)."
+  },
+  {
+   "stat": "There from the start (first photo vs scheduled start)",
+   "formula": "For sets with mediaIds.length > 0: Δ = (firstAt − slotById(slotId).start) / 60000 min; punctual = count(Δ ≤ 10); best = min Δ (−10…0 means the first photo was before the scheduled start)",
+   "from_fields": "stats.sets[].firstAt, slotId, mediaIds + timetable start",
+   "computable_in_L2_layer": true,
+   "caveats": "The first photo is not the arrival time, so word it about the photo, e.g. „Prima poză la Future: minutul 0.” Starts are official, but actual times are confirmed only for INNA, Sheck Wes and Carti; skip the 19 medium/low-confidence slots. Demo: 11 of 14 sets have a first photo within 10 min (Future +0, Puya +1, Sheck Wes +1)."
+  },
+  {
+   "stat": "Stayed until the end",
+   "formula": "Δend = (slot.end − lastAt) / 60000 for photo-backed sets; count(Δend ≤ 10)",
+   "from_fields": "stats.sets[].lastAt, slotId + timetable end",
+   "computable_in_L2_layer": true,
+   "caveats": "End times are mostly the next artist's start or an estimate. Use only 'high' confidence slots and soft wording („ultima poză cu un minut înainte de final”). Demo: 11 of 14."
+  },
+  {
+   "stat": "How much of a set your photos cover",
+   "formula": "min(1, (lastAt − firstAt) / (slot.end − slot.start)) per photo-backed set",
+   "from_fields": "stats.sets[].firstAt, lastAt, slotId + timetable",
+   "computable_in_L2_layer": true,
+   "caveats": "Photo span is not presence, and end times are estimated. Show it as „de la minutul X la minutul Y”, not as an attendance %. Demo: Future 89%, Sheck Wes 34%."
+  },
+  {
+   "stat": "Song at your first / last photo of a set (estimated); across sets this gives a one-song-per-set 'festival playlist'",
+   "formula": "i = floor((t − slot.start) / 210 s); title = SETLISTS[slotId][i] ONLY if 0 ≤ i < length (do not clamp); t = firstAt or lastAt",
+   "from_fields": "stats.sets[].firstAt, lastAt, slotId + data/setlists.json",
+   "computable_in_L2_layer": true,
+   "caveats": "Always label it „(estimat)”. Only 18 setlists exist, all fan-entered, and 3,5 min per song is an assumption. The existing songAt in lib/mosh/song.ts clamps to the last title, which is wrong for short or incomplete setlists: Tyla becomes 'Water' after minute 3,5, and prettifun, Rich Amiri and SoFaygo overflow at the end. The same clamp feeds clip-mosh songs on Laptop 1's mosh slide. Demo: Yeat first ≈ 'Purpose General', Future ≈ 'Ran To Atlanta'."
+  },
+  {
+   "stat": "Songs performed while you were there (estimated count)",
+   "formula": "Per set with a setlist: n = max(0, min(len−1, i_last) − max(0, i_first) + 1); total = Σ n",
+   "from_fields": "stats.sets[].firstAt, lastAt, slotId + data/setlists.json",
+   "computable_in_L2_layer": true,
+   "caveats": "A heavy estimate and a lower bound, since sets without setlists add 0. Demo ≈ 140 across 11 sets. If shown, round down and label it: „Peste 100 de piese live (estimat).”"
+  },
+  {
+   "stat": "A song you caught at two different sets",
+   "formula": "Normalize titles (lowercase, strip '(…)' and punctuation). Among attended sets with setlists, find titles present in ≥2 different artists' setlists. Strict mode: the estimated time of each occurrence falls within that set's [firstAt, lastAt].",
+   "from_fields": "stats.sets[].slotId, firstAt, lastAt + data/setlists.json",
+   "computable_in_L2_layer": true,
+   "caveats": "The factual claim is that it was performed at both sets you attended, per fan-entered setlists. 'You heard it' needs the strict time check, which is an estimate. Repeated titles in the data: FE!N (Carti, Sheck Wes), Type Shit (Carti, Future), Rendezvous (Yeat, Don Toliver), Monster (Che, SoFaygo), MM3 (Sheck Wes, SoFaygo), ATM (Don Toliver, Nemzzz), Smoke (Don Toliver, SoFaygo). Demo hits: Rendezvous, ATM, Smoke, MM3. Demo photo pack: none."
+  },
+  {
+   "stat": "Top 5 artists by time (Spotify-style list)",
+   "formula": "Σ minutes per artist (merging multi-slot artists), sorted descending, top 5 with minutes. Alternative ranking: Σ mediaIds.length ('cele mai pozate')",
+   "from_fields": "stats.sets[].artist, minutes, mediaIds",
+   "computable_in_L2_layer": true,
+   "caveats": "Uses the minutes heuristic (see total concert time). summary.topSets already has the names, without minutes. Demo: Yeat 70, Future 67, Don Toliver 61, Tyla 60, Puya 55."
+  },
+  {
+   "stat": "Most photographed set + photo intensity",
+   "formula": "argmax mediaIds.length; intensity = mediaIds.length / max(1, (lastAt − firstAt) in min)",
+   "from_fields": "stats.sets[].mediaIds, firstAt, lastAt",
+   "computable_in_L2_layer": true,
+   "caveats": "Counts include clips (ids carry no kind). Lineup-added sets have 0. Demo: Yeat, 24."
+  },
+  {
+   "stat": "Back-to-back marathon",
+   "formula": "Sets sorted by firstAt; extend a chain while same day and next.firstAt − prev.lastAt ≤ G (state G, e.g. 30 min); longest chain = count + span from first.firstAt to last.lastAt",
+   "from_fields": "stats.sets[].day, firstAt, lastAt",
+   "computable_in_L2_layer": true,
+   "caveats": "The result depends on G. The demo gives only Puya → Ski Mask (23 min gap) at G = 30 and nothing at G = 20, so prefer 'fullest night' for the demo. Demo pack: Remy Lewbel → Yeat."
+  },
+  {
+   "stat": "Stage hops",
+   "formula": "Count consecutive same-day set pairs with a different stageId",
+   "from_fields": "stats.sets[].day, stageId, firstAt",
+   "computable_in_L2_layer": true,
+   "caveats": "Biased low by the Main-Stage tie-break. Demo: 0. Demo photo pack: 9 (a good number for the live pitch)."
+  },
+  {
+   "stat": "Longest break between sets in one night",
+   "formula": "max over same-day consecutive pairs of (next.firstAt − prev.lastAt)",
+   "from_fields": "stats.sets[].day, firstAt, lastAt",
+   "computable_in_L2_layer": true,
+   "caveats": "This only means 'no concert photos'. There is no location data, so never say beach or food. Demo: 2h 59m (prettifun → Nemzzz, joi)."
+  },
+  {
+   "stat": "Your hour (concert minutes by clock hour) + share after midnight",
+   "formula": "For each photo-backed set, add each minute of [firstAt, lastAt) to the bucket of its local hour (Europe/Bucharest); peak = argmax; afterMidnight = Σ buckets 00–07 / Σ all",
+   "from_fields": "stats.sets[].firstAt, lastAt, mediaIds",
+   "computable_in_L2_layer": true,
+   "caveats": "Built from set spans only, not from every photo. Show a ratio, not an invented 'night owl score'. Demo: peak 23:00 (150 min), 42% after midnight."
+  },
+  {
+   "stat": "Photos outside concerts",
+   "formula": "inWindowCount − Σ sets[].mediaIds.length",
+   "from_fields": "stats.inWindowCount, stats.sets[].mediaIds",
+   "computable_in_L2_layer": true,
+   "caveats": "Includes clips. Photos from sets the user removed also count here. Don't claim what they show. Demo: 287 − 178 = 109."
+  },
+  {
+   "stat": "Golden-hour photos",
+   "formula": "stats.goldenHourCount (photos taken 20:00–21:15 local)",
+   "from_fields": "stats.goldenHourCount",
+   "computable_in_L2_layer": true,
+   "caveats": "Already computed but shown on no slide. It is a clock window; actual sunset times are not in data/. Demo: 7."
+  },
+  {
+   "stat": "Earliest start / latest finish of any day",
+   "formula": "earliestShot.label and latestShot.label; the night of the latest shot = festivalDay(latestShot.at)",
+   "from_fields": "stats.earliestShot, stats.latestShot",
+   "computable_in_L2_layer": true,
+   "caveats": "Both are time of day across all days, not the festival's first or last photo. Demo: 16:42 and 04:12, both on day 3."
+  },
+  {
+   "stat": "Longest-day bar with real content",
+   "formula": "Bar from longestDay.firstAt to lastAt (real flow), plus blocks for sets where set.day === longestDay.day (firstAt→lastAt, colored by stage)",
+   "from_fields": "stats.longestDay, stats.sets[]",
+   "computable_in_L2_layer": true,
+   "caveats": "The demo has no firstAt/lastAt (they are estimated from latestShot). The current NightScene draws 9 dots at pseudo-random positions that look like photos; replace them with real set blocks."
+  },
+  {
+   "stat": "Festival map (5 nights × hours grid)",
+   "formula": "For each set: column = day, block = minutesIntoFestivalDay(firstAt) → minutesIntoFestivalDay(lastAt), color by stage; markers for latestShot and topMosh.at",
+   "from_fields": "stats.sets[], stats.latestShot, stats.topMosh.at",
+   "computable_in_L2_layer": true,
+   "caveats": "Sets only. Demo: 14 blocks over 5 nights."
+  },
+  {
+   "stat": "What was playing at your mosh peak",
+   "formula": "If inWindow(topMosh.at): slot = slotsAt(topMosh.at)[0] → artist + stage; song = topMosh.song when estimated=false, else the guarded setlist estimate",
+   "from_fields": "stats.topMosh.at, song + timetable + setlists",
+   "computable_in_L2_layer": true,
+   "caveats": "Gives the set even for live peaks with no operator song. Schedule-based, with the Main tie-break: at the demo's 01:22, Yeat on Main wins while ROBI played Essence. Peaks outside the festival window (e.g. the jury's today) get no set, so show nothing."
+  },
+  {
+   "stat": "Pit session details",
+   "formula": "From topMosh.session: round(measuredMs/60000) min in the pit, round(longestMoshMs/1000) s longest mosh, waves; gapCount for the honesty line",
+   "from_fields": "stats.topMosh.session (hidden prop) / SlideData.moshMore",
+   "computable_in_L2_layer": true,
+   "caveats": "Live sessions only. The demo values are fictitious (lib/demo.ts) and should be marked as demo."
+  },
+  {
+   "stat": "All your pits (this phone's history)",
+   "formula": "loadMoshPeaks() → filter inWindow(at) for festival claims; number of sessions, Σ measuredMs, Σ waves, best score per set (slotsAt)",
+   "from_fields": "localStorage bpw.moshPeaks + timetable",
+   "computable_in_L2_layer": true,
+   "caveats": "Per device, not per person. topMosh is currently NOT window-filtered, so separate festival sessions from today's explicitly. This read happens in components/story; nothing in /wrapped?demo data provides it."
+  },
+  {
+   "stat": "Persona explained (which traits matched)",
+   "formula": "Re-evaluate the rules on stats: topMosh.score ≥ 85, latestShot hour 03–08, goldenHourCount ≥ 5, sets.length ≥ 10 → list of ✓ traits with the real values",
+   "from_fields": "stats.topMosh, latestShot, goldenHourCount, sets + persona",
+   "computable_in_L2_layer": true,
+   "caveats": "The selfie and group rules need PhotoSignals, which Laptop 2 doesn't get. If Claude overrode the persona, the rules may not match. Show traits only, never percentages like '60% Night Shift' (invented). Demo: mosh 94 ✓, 14 sets ✓, 7 golden-hour photos ✓, last shot 04:12 ✓."
+  },
+  {
+   "stat": "Extra badges from real data",
+   "formula": "'5 din 5 zile' = streak ratio 5/5; 'Ai rezistat până la Carti' = sets include d3-main-0445 OR latestShot.at ∈ [04:45, 05:35] on 11 Jul; 'Maraton' = back-to-back chain ≥ 3",
+   "from_fields": "stats.daysPresent, sets, latestShot + data/badges.json",
+   "computable_in_L2_layer": true,
+   "caveats": "Keep badge titles and windows in data/badges.json so artist names stay in data/ only. The real flow currently awards only the Carti badge, and only from the longest day's media."
+  },
+  {
+   "stat": "More guess-then-reveal quizzes (Spotify pacing)",
+   "formula": "Correct answer from a real stat; options are the user's REAL alternatives. Examples: 'Pe ce scenă ai stat cel mai mult?' (options FESTIVAL.stages, answer = favourite stage); 'Care a fost ultimul tău set?' (3 of your sets, answer = latest set); 'În ce noapte ai prins cele mai multe seturi?' (your nights, answer = fullest night)",
+   "from_fields": "stats.sets[], stats.daysPresent + data/",
+   "computable_in_L2_layer": true,
+   "caveats": "The current plumbing supports one quiz with one quizAnswer (lib/quizFlow.ts, RemotionStory, scenes are all Laptop 2 files), so it needs generalizing. New quiz scenes get no share PNG. Avoid invented numeric distractors."
+  },
+  {
+   "stat": "Setlist of your top set",
+   "formula": "SETLISTS[slotId of the top set by minutes or media] → number of songs + titles",
+   "from_fields": "stats.sets[] + data/setlists.json",
+   "computable_in_L2_layer": true,
+   "caveats": "Only for the 18 sets that have setlists (fan-entered; Tyla is incomplete). Titles only, no audio, artwork or artist images (Art. 9.1). Demo: Yeat, 25 titles."
+  },
+  {
+   "stat": "Context: one of 155.000 people on day 3",
+   "formula": "If 3 ∈ (daysPresent ∪ sets[].day) → show data/dashboard-sim.json attendees with sources.attendees",
+   "from_fields": "stats.daysPresent, stats.sets[].day + data/dashboard-sim.json",
+   "computable_in_L2_layer": true,
+   "caveats": "An organizer aggregate from the press (12.07.2026), not per-user; cite it as „cifra organizatorilor”. Only day 3 has a figure. The 600.000+ total is only in research/ and would need to move into data/."
+  },
+  {
+   "stat": "Wristband extras (demo only)",
+   "formula": "When a 'wristband' slide exists, read data/wristband-demo.json: first gate entry per day (entries[].at), days entered (4), stagesScanned (3), spend split by category",
+   "from_fields": "SlideData key 'wristband' + data/wristband-demo.json",
+   "computable_in_L2_layer": true,
+   "caveats": "SIMULATED: keep 'date demo / simulate' on every row. The data has no currency, so don't print 'lei'. It also disagrees with the demo stats: entries on days 2–5 vs presence on days 1–5, and Nibiru scanned with no Nibiru set."
+  },
+  {
+   "stat": "Crew: who you spent the most time with, the set your whole crew saw, your 'only me' set",
+   "formula": "me = crewPayloadFromStats(stats, persona); companions = rankCompanions(me, members) (Σ min(myMin, theirMin) over shared slotIds); crewHighlights(members).topSet / topMosher / nightOwl; onlyMe = my slotIds absent from every other payload; overlapNights for the night bars",
+   "from_fields": "Friends' crew payloads (Supabase crew_get) + stats.sets",
+   "computable_in_L2_layer": false,
+   "caveats": "The pure helpers exist (lib/crew.ts, components/crew/overlap.ts), but the data needs an async fetch (myCrews() + getCrew()). That fetch can live in components/story, but storyExtras alone can't do it. It also needs crew membership and friends who already made their Wrapped. Works offline only for the fictitious DEMO42 crew (demoCrewData(), from data/). 'Rare' here means rare within the crew, not festival-wide."
+  },
+  {
+   "stat": "Photo/clip time-of-day histogram, busiest hour by photos",
+   "formula": "Bucket localHour(capturedAt) over dated in-window media of any kind; busiest = argmax",
+   "from_fields": "CapturedMedia.capturedAt (not in WrappedStats)",
+   "computable_in_L2_layer": false,
+   "caveats": "Route with no Laptop 1 flow change: extend lib/stats.ts buildWrappedStats, which already receives every CapturedMedia. app-wrapped/CLAUDE.md lists lib/stats.ts as Laptop 2's (Task 3), but this task's ownership list omits it, so confirm first. Add an optional add-only field to WrappedStats in lib/types.ts (e.g. hourly: number[24]); it then reaches buildStoryExtras through out.stats. Otherwise Laptop 1 must pass result.inWindowMedia. The demo needs the field generated into data/demo-wrapped.json (scripts/gen-demo.mjs)."
+  },
+  {
+   "stat": "Chronological first and last photo of the festival",
+   "formula": "min / max capturedAt over dated in-window media → weekday + HH:MM",
+   "from_fields": "CapturedMedia.capturedAt",
+   "computable_in_L2_layer": false,
+   "caveats": "Same route as the histogram (stats extension + add-only type, or Laptop 1 passes media). Today's earliestShot/latestShot are time of day only."
+  },
+  {
+   "stat": "Per-night photo counts, per-night first→last span, total hours at the festival",
+   "formula": "Group dated media by festivalDay → count, min/max capturedAt; total = Σ nightly spans",
+   "from_fields": "CapturedMedia.capturedAt",
+   "computable_in_L2_layer": false,
+   "caveats": "Same route as the histogram. Only the longest day exists today."
+  },
+  {
+   "stat": "Photos vs clips inside the festival",
+   "formula": "Count by kind over dated in-window media",
+   "from_fields": "CapturedMedia.kind, capturedAt",
+   "computable_in_L2_layer": false,
+   "caveats": "Same route as the histogram. It would fix the intro that calls clips 'poze'."
+  },
+  {
+   "stat": "Longest silence between photos / busiest burst",
+   "formula": "Sort capturedAt; max gap within a night; max media count in any 5-min window",
+   "from_fields": "CapturedMedia.capturedAt",
+   "computable_in_L2_layer": false,
+   "caveats": "Same route as the histogram."
+  },
+  {
+   "stat": "Selfie / group / dark-photo shares",
+   "formula": "summarizeSignals(signals): selfie = 1 face ≥15% of width; group = ≥3 faces; dark = brightness < 0.08; shares of the analyzed sample",
+   "from_fields": "PipelineResult.signals",
+   "computable_in_L2_layer": false,
+   "caveats": "Needs Laptop 1: signals are computed in runPipeline, summarized only inside lib/wrapped/story.ts, and are in neither WrappedStats nor the story input. The sample is ≤150 photos within 5 s, so say „din pozele analizate”. Face detection may be unavailable. Counts only, never identities (Art. 9.5)."
+  },
+  {
+   "stat": "Capture times under collage photos (StoryExtras.photoTimes)",
+   "formula": "capturedAt of each collage media id → localHHMM",
+   "from_fields": "lib/wrapped/story.ts collageIds → CapturedMedia.capturedAt",
+   "computable_in_L2_layer": false,
+   "caveats": "Needs Laptop 1: generateStory must return the times (e.g. an add-only SlideData.photoTimes). The StoryExtras field and the scene slot already exist but are never filled."
+  },
+  {
+   "stat": "AI photo-tag counts (sunset / beach / pit / stage / crowd / night)",
+   "formula": "Count tags in ai.photoTags",
+   "from_fields": "WrappedAI.photoTags",
+   "computable_in_L2_layer": false,
+   "caveats": "Needs a Laptop 1 change, NEXT_PUBLIC_AI_IMAGES=on, organizer agreement and per-user consent. AI-generated, so it needs the 'text generat cu AI' label. Covers ≤24 photos."
+  }
+ ],
+ "not_available": [
+  "Genre of a set or artist: no genre field exists anywhere. The timetable has only id, artist, stageId, day, start, end and confidence, and stage is not a genre proxy.",
+  "Headliner or billing tier: no field exists. Slot length, stage priority and featuredArtist are not tiers.",
+  "Rarest set, 'top X% of fans', 'you were one of N at set X', festival-wide percentiles or rankings: there are no per-set or per-user aggregates (Supabase events stores only anonymous event types, and artists-sim / dashboard-sim are simulated). Rarity is possible only within a crew.",
+  "Mosh rank against other festivalgoers or the room inside the Wrapped: not stored. /mosh does not subscribe to other scores, and moshCard's 'Top X% din sală' option has no caller.",
+  "Location: the stage you physically stood at, time at the beach, steps, distance walked. GPS is never read (readTime.ts skips exifr.gps, and the demo pack strips GPS), and there is no pedometer.",
+  "Real cashless or wristband data (entries, spend, top-ups): only the simulated BP26-DEMO file exists, and it has no currency.",
+  "Ticket type, purchase or presale status, previous editions attended, year-over-year comparison.",
+  "Streaming or listening data (Spotify/Apple Music minutes, favourite songs outside the festival).",
+  "The exact song at a given photo time: only estimates from fan-entered setlists. Exact titles exist only for live mosh peaks when the /stage operator set NowPlaying.",
+  "Setlists for 110 of the 128 sets: only 18 exist, all on Main Stage, none for Romanian artists, Essence or Nibiru. A complete Tyla setlist is also missing.",
+  "Actual start and end times for 125 of the 128 sets: only INNA, Sheck Wes and Carti are confirmed. Other end times are the next artist's start or an estimate.",
+  "Sunrise and sunset times: not in data/ (golden hour is a hardcoded 20:00–21:15 in lib/stats.ts). An „Ai prins răsăritul” badge needs a sourced per-day sunrise time added to data/ first.",
+  "Weather or rain per night and artist trivia (Carti at sunrise, Sheck Wes's mic cut, Don Toliver's unreleased song): these are only in ../research notes, not in data/, and would need sourcing into data/.",
+  "Clip durations or total minutes filmed: not read anywhere.",
+  "Calibrated loudness in dB SPL: clip audio is uncalibrated dBFS, used internally for the clip mosh score and not exposed.",
+  "Who is in the photos, friends' identities, face recognition: not computed and forbidden (Art. 9.5). Only face counts on a sample exist, and they never reach the story.",
+  "What the user did between sets (food, drinks, sleep, beach): no data, and it must never be inferred (the AI prompt also bans alcohol and drug mentions).",
+  "Per-user invite conversions ('ai adus N prieteni'): the events rows are not readable by anon, only the event_counts aggregate per type.",
+  "Demographics (age, city, gender), health data (heart rate, calories, sleep), and the reach of the user's own shared story (views).",
+  "AI text for new slides: the AI schema returns only personaLine plus 6 captions (intro, sets, night, mosh, moments, outro). Anything else needs Laptop 1 changes to lib/ai/schema.ts and app/api/analyze.",
+  "Artist images, audio, voices or logos: forbidden (Art. 9.1). Setlist titles may be shown as text only."
+ ]
+}

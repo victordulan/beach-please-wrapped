@@ -7,6 +7,10 @@
 // ia unul pe loc. Dacă deck-ul e gol, ia o replică scrisă de oameni (FALLBACK_LINES).
 // Cum nu inventează nimic: un șablon cu orice cifră e respins; cifrele și numele vin doar din locurile libere
 // ({online}, {avg}, {lider}...), completate local din datele reale. Numele nu pleacă niciodată la AI (Art. 9.5).
+// Cum nu scapă un nume sau o marcă: o majusculă în mijlocul propoziției respinge replica (QR e excepția), iar la
+// început de propoziție trece doar un cuvânt obișnuit din OPENERS (review 17:20: „Ca Messi…”, „Red Bull…”).
+// Cum nu anunță ce era deja pe ecran: fiecare instanță își pornește ceasul din starea sălii (startClock), la montare
+// și după fiecare pauză; după montare mai ascultă WARMUP_MS, cât sosesc datele.
 import { cleanNickname } from "@/lib/nickname";
 
 export type MCVenue = "stage" | "battle";
@@ -39,6 +43,13 @@ export const CARE_AFTER_MS = 45_000;
 export const CARE_EVERY_MS = 120_000;
 export const CTA_QUIET_MS = 30_000;
 export const CTA_MAX_ONLINE = 3;
+/**
+ * După montare (bătălia pe B, /stage reîncărcat), crainicul doar ascultă atât: ecranul își reface datele (abonarea
+ * la realtime, apoi un ciclu întreg de semne de viață ale telefoanelor, la 5 s), iar recordul, liderul și melodia
+ * care apar acum sunt starea sălii, nu o știre. Mai lung decât MIN_GAP_MS: la B, bătălia nu vorbește imediat după
+ * /stage. O reluare după pauză nu mai ascultă (datele sunt deja pe ecran), doar preia starea (vezi startClock).
+ */
+export const WARMUP_MS = 10_000;
 export const MAX_LINE = 72;
 /** Un apel la /api/mc cel mult o dată la 30 s pe proiector (~2/min), plus butonul din panou. */
 export const FETCH_EVERY_MS = 30_000;
@@ -75,6 +86,8 @@ export type MCClock = {
   hotSince: number | null;
   lastCareAt: number;
   closeArmed: boolean;
+  /** Până atunci ceasul doar preia starea sălii, fără replici (vezi startClock). */
+  warmUntil: number;
 };
 export const INITIAL_CLOCK: MCClock = {
   lastSpokeAt: -Infinity,
@@ -87,10 +100,56 @@ export const INITIAL_CLOCK: MCClock = {
   hotSince: null,
   lastCareAt: -Infinity,
   closeArmed: true,
+  warmUntil: -Infinity,
 };
+
+/** Starea de acum a sălii, luată ca deja știută: recordul, liderul, melodia, hype-ul și egalitatea nu se mai anunță. */
+function absorb(c: MCClock, i: MCInput, now: number): MCClock {
+  const gap = i.leader && i.runnerUp ? Math.abs(i.leader.score - i.runnerUp.score) : null;
+  return {
+    ...c,
+    lastAnnouncedRecord: i.record,
+    recordSeen: i.record,
+    recordAt: now,
+    leaderId: i.leader?.id ?? null,
+    songKey: i.song?.key ?? null,
+    hypeAt: i.hypeAt,
+    hotSince: i.avg >= CARE_AVG ? (c.hotSince ?? now) : null,
+    closeArmed: gap === null || gap > CLOSE_MAX_GAP,
+  };
+}
+
+/**
+ * Primul tick activ al unei instanțe (montare, reîncărcare, revenire după o pauză): ceasul pornește din starea de
+ * acum, fără replică, și doar ascultă până la `warmUntil`. Din ceasul vechi păstrează doar ritmul (când a vorbit
+ * ultima dată, când a dat ultimul mesaj de siguranță).
+ *
+ * `warmUntil` ține de montare (StageMC: montare + WARMUP_MS), pentru că atunci sosesc datele sălii. O reluare mai
+ * târziu (după vitrină, QR mare, bătălie, Oprit) are datele deja pe ecran: doar le preia, fără încă 10 s de tăcere.
+ * Altfel, pe /stage, primul salt al juratului de după vitrină (record, „SALA FACE MOSH!”) ar trece neanunțat.
+ *
+ * Ceasul e al instanței, nu al modulului: /stage și bătălia pun lucruri diferite în aceleași câmpuri (liderul e un
+ * telefon, respectiv un crew; recordul e al sălii, respectiv al celui mai bun crew). Un ceas comun ar vedea la
+ * fiecare B un „lider nou” și un record mai mic (= reset), deci exact anunțurile false pe care le evităm.
+ */
+export function startClock(i: MCInput, now: number, prev: MCClock = INITIAL_CLOCK, warmUntil = now + WARMUP_MS): MCClock {
+  return { ...absorb({ ...prev, hotSince: null }, i, now), warmUntil };
+}
+
+/** Un tick al crainicului. `restart` = primul tick activ după montare sau după o pauză (vezi startClock). */
+export function tickClock(c: MCClock, i: MCInput, now: number, restart: boolean, warmUntil = now + WARMUP_MS): { clock: MCClock; event: MCKind | null } {
+  return restart ? { clock: startClock(i, now, c, warmUntil), event: null } : detectEvent(c, i, now);
+}
+
+/**
+ * Replici noi de la AI se cer doar cu telefoane în pit. Un lider rămas în clasament pe un /stage gol nu e un motiv:
+ * altfel, cu sala goală toată seara, invitațiile ar consuma replici AI și ar cere altele (~60 de apeluri pe oră).
+ */
+export const roomActive = (i: Pick<MCInput, "online">): boolean => i.online > 0;
 
 /** Actualizează urmăritorii la fiecare tick și întoarce evenimentul cu prioritatea cea mai mare. */
 export function detectEvent(c: MCClock, i: MCInput, now: number): { clock: MCClock; event: MCKind | null } {
+  if (now < c.warmUntil) return { clock: absorb(c, i, now), event: null };
   const next: MCClock = { ...c };
   const fired = new Set<MCKind>();
 
@@ -190,6 +249,9 @@ export function phonesPhrase(n: number): string {
 
 const PH = /\{([^{}]*)\}/g;
 
+/** Crew-urile fără nume apar pe /battle ca „Crew fără nume · a3f” (3048d0a): crainicul nu le anunță ca lider. */
+const isUnnamedCrew = (name: string) => normalizeText(name).startsWith("crew fara nume");
+
 /** Completează locurile libere din datele reale. null dacă unul nu se poate completa cinstit. */
 export function fillTemplate(tpl: string, v: FillValues): string | null {
   let failed = false;
@@ -202,7 +264,7 @@ export function fillTemplate(tpl: string, v: FillValues): string | null {
     else if (k === "lider") {
       const name = v.lider?.trim() ?? "";
       const clean = name ? cleanNickname(name, NAME_MAX) : "Anonim";
-      s = clean === "Anonim" || name === "Crew fără nume" ? null : clean;
+      s = clean === "Anonim" || isUnnamedCrew(name) ? null : clean;
     } else if (k === "melodia") {
       const t = v.melodia?.trim() ?? "";
       s = t ? (t.length > SONG_MAX ? t.slice(0, SONG_MAX) + "…" : t) : null;
@@ -222,7 +284,7 @@ export function tidyTemplate(tpl: string): string {
     .trim();
 }
 
-export type Invalid = "length" | "digits" | "placeholder" | "link" | "topic" | "vulgar" | "name";
+export type Invalid = "length" | "digits" | "placeholder" | "link" | "topic" | "vulgar" | "name" | "proper";
 
 export function normalizeText(s: string): string {
   return s
@@ -233,12 +295,96 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
-// Rădăcini căutate la început de cuvânt (normalizat): „bere” prinde „berea”, nu „libere”.
-// Cele cu spațiu sunt expresii întregi („bate l” = „bate-l”).
+// În textul normalizat (fără diacritice și majuscule; semnele devin spații), deci „Împingeți” = „impingeti”.
+// Rădăcini căutate la început de cuvânt: „bere” prinde „berea”, nu „libere”; „crowd surf” prinde „crowd surfing”.
 const TOPIC_BANNED = [
-  "alcool", "bere", "vodc", "tequila", "shot", "beat", "beti", "bautur", "drog", "iarba", "joint", "tigar", "vape",
-  "sange", "mort", "moarte", "omor", "sinucid", "imping", "impins", "calca", "lovi", "bataie", "bate l", "rani",
-  "accident", "ambulant", "sex", "nud", "politic", "religi", "umeri", "urcati pe scena",
+  "alcool", "bere", "vodc", "votc", "tequila", "shot", "beat", "beti", "bautur", "drog", "iarba", "joint", "tigar", "vape",
+  "sange", "mort", "moarte", "omor", "sinucid", "imping", "impins", "calca", "lovi", "bataie", "rani",
+  "accident", "ambulant", "sex", "nud", "politic", "religi", "umeri",
+  // siguranța publicului (review 17:20): mosh = sărit, nu împins; nimeni spre gard, nimeni pe deasupra mulțimii
+  "wall of death", "circle pit", "circlepit", "crowd surf", "crowdsurf", "surf", "stage div", "stagediv",
+  "imbranc", "imbulz", "inghesu", "strivi", "coate", "gardul", "garduri", "barier", "aruncati va", "va aruncati",
+  "sariti in multim", "sari in multim", "plonj",
+  // circle pit spus în română („faceți un cerc”, „alergați în cerc”)
+  "cerc",
+  // insulte (cu formele lor: „proști”, „idioată”, „ratații”, „fraierilor”, „porcilor”, „grașilor”, „leneșilor”)
+  "fraier", "prost", "proast", "idiot", "idioat", "ratat", "tampit", "cretin", "dobito", "penibil", "jalnic", "loser",
+  "retard", "handicap", "nesimtit", "tigan", "bozgor", "jidan", "porc", "magar", "gras", "pitic", "lenes",
+];
+// Doar cuvinte sau expresii întregi: „bate l” (bate-l) nu prinde „bate la”, „bou” nu prinde „boutique”.
+// „gard” acoperă „la gard”, „spre gard”, „peste gard”, „până la gard”.
+const TOPIC_WHOLE = [
+  "bate l", "bateti va", "va bateti", "gard",
+  "urcati pe scena", "urca pe scena", "urca te pe scena", "urcati va pe scena",
+  "sariti de pe scena", "sari de pe scena", "sariti in public", "sari in public", "sariti unii pe altii", "unii peste altii",
+  "bou", "boule", "boul", "boi", "boii", "boilor",
+  "urat", "urata", "urati", "urate", "uratule", "uratii", "uratilor", "chel", "chelule", "chelii", "chelilor",
+];
+
+/**
+ * Cu ce cuvânt (cu majusculă) poate începe o propoziție. Un nume sau o marcă singur la început („Messi ar fi
+ * mândru”, „Andrei sare primul”) nu e aici, deci replica pică; AI-ul primește lista în prompt (app/api/mc/route.ts).
+ * Pe client nu există lista de artiști, deci aici nu intră niciun nume de artist dintr-un cuvânt (testat).
+ */
+export const OPENERS: readonly string[] = [
+  // ce spune un MC cel mai des
+  "hai", "haideți", "sala", "pitul", "pit", "mosh", "toată", "toți", "toate", "tot", "totul", "încă", "acum", "cine", "ce", "cât",
+  "câtă", "câți", "câte", "mai", "nimeni", "nimic", "recordul", "record", "energia", "energie", "aplauze", "săriți", "sări", "sărim",
+  "sare", "dansați", "dansăm", "ridicați", "ridică", "bateți", "strigați", "cântați", "faceți", "facem", "dați", "dă", "veniți",
+  "vino", "intrați", "intră", "scanează", "scanați", "arătați", "arată", "mișcați", "mișcă", "țineți", "ține", "respirați",
+  "pregătiți", "ascultați", "simțiți", "aduceți", "adu", "fă", "verificați", "rămâneți", "continuăm", "continuați", "urmează",
+  "puneți", "lăsați", "priviți", "vedeți", "auziți", "fiți", "începe", "începem", "pornim", "vine", "hidratați", "uite", "iată",
+  "atenție", "gata", "bravo", "felicitări", "super", "uau", "bum", "hei", "alo", "da", "nu", "iar", "deja", "aici", "așa", "asta",
+  "deci", "doar", "rar",
+  "numai", "aproape", "apoi", "dacă", "după", "până", "spre", "la", "în", "pe", "cu", "de", "din", "pentru", "și", "dar", "că",
+  "ca", "un", "o", "una", "unu", "doi", "două", "trei", "primul", "prima", "ultimul", "ultima", "următorul", "noul", "nou", "nouă",
+  "marele", "alt",
+  "altă", "e", "este", "sunt", "suntem", "sunteți", "avem", "aveți", "am", "ai", "au", "vrem", "mergem", "urcăm", "urcă", "se",
+  "ne", "vă", "voi", "noi", "fiecare", "oricine", "unde", "când", "cum", "care", "oare", "împreună", "bine", "frumos", "perfect",
+  "incredibil", "sus", "jos", "mâinile", "mulțumim", "respect",
+  // ce se vede pe ecran
+  "publicul", "lumea", "oamenii", "mulțimea", "clasamentul", "liderul", "scorul", "media", "ritmul", "basul", "drop", "refrenul",
+  "piesa", "melodia", "muzica", "scena", "ecranul", "telefonul", "telefoanele", "codul", "crew", "gașca", "echipa", "bătălia",
+  "diferența", "diferență", "egalitate", "răsturnare", "schimbare", "surpriză", "umăr", "valul", "val", "pământul", "podeaua",
+  "nisipul", "aerul", "inima", "seara", "noaptea", "istorie", "pauză", "apă", "loc", "locuri",
+  // stilurile din prompt: știri, documentar, meteo, gală, pilot
+  "vești", "știre", "știri", "alertă", "natura", "specia", "observați", "prognoza", "vremea", "temperatura", "cod", "doamnelor",
+  "domnilor", "centurile", "turbulențe", "pilotul", "comandantul", "altitudine", "decolăm", "aterizăm",
+];
+
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const OPENER_SET = new Set(OPENERS.map(fold));
+const SLOT = "\uE000"; // un loc liber ({lider}, {avg}...): nu e cuvânt, nici început de propoziție
+const TOKEN = /\uE000|[\p{L}\p{M}]+|[.!?…]/gu;
+const UPPER = /[\p{Lu}\p{Lt}]/u;
+
+/**
+ * Primul cuvânt care arată a nume propriu sau a marcă, sau null: o majusculă oriunde în cuvânt (Messi, iPhone, eMAG),
+ * în afară de QR și de un cuvânt din OPENERS care începe o propoziție, scris cu majusculă doar la prima literă.
+ * Cuvânt = literele dintre semne, deci „Fă-ți” are două cuvinte. Propoziția începe la începutul textului sau după
+ * . ! ? … (ghilimelele și spațiile nu contează); un loc liber nu începe una.
+ */
+function properNoun(tpl: string): string | null {
+  let start = true;
+  for (const [tok] of tpl.replace(PH, SLOT).matchAll(TOKEN)) {
+    if (tok === SLOT) start = false;
+    else if (tok.length === 1 && ".!?…".includes(tok)) start = true;
+    else {
+      const opener = start && OPENER_SET.has(fold(tok)) && !UPPER.test(tok.slice(1));
+      if (UPPER.test(tok) && tok !== "QR" && !opener) return tok;
+      start = false;
+    }
+  }
+  return null;
+}
+
+/** Exemplele din prompt (app/api/mc/route.ts). Trec toate de filtru (testat), ca și FALLBACK_LINES. */
+export const PROMPT_EXAMPLES: readonly { kind: AIKind; tpl: string }[] = [
+  { kind: "hype", tpl: "Sala arde la {avg}. Nu vă opriți acum." },
+  { kind: "record", tpl: "Recordul serii a căzut: {record}. Cine urmează?" },
+  { kind: "leader", tpl: "{lider} urcă pe primul loc, cu {scor}." },
+  { kind: "song", tpl: "La {melodia} nimeni nu stă pe loc." },
+  { kind: "cta", tpl: "Mai e loc în pit. Scanează codul QR." },
 ];
 
 const SAFE_WORDS = new Set(["pornit", "pornim", "pornita", "pornite"]);
@@ -256,7 +402,7 @@ const WORST: Record<(typeof PLACEHOLDERS)[number], string> = {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Filtrul comun server + client. În ordine: locuri libere, lungime, cifre, link-uri, teme, vulgar, nume. */
+/** Filtrul comun server + client. În ordine: locuri libere, lungime, cifre, link-uri, teme, vulgar, nume, majuscule. */
 export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[] = []): { ok: true } | { ok: false; reason: Invalid } {
   const bad = (reason: Invalid) => ({ ok: false as const, reason });
   const t = tpl.trim();
@@ -277,7 +423,7 @@ export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[
   if (low.includes("@") || low.includes("#") || low.includes("http") || low.includes("www.")) return bad("link");
 
   const norm = ` ${normalizeText(bare)} `;
-  if (TOPIC_BANNED.some((r) => (r.includes(" ") ? norm.includes(` ${r} `) : norm.includes(` ${r}`)))) return bad("topic");
+  if (TOPIC_BANNED.some((r) => norm.includes(` ${r}`)) || TOPIC_WHOLE.some((w) => norm.includes(` ${w} `))) return bad("topic");
 
   // filtrul de nickname-uri e făcut pentru nume scurte: „pornit” (porn + 2 litere) ar ieși vulgar
   const forVulgar = bare.split(/\s+/).filter((w) => !SAFE_WORDS.has(normalizeText(w))).join(" ");
@@ -287,6 +433,9 @@ export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[
     const nn = normalizeText(n);
     if (nn.length >= 3 && new RegExp(`(^| )${escapeRe(nn)}( |$)`).test(norm.trim())) return bad("name");
   }
+
+  // ultima: nume proprii și mărci pe care nu le avem pe listă (sportivi, oameni de pe internet, branduri)
+  if (properNoun(t) !== null) return bad("proper");
   return { ok: true };
 }
 
@@ -326,8 +475,14 @@ export function setStatus(deck: DeckLine[], id: string, s: "ok" | "rejected"): D
   return deck.map((d) => (d.id === id ? { ...d, status: s, approved: s === "ok" } : d));
 }
 
-export function needKinds(deck: DeckLine[], venue: MCVenue): AIKind[] {
-  return VENUE_KINDS[venue].filter((k) => deck.filter((d) => d.kind === k && d.status === "ok").length < DECK_LOW);
+/**
+ * Tipurile scenei cu mai puțin de DECK_LOW replici gata. În regie contează și cele care așteaptă aprobarea: altfel,
+ * cât operatorul nu apucă să aprobe, am cere alte replici la fiecare 30 s. Cele primite în auto și neaprobate nu ies
+ * pe ecran în regie, deci acolo nu contează (operatorul primește altele de aprobat).
+ */
+export function needKinds(deck: DeckLine[], venue: MCVenue, mode: MCMode): AIKind[] {
+  const ready = (d: DeckLine) => (mode === "regie" ? d.status === "pending" || (d.status === "ok" && d.approved === true) : d.status === "ok");
+  return VENUE_KINDS[venue].filter((k) => deck.filter((d) => d.kind === k && ready(d)).length < DECK_LOW);
 }
 
 export type Spoken = { text: string; tpl: string; kind: MCKind; source: "ai" | "local"; approved: boolean; at: number };

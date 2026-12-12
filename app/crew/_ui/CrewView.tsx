@@ -402,7 +402,8 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
     return [...mine, ...byRank, ...rest].map((m) => ({ m, r: rank.get(m) ?? null }));
   }, [ranked, members, data.members]);
 
-  const top = topCompanion(ranked); // 0 minute împreună → null → „Încă nu e nimeni de comparat”
+  // 0 minute împreună → null: „N-ați prins niciun set împreună încă” (alții au Wrapped) sau „Încă nu e nimeni de comparat”
+  const top = topCompanion(ranked);
   const nights = top ? new Set(top.slotIds.map((id) => slotById(id)?.day).filter(Boolean)).size : 0;
   return (
     <Screen className={shell}>
@@ -425,7 +426,9 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
             <Eyebrow>Cu cine ai stat cel mai mult</Eyebrow>
             {!top ? (
               <p className="mt-2 text-[17px] leading-snug text-white/65">
-                Încă nu e nimeni de comparat. Invită-ți gașca: comparația apare când își fac și ei Wrapped-ul.
+                {ranked.length > 0
+                  ? "N-ați prins niciun set împreună încă."
+                  : "Încă nu e nimeni de comparat. Invită-ți gașca: comparația apare când își fac și ei Wrapped-ul."}
               </p>
             ) : (
               <>

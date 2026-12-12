@@ -1,0 +1,121 @@
+{
+ "scores": [
+  {
+   "direction": "Spotlight Keynote: one light, one fact",
+   "apple_premium": 9.5,
+   "engagement": 7.5,
+   "spotify_feel": 7,
+   "brand_fit": 8.5,
+   "feasibility_tonight": 7,
+   "rules_safety": 9,
+   "total": 80.25,
+   "best_ideas": [
+    "The quiz becomes a live poll filled with the real minutes behind each option, and the Top 5 countdown that follows pays it off (#1 lands at about 23 s). This is the strongest guess-then-reveal pair of the three plans.",
+    "The mosh card opens as „now playing” with a blocklist-filtered song, then the same 42-LED meter used on /mosh and /stage lights up. One instrument appears on phone, projector and story, which is the differentiator the jury tries with the QR.",
+    "Persona: 8 dim badges, a follow-spot searches across them, tap to reveal, and the badge flips into the aura. A real „one more thing” moment.",
+    "Sets: the whole 128-slot timetable sits dim and your 14 light up in the order you lived them, with „Cam unul din nouă.” It shows scale without an invented comparison.",
+    "Wristband prints as a receipt, and the required „Simulat” label becomes the stamped punchline. Compliance turns into the joke.",
+    "Year odometer 2026→2027 hands off to the lime „Presale 2027” in the chrome. A clean end on the business goal.",
+    "Strictest honesty layer: per-card data gates, a title blocklist, the crowd card gated on a verified date, „Estimat”/„Simulat” tags and a „Demo · date fictive” chip. Every demo value re-derives from data/demo-wrapped.json; I recomputed 692 min, Yeat 70 / Future 67 / Don Toliver 61 / Tyla 60 / Puya 55, 11 din 13, 23:00 at 150 min, 42% after midnight and [40, 92, 216, 178, 166] per day.",
+    "Overlay chrome with hold-to-hide for clean screenshots, and progress fills written via refs, which removes today's 30-per-second setFrame re-render in RemotionStory."
+   ],
+   "weaknesses": [
+    "Only two interactive beats (quiz, persona) across about 95 s, so the lens's interactivity criterion is under-served.",
+    "The same grammar on most cards (setup statement → Magic Move → reveal → 2 s stillness) can feel templated over 17 cards, and the predictability cuts surprise.",
+    "Hard cuts even on auto-advance, no peaks loud enough to feel Spotify (no flood, no slam), and a calm keynote tone. Beautiful, but quieter than the „nimic plictisitor” brief.",
+    "New-card share PNGs sit at P3, so the Top 5, the most-shared Wrapped format, ships with the share button hidden.",
+    "The persona reason line comes from the rule that matched, which can contradict a persona that Claude overrode.",
+    "Top 5 and quiz show heuristic minutes without the „Estimat” meta that the minutes card carries.",
+    "About 91–100 s with taps. Long for a juror tapping through on the spot."
+   ]
+  },
+  {
+   "direction": "Wrapped Kinetic — Ștafeta (Shape Relay)",
+   "apple_premium": 7,
+   "engagement": 9.5,
+   "spotify_feel": 9.5,
+   "brand_fit": 7.5,
+   "feasibility_tonight": 5,
+   "rules_safety": 6,
+   "total": 73.25,
+   "best_ideas": [
+    "A juror's own /mosh peak shows up inside the demo story, honestly labelled „Măsurat azi, la 14:32, în Mosh Mode.” and never mapped to a festival set. Verified: buildDemo in /Users/mtv/Downloads/HackStage/app-wrapped/app/wrapped/page.tsx already swaps the phone's real live peak in for the demo 94.",
+    "Ticket tear opener with „Pentru {poreclă}”: a tactile first second, and the tap unlocks haptics.",
+    "Ghicește ora (guess your last photo). „Ai greșit cu 18 minute” is personal truth plus a game.",
+    "Playlist-ul tău live (estimat): Spotify's Top Songs translated to a festival, with the „same song at two sets” kicker, a guarded index (no songAt clamp) and an „Estimat” tag.",
+    "Top 5 countdown #5→#2, a dark beat, then a #1 slam right after the quiz. Peak-placement discipline: first number at 2.4 s and a peak about every 25 s.",
+    "Relay floods, where the exit shape of one card becomes the next field. This gives Spotify-style momentum between cards.",
+    "An interactive beat every 3–4 cards, all with auto-continue."
+   ],
+   "weaknesses": [
+    "„Vineri ați fost 155.000 de oameni acolo.” is wrong. /Users/mtv/Downloads/HackStage/research/pitch-cifre.md records the 155.000 day as Saturday („ziua 3, sâmbătă”, counted from Ziua 0 = Wednesday), but code day 3 is Friday. The demo's longest day is day 3, so the BP CEO on the jury would see it.",
+    "No in-story demo label, and the fictitious mosh stats are tagged „Date demo” instead of the required „Simulat”.",
+    "Lime as a full field once breaks the single meaning of lime and collides with the lime share button.",
+    "Heaviest build of the three: relay exit-point coupling between scenes, an arc-drag range input over a scaled Player, 3D pack fan and flips, a star flood scaled ×14, and five holds.",
+    "Its engagement edge (Biletul, Ghicește, Playlist, Pack) sits in P2/P3 and realistically won't ship before 06:30.",
+    "Least Apple: a saturated field on every card, slams, stamps and toy-like moments.",
+    "The ticket card pushes the first personal number to about 2.4 s."
+   ]
+  },
+  {
+   "direction": "AFTR HOURS: Noaptea ta, de la apus la răsărit (Festival Night Premium)",
+   "apple_premium": 8.5,
+   "engagement": 8.5,
+   "spotify_feel": 7.5,
+   "brand_fit": 9.5,
+   "feasibility_tonight": 6,
+   "rules_safety": 7,
+   "total": 76.5,
+   "best_ideas": [
+    "One festival night told through light: the sunset intro, the stage-lit night, a lime first light at dawn, and a sunrise presale. The AFTR sun is the story's clock, the most on-brand narrative for a beach festival.",
+    "The spine: guess your last photo from three real times of that night, then a time scrub where the sky goes from dusk to dawn and that night's sets light up as the playhead passes.",
+    "Constelația: 128 dim stars (the whole program); yours ignite and one line draws your constellation. The most poster-worthy chart of all three plans.",
+    "A light cue (one disc in the next card's colour) on auto-advance and hard cuts on tap: cheap momentum with no scene overlap. A laser wipe marks the act breaks.",
+    "The Pass: an aura band, one sheen, and an optional flip to a QR back face („Fă-ți și tu Wrapped-ul”), which is a viral loop at the table.",
+    "A static brand line at y 1770 that appears only while hold-to-hide chrome is active, so organic screenshots stay branded.",
+    "„Aceeași piesă, două seturi” trivia from real setlists, worded as „pe setlist”, never „ai auzit”."
+   ],
+   "weaknesses": [
+    "No title blocklist anywhere, while setlist titles are printed on the mosh hero, the first-set song line and two full setlists scrolling as credits. Verified masked: /Users/mtv/Downloads/HackStage/app-wrapped/data/setlists.json has profanity in 5 lists and a slur at Future #3, and Future is in the demo top 5.",
+    "The quiz verdict is deferred to the next card, so there is no feedback at the moment of the tap.",
+    "Scena ta shows in the demo at 94/6: a non-insight driven by the Main-Stage tie-break.",
+    "Many dark cards plus beams, lasers and parallax read more club-keynote than Spotify and add will-change layers on a mid Android.",
+    "The spine (240 f plus a guess) and the persona (225 f plus a tap) run back to back, a slow finale where people tap ahead.",
+    "The spine is the single most complex scene in any of the three plans, and it sits in P1."
+   ]
+  }
+ ],
+ "winner": "Spotlight Keynote: one light, one fact",
+ "graft": [
+  "From D2: the juror's own score. When topMosh.at falls outside the festival window, the mosh card shows „Măsurat azi, la {HH:MM}, în Mosh Mode.” In /wrapped?demo the phone's real /mosh peak already replaces the demo 94 (buildDemo in /Users/mtv/Downloads/HackStage/app-wrapped/app/wrapped/page.tsx). In that case skip the song/set beat and drop the „Simulat” tag only when the session is real. This turns the fictitious demo into each juror's personal moment. S effort, L2 only.",
+  "From D2: nickname personalization. Read bpw.nickname client-side (loadNickname, lib/crewApi.ts) in RemotionStory. Put it on the intro title card („Wrapped-ul tău, {poreclă}.”) and the summary eyebrow, falling back to the current copy. Jurors who typed a nickname in /mosh see their name. S effort.",
+  "From D3, with D2's verdict tone: a night guess before D1's time scrub, on the existing card rather than a new one. Ask „La ce oră ai făcut ultima poză?” with three real photo times from that night: the answer plus the lastAt of the two latest earlier photo-backed sets, in a deterministic shuffle, skipped when there are fewer than two. Use the quiz HOLDS/QUIZ_OPT plumbing. Verdicts: „Fix pe minut.” / „Ai zis 02:12. Ultima a fost la 04:12, cu două ore mai târziu.” This adds an interactive beat to Act II.",
+  "From D3: a light cue on auto-advance only. A Ø480 disc in the next card's wash rises and scales to cover the screen in the last 9 f, with will-change set only then; taps stay hard cuts. This gives Spotify momentum under Series with no scene overlap. Keep D1's sun cue only on the act openers.",
+  "From D3: a magenta spotlight flood for the Top 5 #1. A disc grows from the #1 slot to full cover in 12 f, then #1 lands with the hero spring. It replaces D1's dim plus 18% pink spot, because PEAK 1 needs a bigger hit. Never a lime field.",
+  "From D2 and D3: a one-shot emphasis on the share button (scale 1→1.04→1, 320 ms, never loops) when the Top 5 #1, the mosh score, the persona and the summary land, so the share prompt arrives at peak emotion.",
+  "From D2: move the Top 5 drawer, plus WYSIWYG mosh and persona drawers, in lib/storyCards.ts from P3 to P1, sharing exported LAYOUT constants with the scenes (D2's SUMMARY_LAYOUT idea). The Top 5 is the most-shared format and must not launch without a share button.",
+  "From D3: branded clean screenshots. Add a static „Wrapped · {festival} {ediție}” line at y≈1770, from data/, visible only while hold-to-hide chrome is active.",
+  "From D3: a back face for the summary card. An „Întoarce” icon flips it once (flip spring, two faces with backface-visibility hidden) to a QR plus „Fă-ți și tu Wrapped-ul”. That is the in-person viral loop at the jury table; the same QR stays on wrapped-rezumat.png.",
+  "From D3: on D1's sets card, connect the lit capsules chronologically with one pink path revealed after the light-up („constelația ta”), so the timetable thumbnail becomes a poster.",
+  "From D2, replacing D1's echo stretch: a P2 card „Playlist-ul tău live” after mosh. Up to 5 attended sets that have a setlist, a guarded index (0 ≤ i < length, never songAt's clamp), data/title-blocklist.json and an „Estimat” tag. The „Rendezvous” two-sets fact becomes its kicker. This is the festival version of Spotify's Top Songs.",
+  "From D2 and D3: persona „de ce” chips, 2–3 capsules built only from rule checks that are actually true (mosh 94 · 14 seturi · ultima poză 04:12 · 7 poze la ora de aur), instead of one reason line. They hold up when Claude overrides the persona.",
+  "From D2: show „Minute estimate din orele pozelor.” on the quiz result and the Top 5 too, not only on the minutes card.",
+  "Optional, from D2, only if P0–P1 are green: replace D1's intro title card with the ticket tear, which auto-tears at f30 and shows „Pentru {poreclă}”. Its first tap also unlocks Android haptics for the quiz."
+ ],
+ "rejected_ideas": [
+  "D2: „Vineri ați fost 155.000 de oameni acolo.” on the Night card when the longest day is code day 3. /Users/mtv/Downloads/HackStage/research/pitch-cifre.md records the 155.000 day as Saturday 11 July: the organizers' „ziua 3” counts from Ziua 0 = Wednesday, while code day 3 is Friday 10 July. The demo's longest day is day 3, so the BP CEO on the jury would see a real figure on the wrong day. D1's gated crowd card is the safe form: store attendance {date 2026-07-11, people 155000, source} in data/festival.json and match it to code day 4.",
+  "D3: „Aceeași piesă” shown as two full setlists scrolling like credits, and any setlist title (mosh hero, first-set song line) shown without a title blocklist. /Users/mtv/Downloads/HackStage/app-wrapped/data/setlists.json has profanity in 5 lists and a slur at Future #3, and Future is in the demo top 5. Only the shared title, after data/title-blocklist.json, may appear.",
+  "D2: lime as a full field for the Top 5 #1. It breaks the single meaning of lime (achieved/act/CTA) that all three systems rely on and collides with the lime share button. Use the magenta flood instead.",
+  "D2: Star Flood, an SVG star scaled .2→14 with rotation. It is a huge transformed vector layer on a 6× throttled mid Android, stacked with the badge flip, and the follow-spot already carries the reveal.",
+  "D2: Arc Drag & Reveal, a range input mapped onto an arc over the scaled Remotion Player. Pointer mapping and the tap/hold conflicts in iOS Safari are too fragile for tonight; the 3-option guess reuses the existing QUIZ_OPT/HOLDS plumbing.",
+  "D2: Cartonașele as its own card (tear strip, fan, rotateY flips). The 3D layers flicker in iOS Safari, it adds a fourth hold, and it repeats facts the week, ontime, night and golden cards already show.",
+  "D2 and D3: Premiile gașcii and the twin/crew card inside the story tonight. It is L effort with an async Supabase fetch inside components/story and needs friends with payloads, and jurors won't have a crew. Keep it on /crew.",
+  "D2: Cursa scenelor. It is gated off in the demo (94/6), costs M effort and duplicates the stage card.",
+  "D3: Scena ta always on. In the demo it shows 94% Main Stage, a non-insight that mostly displays the Main-Stage tie-break. Keep D1's gate (at least 2 stages, favourite at 90% or less).",
+  "D3: the lock-in quiz with its verdict deferred to the next card. There is no feedback at the moment of the tap, and anyone who taps past the Top 5 never learns the answer. Keep D1's immediate poll fill plus the Top 5 chip.",
+  "D2: „Date demo” as the label on fictitious mosh stats, with no in-story demo chip. The hard rule asks for „Simulat”; keep D1's tag plus the „Demo · date fictive” chip.",
+  "D2: relay exit-point coupling (prev {x, y, d, shape} and five relay variants). Every card depends on its neighbour, and data gates reshuffle neighbours. D3's light cue gives the same momentum without the coupling.",
+  "D3: camera push and parallax on six cards plus beams. They add will-change layers for a ~3% push nobody notices on a phone; spend the performance budget on the floods.",
+  "All three: the WebAudio sound toggle. It has no demo value in a noisy hall tonight and only adds code paths."
+ ]
+}

@@ -6,7 +6,7 @@ import "./globals.css";
 
 // AFTR (brand guide): Archivo 900 condensed (wdth 62–75) pentru cifre și titluri + Inter pentru text. Ambele cu ă â î ș ț.
 const display = Archivo({ variable: "--font-display", subsets: ["latin", "latin-ext"], axes: ["wdth"] });
-const text = Inter({ variable: "--font-text", subsets: ["latin", "latin-ext"] });
+const text = Inter({ variable: "--font-text", subsets: ["latin", "latin-ext"], preload: false });
 // display: "swap" e implicit în next/font, deci textul apare imediat cu fallback-ul ajustat.
 
 // Geist / Geist Mono nu se vedeau nicăieri (body are Arial, ecranele au Archivo/Inter) dar se preîncărcau

@@ -4,7 +4,7 @@ import { AftrLogo } from "@/components/brand/Logo";
 import { DeleteMyData, PrivacyLedgerLink } from "@/components/PrivacyLedger";
 import { Eyebrow, Screen, Title } from "@/components/wrapped/ui";
 import { AI_IMAGES_ENABLED } from "@/lib/ai/client";
-import { DATA_MAP } from "@/lib/privacy";
+import { DATA_MAP, privacySummary } from "@/lib/privacy";
 
 // F11: harta datelor. Statică (fără params, cookies sau ceas la randare); merge direct pe URL, pentru Q&A.
 // Lista «Ce a plecat» și ștergerea sunt insule client.
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       <div>
         <Title>Ce date folosim</Title>
         <p className="mt-4 max-w-[36ch] text-[17px] leading-[1.4] text-pretty text-white/75">
-          Pe scurt: pozele nu pleacă de pe telefon. La AI pleacă doar statistici anonime. Nu avem conturi.
+          {privacySummary(AI_IMAGES_ENABLED)}
         </p>
       </div>
 

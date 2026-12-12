@@ -2,7 +2,7 @@
 
 // Fluxul Wrapped: selecție → procesare pe telefon → „Am ghicit bine?” → generare (AI cu fallback) → story.
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
 import Link from "next/link";
@@ -16,7 +16,7 @@ import { openFilePicker } from "@/lib/picker";
 import { keepScreenOn } from "@/lib/wakeLock";
 import { crewFromSearch } from "@/lib/wrappedParams";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO, demoRun, demoSlideAI } from "@/lib/demo";
+import { DEMO, DEMO_FESTIVAL_LABEL, demoRun, demoSlideAI } from "@/lib/demo";
 import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
@@ -70,6 +70,8 @@ export default function WrappedPage() {
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [slides, setSlides] = useState<SlideData[]>([]);
   const [extras, setExtras] = useState<StoryExtras | null>(null);
+  // c1 (Art. 9.2): story-ul de pe ecran e demo-ul (date fictive) → numele vine cu „exemplu · date simulate”
+  const [demoStory, setDemoStory] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
@@ -109,7 +111,8 @@ export default function WrappedPage() {
     const ai = await demoAI(run.aiKey, () =>
       fetchWrappedAI(toAnalyzeStats(run.aiStats, personaFromStats(run.aiStats, NO_FACES), NO_FACES)),
     );
-    setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
+    setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO_FESTIVAL_LABEL)); // eticheta în pastila fiecărui slide
+    setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
     crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
       buildSlides(st, ai?.persona ?? local, demoSlideAI(ai, run.liveMosh), {
@@ -125,9 +128,7 @@ export default function WrappedPage() {
   useEffect(() => {
     const p = new URLSearchParams(location.search);
     setCrewBack(crewFromSearch(location.search)); // eslint-disable-line react-hooks/set-state-in-effect
-    // W3: browser din aplicație (IG, TikTok…) fără share de fișiere: spunem ACUM, nu după procesare
-    if (!p.has("demo") && inAppBlocksSharing())
-      setError("Ești în browserul din aplicație: la final nu vei putea salva story-ul. Deschide pagina în Safari sau Chrome (meniul ⋯ → „Deschide în browser”).");
+    // W3: browserul din aplicație (IG, TikTok…) e spus de <InAppBanner> pe ecranul de alegere, nu ca eroare
     // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
     const ref = p.get("ref");
     if (ref && !sessionStorage.getItem("bpw.invited")) {
@@ -238,6 +239,7 @@ export default function WrappedPage() {
         onStatus: setStatus,
       });
       setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
+      setDemoStory(false); // c1: poze sau „Fără poze” (ambele trec pe aici) → numele simplu, ca înainte
       crewAfterWrapped(out.stats, out.persona); // Crew: payload local + intrare în fundal
       setSlides(out.slides);
       track("wrapped_generated");
@@ -264,7 +266,8 @@ export default function WrappedPage() {
       {debugChip}
       <StoryScreen
         slideData={slides}
-        festivalName={META.festivalName}
+        festivalName={demoStory ? DEMO_FESTIVAL_LABEL : META.festivalName}
+        demo={demoStory}
         nextEdition={META.nextEdition}
         presaleUrl={META.presaleUrl}
         extras={extras}
@@ -313,7 +316,7 @@ export default function WrappedPage() {
 
       <div className="space-y-6">
         <Title poster>Vara ta, în cifre</Title>
-        <TimeMatch />
+        <InAppBanner otherwise={<TimeMatch />} />
         <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
           Alege pozele și clipurile de la festival. Punem ora fiecărei poze lângă programul scenelor și aflăm la ce
           concerte ai fost. <b className="font-semibold text-white">Pozele rămân pe telefon.</b>
@@ -343,9 +346,14 @@ export default function WrappedPage() {
         >
           Alege pozele de la festival
         </PrimaryButton>
+        {/* px-4: „Vezi un demo” încape pe un rând și la 360 px (Android), cu 24 px pe laterale se rupea în două */}
         <div className="grid grid-cols-2 gap-2">
-          <SecondaryButton onClick={showDemo}>Vezi un demo</SecondaryButton>
-          <SecondaryButton onClick={lineupOnly}>Fără poze</SecondaryButton>
+          <SecondaryButton className="px-4" onClick={showDemo}>
+            Vezi un demo
+          </SecondaryButton>
+          <SecondaryButton className="px-4" onClick={lineupOnly}>
+            Fără poze
+          </SecondaryButton>
         </div>
         <p className="pt-1 text-[13px] leading-snug text-white/48">
           Pe iPhone, alegerea multor poze durează puțin: stai pe ecran. Sfat: în selector, Opțiuni → „Actual”, ca să
@@ -353,5 +361,55 @@ export default function WrappedPage() {
         </p>
       </div>
     </Screen>
+  );
+}
+
+// ── W3: browserul din aplicație (Instagram, TikTok…) ────────────────────────────────────────────────────────────
+
+/** Aceeași adresă, deschisă în Chrome (Android). */
+const chromeIntent = () =>
+  `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+
+type InAppKind = "android" | "other" | null;
+let inAppKind: InAppKind | undefined; // userAgent-ul nu se schimbă: îl citim o singură dată
+const readInApp = (): InAppKind =>
+  (inAppKind ??= inAppBlocksSharing() ? (/Android/i.test(navigator.userAgent) ? "android" : "other") : null);
+const subscribeNever = () => () => {};
+
+/**
+ * Card de informare (nu eroare): acolo story-ul nu se poate salva la final. Ia locul ilustrației, ca butoanele de
+ * jos, „Vezi un demo” inclusiv, să rămână pe ecran. Pe server și la hidratare e null (aceeași pagină ca în Safari).
+ */
+function InAppBanner({ otherwise }: { otherwise: ReactNode }) {
+  const kind = useSyncExternalStore(subscribeNever, readInApp, () => null);
+  if (!kind) return otherwise;
+  return (
+    <aside aria-label="Browserul din aplicație" className="edge space-y-3 rounded-[20px] bg-[#0B1B45] p-4">
+      <div className="space-y-1">
+        <p className="text-[17px] leading-snug font-semibold tracking-[-0.01em]">Ești în browserul din aplicație</p>
+        <p className="text-[15px] leading-snug text-pretty text-white/65">Aici nu vei putea salva story-ul la final.</p>
+      </div>
+      {kind === "android" ? (
+        <SecondaryButton
+          type="button"
+          className="h-11"
+          onClick={() => {
+            haptic();
+            location.href = chromeIntent();
+          }}
+        >
+          Deschide în browser
+        </SecondaryButton>
+      ) : (
+        // iOS: nicio adresă nu scoate sigur pagina din aplicație, deci arătăm unde e meniul
+        <p className="text-[15px] leading-snug text-pretty">
+          Apasă{" "}
+          <span className="inline-flex h-6 min-w-8 items-center justify-center rounded-md bg-white/[0.12] px-1.5 align-middle font-bold">
+            ⋯
+          </span>{" "}
+          sus, apoi <span className="whitespace-nowrap">„Deschide în browser”.</span>
+        </p>
+      )}
+    </aside>
   );
 }

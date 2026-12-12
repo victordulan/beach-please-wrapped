@@ -1,0 +1,215 @@
+{
+ "surface": "Live screens (Mosh Mode, Crew, Battle, Stage projector)",
+ "summary": "The live screens have strong raw material: a distinctive LED VU-meter, a projector battle that reads from the back of the room, a real full-bleed „SALA FACE MOSH!” moment, Apple Watch-grade pocket mode and unusually honest data handling. Right now, though, they feel like well-built utilities, not a show. Against Spotify Wrapped, every engagement beat is missing: no count-ups, no stamps when you cross 50/70/90, no reveal when you leave the pit, nothing when your name reaches the projector, no overtakes and no winners. Apart from the one-shot LED sweep, the hold ring and the hype flash, the only motion is a generic .rise, an infinite animate-pulse and a box-shadow loop. Against Apple premium, consistency is the main problem: three different gauges and four meanings of „mosh”, five projector backgrounds, projector type capped in rem that can't be read from the back of the room, an unstyled operator panel, and a pit glow that repaints a full-screen blur 10 times a second on the phones the jury jumps with. The two most urgent demo risks are on the phone: the /mosh button sits below the fold on real devices, and „Ies din pit” ends the session with a single tap right under a jumping thumb. Under the 16:20 handover in app-wrapped/CLAUDE.md, every file here is now ours (L2) for markup and style; only fixes that touch lib/realtime or lib/mosh logic need a request to L1.",
+ "issues": [
+  {
+   "where": "app/mosh/page.tsx:650-719 — /mosh intro, „Intru în pit” button (screens/mosh.png)",
+   "problem": "The only action on the first screen a juror sees after scanning sits at the end of a ~800px stack: logo row, 2-line 52px title, ~250px meter, 4–5 lines of 17px copy plus 2 lines of 15px copy, a label and a 56px field. Estimated from the layout: on an iPhone 14 in Safari (~750px visible) the button is half hidden; on an iPhone SE or a 360×740 Android it is 140–250px below the fold. /crew pins its button in BottomBar and /mosh doesn't, so two sibling screens behave differently, and the demo loses its first three seconds to scrolling.",
+   "severity": "high",
+   "fix": "Pin it: <BottomBar><PrimaryButton onClick={enterPit}>Intru în pit</PrimaryButton></BottomBar> plus pb-[calc(8rem+env(safe-area-inset-bottom))] on Screen. Cut the copy to one 17px line, „Ține telefonul în mână și sari. Scorul apare live pe ecranul mare.”, and move the pocket hint into the pit. Cap the meter with a wrapper mx-auto w-full max-w-[46svh] so title, meter and name field fit above the bar at 360×640. Keep 24px between groups."
+  },
+  {
+   "where": "app/mosh/page.tsx:530-541 — pit, „Pune-l în buzunar” + „Ies din pit”",
+   "problem": "Ending the session is one tap on a 64px button at the bottom edge, 4px below a second action: exactly where a palm or thumb lands while you jump holding the phone. One accidental touch calls leavePit(). The session ends with no confirmation and no undo, and the juror's run is gone mid-demo. Pocket mode already solved this with hold-to-exit; the default hand-held mode didn't.",
+   "severity": "high",
+   "fix": "Reuse the pocket hold ring for the hand-held exit: one 56px quiet pill, „Ține apăsat ca să ieși”, with an inline 20px progress ring (stroke-dashoffset 700ms linear, cancelled on more than 30px of finger movement; under reduced motion, opacity only). Move „Pune-l în buzunar” to a 44px icon-and-label button in the top bar, opposite the Live dot, so the bottom 40% of the screen has a single deliberate target. Keep at least 16px between any two actions."
+  },
+  {
+   "where": "app/mosh/page.tsx:477-481, 502, 539 — pit edge glow, score glow, exit button",
+   "problem": "A fixed full-screen layer animates box-shadow: inset 0 0 (20 + 1.6×score)px at 10 Hz with a 120ms transition, so a full-viewport blur is redrawn about 10 times a second. At ≥85 the ~165px digits also get a 40px text-shadow that repaints on every digit change. The exit button carries .material (backdrop-filter blur) on top of that changing glow, so it re-blurs every frame. This breaks the transform/opacity-only rule on exactly the screen that must stay smooth on a mid Android at 6× CPU throttle while someone jumps.",
+   "severity": "high",
+   "fix": "Use one fixed layer that is rarely repainted: background radial-gradient(120% 85% at 50% 50%, transparent 55%, var(--heat) 100%), will-change: opacity. Change --heat only when heatStep() changes (at most 7 repaints per climb) and drive intensity with opacity = 0.2 + score/125, transition opacity 120ms var(--ease). Replace the text-shadow with a static radial disc behind the number (pink to transparent, 70% of the meter width) whose opacity goes 0→0.6 at ≥86. In-pit buttons use solid .btn-quiet, never .material."
+  },
+  {
+   "where": "app/mosh/page.tsx:559-645 — done screen (Record nou / Recordul tău)",
+   "problem": "The emotional peak of the live flow looks like a settings summary. The number appears instantly with the same .rise as everything else, all LEDs light at once, then come a four-row table, three stacked buttons and two text lines. The share button, the main driver of sharing, is below the fold on any phone with less than ~800px visible. The big number is the all-time record while the first row, „Scor”, is this session, so a juror can see a big 92 above „Scor 64” with no explanation.",
+   "severity": "high",
+   "fix": "Stage it as a Wrapped reveal, played once, transform/opacity only. 0ms: eyebrow „Sesiunea ta”. 150ms: LED cascade (new HeatGauge prop `cascade`, transition-delay i×12ms) while the digits count 0→N over 900ms with cubic-bezier(.16,1,.3,1); use requestAnimationFrame and write textContent through a ref, not React state. 1050ms: tier stamp („Mosh” / „Val” / „Cutremur”), and if newRecord, a lime chip „Record nou” scaling 1.3→1 in 220ms with cubic-bezier(.34,1.56,.64,1). 1250ms: a 3-up stat row (min în pit / cel mai lung mosh / valuri, as on story-05) staggered by 60ms. 1450ms: the real share PNG as a 9:16 thumbnail (rounded-[20px], .depth) rising 24px. BottomBar: „Distribuie” (lime) + „Încă o dată” (quiet). The big number is this session; if the record is higher, add a 15px line „Recordul tău: 92”. Reduced motion: final frame with a 200ms fade."
+  },
+  {
+   "where": "app/stage/page.tsx:28-59 & :54 vs components/mosh/HeatGauge.tsx vs components/story/remotion/scenes/Mosh.tsx (stage.png, mosh.png, story-05.png)",
+   "problem": "One metric, three instruments. The phone shows a 240° meter of 42 discrete LEDs in 7 HEAT bands. The projector shows a 180° smooth semicircle with a left-to-right linear gradient on a grey track. The story slide shows a third, interpolated segmented ring. Even the colour rules differ: phone digits stop being white at 43 and turn lime at ~86; projector digits stay white until 90, then jump to lime; the story ring turns lime only above 90%. The pitch line, that your phone and the big screen are the same thing, is contradicted on screen, and the three read like three templates. (Also check story-05: the title runs edge to edge and a faint lime circle crosses it.)",
+   "severity": "high",
+   "fix": "Make the LED meter the only instrument. On /stage, render HeatGauge (container-sized SVG, imported as-is) instead of Gauge in both the main and Sala views, with the number in displayFont(62) at ~38cqw and coloured by scoreInk(). Move the segment geometry (SEGMENTS, angleOf) to a shared module, e.g. lib/heatGauge.ts, and draw the same 42 LEDs in the Remotion Mosh scene, lighting them frame by frame. Use one colour function (heatStep/scoreInk) for phone, stage, story and the share PNG."
+  },
+  {
+   "where": "app/stage/page.tsx:233-248, 273-289, 193 — /stage default state (stage.png)",
+   "problem": "The state the jury walks up to during the build is the empty one: a grey arc around a white 0 with no caption saying it is the hottest phone right now, a „—” in #3B3F5C that reads as a stray line, „Încă nimeni în pit.” in white/45 on a purple glow, and a header that leads with „0 în pit acum”. The 'Mosh!' slot keeps an empty band under the gauge. Vitrina only starts after 20 s of silence, so the first impression is a dead dashboard that advertises an empty room.",
+   "severity": "high",
+   "fix": "When no phone is online, switch straight to the attract layout with no 20 s wait: QR at ≥50vh on white, headline „Scanează și intră în pit”, and the LED meter idle (LEDs at 16%) beside it. With phones online, caption the hero number with the eyebrow „Cel mai tare telefon acum”. In the header, drop the „0 în pit acum” clause and show only real totals above zero („4 telefoane au intrat azi”). Delete the „—” row (show the song only when one is set) and the reserved 'Mosh!' band (an absolutely positioned stamp replaces it). Drop the infinite .stage-qr-pulse box-shadow loop; the QR's size does the work."
+  },
+  {
+   "where": "app/stage/page.tsx:189-222, 280-288, 295-300, 235 — projector type",
+   "problem": "Projector text is capped in rem: section heading ≤21.6px, leaderboard names ≤25.6px, #1 name ≤36px, song ≤36px, QR caption ≤30px, and a fixed 44px logo. On a 1080p projector that is 2–3% of screen height, unreadable from the back of a room and below the 28px floor in our own design doc. CrewBattle sizes everything in vh/vw and /stage doesn't, so pressing B looks like switching to a different product.",
+   "severity": "high",
+   "fix": "Use one projector type scale in vh for /stage, Sala, vitrina and CrewBattle. Eyebrow 2.8vh/700 white/70. Row name 4.4vh/600 white, row score 5.2vh display. #1 name 5.6vh, score 9vh display in lime. Hero number 34–40vh display. Song title 6vh/800, artist 3.6vh white/70. Nothing under 2.6vh (≈28px at 1080p). Rows at least 8vh tall with hairline separators; logo 5vh."
+  },
+  {
+   "where": "app/mosh/page.tsx:682; app/stage/page.tsx:54, 187; lib/crowd.ts:12; lib/mosh/session.ts:7-8; app/mosh/page.tsx:502",
+   "problem": "„Mosh” means four different things. The phone copy and the session logic say ≥50 is a mosh and >70 a wave; the projector shows 'MOSH!' only at ≥90; „SALA FACE MOSH!” fires at a room average of 70; the pit glow starts at 85. There are also two product names: „Mosh Mode” on the hub, crew, battle and dashboard, and „Moshpit Meter” on the stage title, share-card footer and metadata. A juror who reads the phone and then the projector gets contradictory feedback.",
+   "severity": "med",
+   "fix": "Add one tier table in lib/brand.ts (L2-owned), built on MOSH_MIN and WAVE_UP from lib/mosh/session.ts: 0–49 „Încălzire”, 50–69 „Mosh”, 70–89 „Val”, 90–100 „Cutremur”, plus tierOf(score). Use it for the phone stamps, the stage label, the story, the share card and the marks on the intro ring. Rename the room moment to match its threshold („Toată sala face val!” at an average ≥70). Pick one product name („Moshpit Meter” for the instrument, „Intră în pit” as the verb) and use it everywhere."
+  },
+  {
+   "where": "app/mosh/page.tsx:493-528, 221-228 — pit, hand-held",
+   "problem": "Nothing happens when you cross 50, 70 or 90 or beat your record; the only feedback is a digit changing colour. The personal-best buzz exists only in pocket mode. There is no sense of progress either (time in the pit, waves), even though tickSession already counts waves 10 times a second.",
+   "severity": "med",
+   "fix": "Show a tier stamp above the number on each upward crossing, keyed by tier: opacity 0→1 + scale 1.35→1, 220ms cubic-bezier(.34,1.56,.64,1), fading out after 1.2 s, never on the way down. Call haptic('success') at 70 and 90 (Android only). Show a lime chip „Record nou” when the live score passes recordBefore, reusing shouldBuzz for the +5 points / 3 s rule. Add a quiet row under the song, updated once a second: „2:41 în pit · 3 valuri”, read from session.current (page state only, no lib change)."
+  },
+  {
+   "where": "app/mosh/page.tsx:482-491 — pit status line; app/stage/page.tsx (no join feedback)",
+   "problem": "The phone-to-projector link, the most magical moment of the demo, is a 15px grey status line („Live pe ecranul mare”). The juror is never told which name they appear under, and the projector never acknowledges a new phone unless it reaches the top 5.",
+   "severity": "med",
+   "fix": "Phone: the first time the link goes live, a pill slides down from the top (translateY -12px→0, 240ms var(--ease)) for 2 s with „Live pe ecranul mare ca Ana”, then shrinks back to the dot + „Live”. Stage: a join ticker in the footer, „Ana a intrat în pit”, sliding in from the right (translateX 24px→0 + opacity, 320ms), showing the last 3 joins with nicknames as received (already cleaned; the operator can hide them)."
+  },
+  {
+   "where": "app/stage/page.tsx:136, 189-222 — Top mosh",
+   "problem": "The board re-sorts every 150ms and rows jump instantly to their new places; nothing marks an overtake, a new #1 or a new entry. On a live competitive surface that is the main source of drama, and here it is flat. The only hierarchy is the navy #1 card with a lime score.",
+   "severity": "med",
+   "fix": "Re-sort once a second and animate the reorder with the FLIP technique: measure the old and new positions, then slide each row from the old one (translateY→0, 320ms var(--ease), transform only). New #1: the lime highlight cross-fades to the new row and a banner drops in for 1.6 s, „Record nou: Ana · 94”. New entry: the row rises 8px while fading in, 240ms. Reduced motion: instant reorder, banner fades only."
+  },
+  {
+   "where": "components/CrewBattle.tsx:66-78, 166-180 — battle numbers and flow (battle-simulare.png)",
+   "problem": "Energies are recomputed 4 times a second and drawn raw, so in a real room the 28vw numerals flicker digit by digit. There is no lead-change moment, no countdown, no rounds and no winner: the battle never peaks, which wastes the best projector composition we have. „vârf 87” under an energy of 65 is a second number nobody explains.",
+   "severity": "med",
+   "fix": "Smooth the displayed energy (lerp 0.3 per tick, then round) and redraw the digits twice a second. Lead change: the leading numeral scales 1→1.06→1 in 360ms and a toast „{crew} preia conducerea” shows for 1.6 s. Rounds on key R: „3 · 2 · 1 · Sari!” (each numeral stamps 1.4→1 in 300ms), a 30 s round with a 0.6vh timer bar (scaleX), then a full-bleed winner card in the winner's colour wiping in (scaleY from the bottom, 280ms): „{crew} câștigă runda” with the round's average energy counting up. Rename „vârf 87” to „cel mai tare: 87”."
+  },
+  {
+   "where": "components/CrewBattle.tsx:135-143; app/globals.css:138 (.bar-fill)",
+   "problem": "The midline is given inset-y-[-1vh] so it sticks out of the bar, but the bar has overflow-hidden, so it renders as a dark notch cut into the lime fill; in battle-simulare.png it looks like a rendering glitch. The fill also animates width through .bar-fill, a layout property, on every tick.",
+   "severity": "med",
+   "fix": "Move the midline outside the clipped box: two 0.4vh-wide white/50 ticks, 2vh above and below the bar, in a wrapper that doesn't clip. Animate the lime fill with transform: scaleX(shareLeft), transform-origin: left, transition 420ms var(--ease). Switch .bar-fill to scaleX globally as well, since the loading bar uses it."
+  },
+  {
+   "where": "app/stage/page.tsx:275-279 — 'Mosh!' label",
+   "problem": "Tailwind's animate-pulse is an infinite opacity loop, not disabled by prefers-reduced-motion, inside a transition-all wrapper with scale-110. The design doc bans loops on /stage, the motion is generic template motion, and the wrapper leaves an empty band when inactive.",
+   "severity": "med",
+   "fix": "Absolutely position a tier stamp over the meter, keyed by tier. Play it once (opacity 0→1 + scale 1.35→1, 220ms cubic-bezier(.34,1.56,.64,1)), hold it while the tier holds, and fade it out over 160ms when the tier drops. Never use transition-all; under reduced motion, opacity only."
+  },
+  {
+   "where": "app/stage/page.tsx:227-230, 326, 334, 354; app/battle/page.tsx:16 — projector backgrounds",
+   "problem": "There are five backgrounds for one projector surface. /stage uses #001030 with a 0.55 magenta glow and a 0.22 lime haze, which turns into muddy olive in stage.png. The battle overlay uses a 0.28 glow, vitrina a 0.45 glow, the Q screen flat #001030, and /battle flat #000a26. Projectors wash out dark navy, so the glows read as uneven brightness rather than atmosphere, and switching modes visibly changes the colour of the room.",
+   "severity": "med",
+   "fix": "Use one projector surface: flat #000820, as the doc says, plus at most one static glow, radial-gradient(60% 50% at 80% 0%, rgb(238 67 223 / .18), transparent). No lime haze anywhere; lime is reserved for #1 and the hype moment. Apply it to /stage, all its overlays and /battle."
+  },
+  {
+   "where": "app/mosh/page.tsx:655-678; components/mosh/HeatGauge.tsx:55, 92 — intro meter",
+   "problem": "Before the pit the meter is fully lit (value=null), which says '100, maxed out'. The record marker floats on an already full scale, so it doesn't read as 'you got this far'. The 0/25/50/75/100 ticks don't match the thresholds the copy explains (50 mosh, 70 val), and the centre holds a sentence, „Scorul tău apare aici, live”, where a number should be.",
+   "severity": "med",
+   "fix": "Idle state: LEDs at 16%, lit up to the record when there is one (value=record), with the white marker. With no record, play the existing one-time LED sweep up to 100 and back down to 0 (1.2 s, only when motion is allowed), then show a big „0” in displayFont(62) with „scorul tău, live” under it. Replace the ticks with the marks that mean something: 0, „mosh” at 50, „val” at 70, and 100."
+  },
+  {
+   "where": "app/crew/page.tsx:104-165 — /crew (crew.png)",
+   "problem": "A first visit shows two inputs, two buttons and a link at once, and the first field is the optional crew name, which makes it look required. The path the jury actually needs, the demo crew, is the weakest element on the page: an underlined text link near the bottom. Apple would present one decision.",
+   "severity": "med",
+   "fix": "Give it one primary path: BottomBar „Creează crew-ul” with an automatic name that can be changed later on the crew page. Put code entry behind a quiet „Am un cod” button that reveals the field in place (opacity + translateY 8px, 240ms). Replace „Vezi un crew demo” with a tappable card (rounded-[20px], .edge, bg-[#0B1B45]) previewing the payoff: mini tracks, „4h 20m cu Ana” and a „Date demo” chip, with the numbers taken from lib/crewDemo."
+  },
+  {
+   "where": "app/crew/page.tsx:69-80; components/crew/OverlapNight.tsx:22-35 — Tracks illustration",
+   "problem": "The illustration is static, and the shared-set connectors are outlined capsules (magenta/20 fill plus a pink inset ring, -inset-y-1.5) wrapped around both pills. In crew.png they read as two toggle switches, not as two nights overlapping in time. It is the most original visual in the product and it doesn't explain itself.",
+   "severity": "med",
+   "fix": "Drop the outlined capsule. Draw the shared set as a soft column (magenta at 12%, no border) with a 1px pink/60 vertical line at its start and end. Animate once on mount and on night change: bars grow from scaleX(0) along the time axis, staggered 40ms by start time; then the shared bars turn pink and the column fades in (240ms). Transform/opacity only; reduced motion shows the final frame."
+  },
+  {
+   "where": "app/crew/_ui/CrewView.tsx:6-7, 417-447 — crew hero",
+   "problem": "The crew hero, „4h 20m cu Ana”, is the closest thing in the product to Spotify Blend, and it appears with no motion at all: .rise (opacity 0→1) was removed after it got stuck half-transparent in background tabs. The payoff screen is now the deadest screen.",
+   "severity": "med",
+   "fix": "Use transform-only entrances, so even a frozen frame is fully visible: number translateY(16px)→0 + scale(.96)→1, 520ms cubic-bezier(.16,1,.3,1), animation-fill-mode backwards; „cu Ana” 80ms later; the sets line 160ms later. Count the minutes up over 900ms with requestAnimationFrame only when document.visibilityState is 'visible'; otherwise render the final value."
+  },
+  {
+   "where": "app/globals.css:47-53 (.label) vs docs/design-direction.md:9; app/crew/page.tsx:81-129; app/mosh/page.tsx:681-692",
+   "problem": "Section labels (.label: 15px/600 white/65) and body copy (17px/400 white/65) share one colour, so „Crew nou”, „Ai primit un cod?” and „Numele tău pe ecranul mare” read as more body text and the page hierarchy is flat. The design doc still prescribes 11px/800 uppercase labels while the CSS deliberately went sentence case, so doc and code disagree, and the redesign could bring the old rule back.",
+   "severity": "med",
+   "fix": "Keep sentence case (it is the more Apple choice) but separate labels by contrast and spacing: .label → 15px/600 white/85, 8px above its control, 32px above the group; body stays white/65. Use the same 32px between groups on /mosh (currently gap-6) and /crew (currently gap-10). Update the doc to match the shipped rule."
+  },
+  {
+   "where": "app/stage/page.tsx:372-445, 368-370 — operator panel (O) and missing-keys warning",
+   "problem": "The operator panel uses Tailwind defaults (bg-zinc-900, bg-fuchsia-600, bg-red-700, plain rounded corners) and is drawn on the projector, so pressing O during the pitch shows the jury an unstyled admin box over the stage. The missing-keys warning is text-yellow-400, also outside the palette.",
+   "severity": "med",
+   "fix": "Best: run the operator from Victor's phone (/stage?op publishes nowPlaying; the projector listens with onNowPlaying and never renders controls). Minimum: restyle with the design tokens: a .material panel with rounded-[20px] and .edge, song chips as .btn-quiet h-9, the active chip in lime, „Ascunde” as a quiet chip, and the warning in white/65 with ErrorDot."
+  },
+  {
+   "where": "app/stage/page.tsx:294-301 — QR in the normal view",
+   "problem": "In the normal view the QR is at most 180 CSS px, about 9% of a 1080p width: scannable from a couple of metres, not from the jury's seats. The big QR only appears on Q or after 20 s with no phones.",
+   "severity": "med",
+   "fix": "Size it in vh: a 28vh square on white with 2vh padding and a 2.4vh radius, captioned „Scanează și intră în pit” at 3.6vh. While fewer than 3 phones are online, scale its wrapper up to 1.5× (transform, 420ms var(--ease)) and let it settle back as the room fills. Generate the image at 1000px so it stays sharp when scaled."
+  },
+  {
+   "where": "app/stage/page.tsx:251-271 — Sala mode (stage-sala.png)",
+   "problem": "Three figures in three sizes with no shared baseline: a giant lime count, a small white number inside a different gauge, and a lime record whose label sits lower than the label next to it. Lime is used for two of the three numbers, so nothing stands out, and with no phones the screen is three zeros.",
+   "severity": "med",
+   "fix": "One hero and two secondary figures: the LED meter (room average) as the hero at ~60vh; beneath it, a two-column row with eyebrows on one baseline, „Telefoane în pit” and „Recordul sălii”, numbers 12vh white display. Use lime only when the record is beaten (stamp „Record nou”). With no phones, show the attract layout instead of zeros."
+  },
+  {
+   "where": "app/stage/page.tsx:280-288 — now playing on the projector",
+   "problem": "The song is what we say sets us apart from competitors („Moshpit Meter live, cu melodia”), yet on the projector it is a caption of at most 36px with a text ♪ glyph, and it changes with no transition. From the back it is invisible, and a song change, which should be a moment, is a plain text swap.",
+   "severity": "med",
+   "fix": "Give it its own now-playing block: eyebrow „Acum cântă” at 2.8vh white/70 with three static HEAT-pink bars, title 6vh/800 white, artist 3.6vh white/70. On change, the old block moves up 12px and fades in 160ms; the new one comes in from 12px below in 240ms. Also tag leaderboard rows with the song of the best score („pe „{titlu}””); that data is already stored in Leader.song."
+  },
+  {
+   "where": "app/stage/page.tsx:305-321 — „SALA FACE MOSH!” flash",
+   "problem": "The full-bleed lime takeover is the best Wrapped-style moment on screen, but it hides the meter and the board for 1.8 s exactly at the peak, shows no number, and ignores prefers-reduced-motion (the text scales 1.6→1).",
+   "severity": "low",
+   "fix": "1.2 s in total: the lime panel wipes up (scaleY from the bottom, 180ms), the text stamps in with cubic-bezier(.34,1.56,.64,1) and includes the real average („Sala face mosh! · 74”), then the panel wipes away to reveal the meter at its peak. Reduced motion: 300ms opacity only."
+  },
+  {
+   "where": "app/crew/_ui/CrewView.tsx:545-569 — bottom bar",
+   "problem": "The bar stacks a 52px lime button and a 44px quiet button (mt-2): about 130px plus the safe area, over a quarter of an iPhone SE screen. Two pill heights next to each other also looks unfinished.",
+   "severity": "low",
+   "fix": "Keep one button in the bar. Move „Intră în pit pentru crew” into the content as a 64px row under the members list („Sari pentru {crew} în bătălia de pe ecranul mare” with a chevron), or keep both as equal 52px pills in a two-column bar."
+  },
+  {
+   "where": "components/crew/OverlapNight.tsx:85-122 — night picker and tracks",
+   "problem": "The segmented control has no sliding thumb (the selected background just jumps), the tracks swap instantly, and with five nights „Ziua 5” gets tight under ~340px.",
+   "severity": "low",
+   "fix": "Add an absolutely positioned thumb that slides to the selected segment (transform 280ms var(--ease)). Cross-fade the bars: old ones fade out in 120ms, new ones grow with scaleX in 240ms. Label the segments with the number only, under a „Noaptea” eyebrow."
+  },
+  {
+   "where": "components/mosh/SensorError.tsx:28-32",
+   "problem": "After the motion permission is denied on an iPhone, the card shows a QR with „Deschide pe telefon: scanează codul cu camera” to someone who is already holding the phone.",
+   "severity": "low",
+   "fix": "Show the QR block only on desktop (matchMedia('(pointer: fine)')). On phones, show a quiet „Reîncarcă pagina” button under the Settings steps instead."
+  },
+  {
+   "where": "app/mosh/page.tsx:400, 411, 467 — pocket mode text",
+   "problem": "Pocket-mode text is white/35 on black, about 3:1 contrast for 13–15px text, and that includes the only instruction for getting out.",
+   "severity": "low",
+   "fix": "Use white/50 (about 5:1) for „Ține apăsat ca să ieși” and the score/time row; the ring stays white/55. At this size the extra OLED power use is negligible."
+  },
+  {
+   "where": "app/crew/_ui/CrewView.tsx:371 — leave crew",
+   "problem": "Leaving uses window.confirm, an unstyled browser dialog headed by the site URL, at a destructive moment. It breaks the premium feel.",
+   "severity": "low",
+   "fix": "Confirm in the page: tapping „Ieși din crew” expands an inline row (opacity + translateY 8px, 200ms) with „Ieși și șterge-mi rândul” (quiet, with ErrorDot) and „Rămân” (text button)."
+  },
+  {
+   "where": "components/CrewBattle.tsx:95-105, 123-132 — battle composition",
+   "problem": "The right side of the header is a two-sentence explanation competing with the title, and the column between the two giant numerals is empty space; the 'versus' only exists in the bar at the bottom.",
+   "severity": "low",
+   "fix": "Replace the header's right side with one eyebrow, „Energia = media celor mai buni 3”, and move „Aduceți-vă gașca” to the empty state. Move the tug-of-war bar up to the vertical middle between the numerals and put a small „VS” (display, white/30, 4vh) on the midline."
+  }
+ ],
+ "strengths": [
+  "The LED VU-meter (HeatGauge) is the best asset here: 42 LEDs in the 7 HEAT bands, a one-shot LED-by-LED sweep done in CSS (only when motion is allowed, works straight from the server HTML, no JS), digits sized to their container, and a screen-reader label. Make it the one instrument everywhere.",
+  "Pocket mode is Apple Watch-level craft: OLED black, screen updates once a second to save battery, wake lock, a hold-to-exit ring that tolerates 30px of finger movement and has a reduced-motion variant, and a record buzz with step and cooldown rules.",
+  "Data honesty that also reads as premium: the notes about pauses („Ai blocat ecranul: n-am măsurat între…”), the „Simulare” and „Date demo” pills, no „Top X%” under 10 phones (lib/moshCard), and only real totals on /stage.",
+  "CrewBattle's composition: two 28vw condensed numerals in lime and magenta, each crew keeping its side, sized in vh/vw. It is the only projector screen that already reads from the back of the room.",
+  "Real show-control thinking on /stage: the full-bleed „SALA FACE MOSH!” flash with a re-arm threshold and an 8 s cooldown, the automatic vitrina after 20 s, and the Q/S/V/B hotkeys.",
+  "The crew overlap idea (your night next to your friend's, with shared sets lit up) is original and very close to Spotify Blend, and the join screen lists exactly what gets shared, in plain Romanian.",
+  "Apple-correct list patterns: CrewPicker rows with hairlines, a background press state instead of scaling, aria-pressed and 52px targets; correct Romanian plurals (plural(), count()).",
+  "Strong poster voice with correct diacritics („CÂT DE TARE SARI?”, „CREW-UL TĂU”) and the discipline of a single lime button per phone screen.",
+  "The share PNG is prepared before the tap, so iOS Safari keeps the user gesture and sharing actually works on iPhone."
+ ],
+ "opportunities": [
+  "„Un instrument, trei mărimi”: the same 42-LED meter on the phone, wall-sized on the projector, and in the story and share PNG. When a juror jumps, their phone's LEDs and the projector's LEDs light up together, proving the whole product in one glance.",
+  "„Te vede toată sala”: design the moment a juror's nickname first slides onto the projector (join ticker plus the pill on the phone). It is the real wow of the demo, and today it happens silently.",
+  "Turn the Mosh result into a 4-beat mini-Wrapped with the story's progress segments: count-up with the LED cascade → tier stamp + „la „{titlu}” · {artist}” → rank „Top 12% din sală” → share-card preview with „Distribuie”. The rank shows only with at least 10 phones, and it needs /stage to broadcast the board every 2 s (an L1 change in lib/realtime) rather than every phone subscribing to every score.",
+  "Battle rounds for the 4-minute pitch: key R → „3 · 2 · 1 · Sari!” → a 30 s round → a full-bleed winner card. Script it as „Juriul” against the team, so the demo has a climax the jury takes part in.",
+  "A leaderboard that behaves like a sports broadcast: animated overtakes, „+N” chips showing points gained, a lime highlight that slides to the new #1, a „Record nou” banner, and per-song records („Cel mai tare mosh pe „{titlu}”: 91”) so the song becomes the board's context.",
+  "Crew Blend: „Potrivire festivalieră 82%” (minutes together divided by all the minutes either of you spent at sets, with the method in a footnote), tracks that merge as they appear, „Setul vostru” (where you stayed longest together), and a share card „Am stat 4h 20m cu Ana la festival” built through the existing buildStoryFiles([slide]) path, the same way moshCardSlide works. Today the crew's biggest stat can't be shared.",
+  "New Wrapped parts fed by the live features, each shown only when the data exists: „Valul tău” (a small per-second chart of your best session; L1 would need to save a reduced copy of the session's scores), „Ora ta de vârf” (peak time is already saved), „Ai apărut pe ecranul mare: locul 2”, „Crew-ul tău a câștigat 3 runde”, „Cel mai sincronizat moment cu crew-ul”.",
+  "A projector attract mode like an arcade cabinet: the big QR stays fixed on the left while the right panel rotates every 8 s between the headline, the podium of the day, the record of the day with its song, and „Scanezi · Sari · Apari aici” with small LED-meter pictograms.",
+  "An operator remote on the phone (/stage?op): song chips and R/S/V/B buttons in Victor's hand, so the projector stays pure stage and the jury never sees admin UI.",
+  "A two-speed motion system: keep the calm var(--ease) for UI, add exactly one celebration curve (cubic-bezier(.34,1.56,.64,1), 220ms) reserved for stamps, records, winners and joins, and limit the live screens to five motions: count-up, LED cascade, stamp, animated reorder and full-bleed wipe. That gives rhythm instead of the same fade-and-rise everywhere."
+ ]
+}
