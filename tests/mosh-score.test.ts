@@ -6,10 +6,21 @@ const g0 = { x: 0, y: 0, z: 0 };
 
 describe("windowScore", () => {
   it("0 → 0", () => expect(windowScore(fill(0))).toBe(0));
-  it("1.5 (floor) → 0", () => expect(windowScore(fill(1.5))).toBe(0));
-  it("15 (ceil) → 100", () => expect(windowScore(fill(15))).toBe(100));
+  it("0.5 (floor) → 0", () => expect(windowScore(fill(0.5))).toBe(0));
+  it("22 (ceil) → 100", () => expect(windowScore(fill(22))).toBe(100));
   it("30 → 100 (limitat)", () => expect(windowScore(fill(30))).toBe(100));
-  it("8.25 → 50", () => expect(windowScore(fill(8.25))).toBe(50));
+  it("11.25 → 50", () => expect(windowScore(fill(11.25))).toBe(50));
+  // calibrare pe iPhone (12 dec): mers ≈ 2.2, sărituri ≈ 13.7 RMS m/s²
+  it("mers (2.2) → 5–20", () => {
+    const s = windowScore(fill(2.2));
+    expect(s).toBeGreaterThanOrEqual(5);
+    expect(s).toBeLessThanOrEqual(20);
+  });
+  it("sărituri (13.7) → 55–80", () => {
+    const s = windowScore(fill(13.7));
+    expect(s).toBeGreaterThanOrEqual(55);
+    expect(s).toBeLessThanOrEqual(80);
+  });
   it("fereastră goală → 0", () => expect(windowScore([])).toBe(0));
 });
 

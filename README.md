@@ -42,4 +42,6 @@ Variabile de mediu (`.env.local`, nu se pun în git): `ANTHROPIC_API_KEY`, `NEXT
   - **Poza de grup cu 4 oameni: 0–1 fețe.** Modelul ratează fețele mici; testăm împărțirea pozei în 2×2 bucăți.
 - **Poze fără EXIF** (ex. o imagine descărcată): fără dată și fără GPS. Se numără ca nedatate.
 
+**Calibrare Mosh (iPhone, 12 dec):** cu FLOOR 1.5 / CEIL 15, mersul dădea ~5, săriturile ~90, săriturile tari 100 (prea ușor). Valori noi: `MOSH_RMS_FLOOR = 0.5`, `MOSH_RMS_CEIL = 22` m/s² RMS. Estimat: mers ~8, sărituri ~60, 100 doar la mosh foarte tare.
+
 **Android:** de testat.

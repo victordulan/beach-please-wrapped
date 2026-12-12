@@ -1,8 +1,8 @@
 import type { Vec3 } from "@/lib/types";
 
 // Calibrare (Task 1 Step 7): RMS-ul accelerației fără gravitație, în m/s².
-export const MOSH_RMS_FLOOR = 1.5; // → scor 0
-export const MOSH_RMS_CEIL = 15; // → scor 100
+export const MOSH_RMS_FLOOR = 0.5; // → scor 0 (calibrat pe iPhone, 12 dec)
+export const MOSH_RMS_CEIL = 22; // → scor 100: doar mosh foarte tare
 export const GRAVITY_ALPHA = 0.8; // filtrul low-pass pentru gravitație
 export const G = 9.81;
 
