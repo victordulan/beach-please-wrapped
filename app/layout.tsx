@@ -19,9 +19,9 @@ const APP_NAME = `${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition} Wrapped`;
 
 // Fără openGraph / twitter aici: app/opengraph-image.tsx dă imaginea, iar un `images` explicit ar suprascrie-o.
 // Baza pentru URL-urile absolute din metadate (og:image). Vercel dă domeniul de producție; local, localhost.
-const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : "http://localhost:3000";
+  : "http://localhost:3000");
 
 export const metadata: Metadata = {
   metadataBase: SITE_URL,

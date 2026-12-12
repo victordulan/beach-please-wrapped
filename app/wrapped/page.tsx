@@ -87,15 +87,15 @@ export default function WrappedPage() {
       if (c && Date.now() - c.at < 12 * 3600_000) ai = c.v;
     } catch {}
     if (!ai) {
-      ai = await Promise.race([
-        fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
-        new Promise<null>((r) => setTimeout(() => r(null), 4000)),
-      ]);
-      if (ai) {
+      const req = fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES));
+      // se salvează și dacă vine după cele 4 s: următorul demo (repetiția, pitch-ul) pornește direct cu textul AI
+      void req.then((v) => {
+        if (!v) return;
         try {
-          localStorage.setItem(key, JSON.stringify({ at: Date.now(), v: ai }));
+          localStorage.setItem(key, JSON.stringify({ at: Date.now(), v }));
         } catch {}
-      }
+      });
+      ai = await Promise.race([req, new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
     }
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
     setSlides(
