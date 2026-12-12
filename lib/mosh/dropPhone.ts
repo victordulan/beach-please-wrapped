@@ -127,6 +127,7 @@ const TICK_MS = 100; // scorul se calculează ca în pit: 10 Hz, fereastră de 1
 const SCORE_WINDOW_MS = 1000;
 const WARMUP_MS = 1000; // scorul pornește cu 1 s înainte de GO, ca netezirea să fie caldă la zero
 const MAX_SAMPLES = 6000; // ~30 s la 200 Hz: plafon de memorie pentru senzorii foarte rapizi
+const BEAT_GRACE_MS = 300; // intrat la cel mult atât după începutul unei bătăi → bătaia se aude acum
 
 type Run = {
   drop: ActiveDrop;
@@ -258,7 +259,10 @@ export function createDropPhone(deps: DropPhoneDeps): DropPhone {
     r.arm = "armed";
     r.armedAt = now;
     r.late = now >= r.drop.goAt;
-    r.lastBeat = beatAt(r.drop, now); // bătaia curentă nu se mai aude, doar următoarele
+    // bătaia curentă se aude doar dacă abia a început (drop-ul de 3 s: cue-ul vine fix la „3”); altfel doar următoarele
+    const b = beatAt(r.drop, now);
+    const beatStart = b === null ? -Infinity : r.drop.goAt - b * 1000;
+    r.lastBeat = b !== null && now - beatStart < BEAT_GRACE_MS ? null : b;
     r.shown = 0;
     r.score = 0;
     r.lastTick = null;

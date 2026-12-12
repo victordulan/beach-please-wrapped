@@ -122,6 +122,17 @@ describe("telefon în pit (senzorul merge deja)", () => {
     t.stop();
   });
 
+  it("drop de 3 s: cue-ul vine fix la „3”, deci bipul lui se aude imediat după intrare (nu se pierde)", () => {
+    const t = setup();
+    t.s.sensor = true;
+    t.sendCue(cue({ goInMs: 3000 }));
+    at(20);
+    expect(t.sounds).toEqual(["tick"]);
+    at(3000);
+    expect(t.sounds).toEqual(["tick", "tick", "tick", "go"]);
+    t.stop();
+  });
+
   it("retrimiterea (același id) nu repornește nimic; ceasul drop-ului rămâne cel de la primul cue", () => {
     const t = setup();
     t.s.sensor = true;
