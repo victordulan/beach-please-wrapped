@@ -55,8 +55,8 @@ export default function EmailPreviewPage() {
           <div className="px-7 py-8 sm:px-10">
             <div className="rounded-2xl bg-[#F3EEF6] p-5">
               <div className="mb-3 flex items-center justify-between">
-                <p className="text-[13px] font-bold tracking-widest text-[#6B6584] uppercase">Vara ta, în cifre</p>
-                <span className="rounded-full border border-[#D12696]/40 px-3 py-0.5 text-[12px] font-bold text-[#D12696] uppercase">exemplu</span>
+                <p className="text-[15px] font-semibold text-[#6B6584]">Vara ta, în cifre</p>
+                <span className="rounded-full bg-[#D12696]/10 px-3 py-0.5 text-[13px] font-semibold text-[#D12696]">Exemplu</span>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {figures.map((f) => (
@@ -89,7 +89,7 @@ export default function EmailPreviewPage() {
                 Presale {FESTIVAL_BRAND.nextEdition} e deschis
               </span>
               <span className="rounded-full px-3 py-1 text-[13px] font-bold text-[#001030]" style={{ background: B.lime }}>
-                Vezi biletele →
+                Vezi biletele
               </span>
             </a>
           </div>

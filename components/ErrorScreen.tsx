@@ -3,7 +3,7 @@
 // Ecranul comun pentru error boundaries (app/*/error.tsx, app/global-error.tsx): mesaj prietenos, „Reîncearcă”
 // și o ieșire sigură spre Wrapped-ul demo. Nu afișează niciodată mesajul erorii (în producție e oricum generic).
 import { useEffect } from "react";
-import { Eyebrow, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import { PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
 
 export const DEMO_HREF = "/wrapped?demo";
 
@@ -25,11 +25,8 @@ export default function ErrorScreen({
 
   return (
     <Screen className="flex flex-col justify-center gap-6 px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <div className="rise space-y-3">
-        <Eyebrow>Hopa</Eyebrow>
-        <Title>{title}</Title>
-      </div>
-      <p className="text-[17px] leading-relaxed text-white/75">{line}</p>
+      <Title className="rise">{title}</Title>
+      <p className="text-[17px] leading-[1.4] text-pretty text-white/65">{line}</p>
       <PrimaryButton onClick={() => retry()}>Reîncearcă</PrimaryButton>
       {/* <a>, nu <Link>: reîncărcare completă, ca să nu rămână nimic din starea care a crăpat */}
       <a href={DEMO_HREF} className="press btn btn-quiet flex w-full items-center justify-center">

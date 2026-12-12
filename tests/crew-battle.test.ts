@@ -21,9 +21,10 @@ describe("cleanCrewTag", () => {
     expect(cleanCrewTag("AB3K7Q")).toBeNull();
     expect(cleanCrewTag({ code: 42, name: "x" })).toBeNull();
   });
-  it("nume interzis sau gol → „Crew COD”", () => {
-    expect(cleanCrewTag({ code: "AB3K7Q", name: "pula" })?.name).toBe("Crew AB3K7Q");
-    expect(cleanCrewTag({ code: "AB3K7Q", name: "" })?.name).toBe("Crew AB3K7Q");
+  it("nume interzis sau gol → „Crew fără nume” (codul nu apare niciodată pe proiector, review)", () => {
+    expect(cleanCrewTag({ code: "AB3K7Q", name: "pula" })?.name).toBe("Crew fără nume");
+    expect(cleanCrewTag({ code: "AB3K7Q", name: "" })?.name).toBe("Crew fără nume");
+    expect(cleanCrewTag({ code: "FUCKFUCK" })?.name).toBe("Crew fără nume");
   });
   it("cod lung → tăiat la 8, fără simboluri", () => {
     expect(cleanCrewTag({ code: "ab-3k_7q-xyz99", name: "x" })?.code).toBe("AB3K7QXY");

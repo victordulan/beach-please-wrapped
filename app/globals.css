@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* toate ecranele sunt de noapte: și fundalul din spatele rubber-band-ului de pe iOS (altfel alb, în light mode) */
+  --background: #001030;
+  --foreground: #ffffff;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -12,12 +14,6 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);
@@ -143,6 +139,7 @@ body {
 /* Răsăritul de pe hub: soarele urcă o singură dată, critic amortizat */
 @keyframes sun-rise { from { transform: translateY(46px); } to { transform: none; } }
 .sun-rise { animation: sun-rise 1100ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards; }
+.sun-progress { transition: transform 700ms var(--ease); }
 .ease-ui { transition-timing-function: var(--ease); transition-duration: var(--dur-enter); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -151,6 +148,7 @@ body {
   .check[data-on="true"] { animation: none; }
   .bar-fill { transition: width 200ms linear; }
   .sun-rise { animation: none; }
+  .sun-progress { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .material { background: #001030; -webkit-backdrop-filter: none; backdrop-filter: none; }

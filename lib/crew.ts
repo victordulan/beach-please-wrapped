@@ -43,7 +43,15 @@ export type CrewMember = {
 };
 
 /** Un crew, gata de afișat. expiresAt null = crew-ul demo (nu expiră). */
-export type CrewData = { code: string; name: string | null; expiresAt: string | null; members: CrewMember[] };
+export type CrewData = {
+  code: string;
+  name: string | null;
+  expiresAt: string | null;
+  /** Doar dacă ești deja membru (crew_get refuză străinii); altfel [] și vezi doar memberCount. */
+  members: CrewMember[];
+  /** Câți sunt în crew (crew_info), vizibil și pentru cine încă n-a intrat. */
+  memberCount?: number;
+};
 
 export type Companion = { member: CrewMember; slotIds: string[]; minutes: number };
 

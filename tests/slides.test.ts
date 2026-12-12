@@ -246,6 +246,13 @@ describe("moshMore pe slide-ul mosh (din sesiunea salvată, #22)", () => {
     expect(moshOf(peak)?.moshMore).toBeUndefined();
   });
 
+  it("sub un minut în pit sau fără niciun val → fără moshMore (nu „1 min · 0 s · 0 valuri”, review)", () => {
+    const short = { measuredMs: 10_000, longestMoshMs: 4_000, waves: 1, peak: 50, gaps: [], gapCount: 0 };
+    const calm = { measuredMs: 300_000, longestMoshMs: 0, waves: 0, peak: 20, gaps: [], gapCount: 0 };
+    expect(moshOf({ ...peak, session: short } as WrappedStats["topMosh"])?.moshMore).toBeUndefined();
+    expect(moshOf({ ...peak, session: calm } as WrappedStats["topMosh"])?.moshMore).toBeUndefined();
+  });
+
   it("sesiune nemăsurată (0 ms) → fără moshMore", () => {
     const session = { measuredMs: 0, longestMoshMs: 0, waves: 0, peak: 0, gaps: [], gapCount: 0 };
     expect(moshOf({ ...peak, session } as WrappedStats["topMosh"])?.moshMore).toBeUndefined();

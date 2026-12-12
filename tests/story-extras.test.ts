@@ -93,3 +93,25 @@ describe("#21 ora în format HH:MM peste tot", () => {
     expect(x.moshMeta).toMatch(/· 01:05$/);
   });
 });
+
+import { moshMoreRows } from "@/lib/storyExtras";
+
+describe("#22.5 moshMore pe slide-ul mosh", () => {
+  it("demo: 14 min, 38 s, 6 valuri", () => {
+    expect(moshMoreRows({ minutesInPit: 14, longestSec: 38, waves: 6 })).toEqual([
+      { value: "14", label: "minute în pit" },
+      { value: "38 s", label: "cel mai lung mosh" },
+      { value: "6", label: "valuri" },
+    ]);
+  });
+  it("doar câmpurile > 0; singular la 1", () => {
+    expect(moshMoreRows({ minutesInPit: 1, longestSec: 0, waves: 1 })).toEqual([
+      { value: "1", label: "minut în pit" },
+      { value: "1", label: "val" },
+    ]);
+  });
+  it("lipsă sau tot 0 → nimic", () => {
+    expect(moshMoreRows(undefined)).toEqual([]);
+    expect(moshMoreRows({ minutesInPit: 0, longestSec: 0, waves: 0 })).toEqual([]);
+  });
+});

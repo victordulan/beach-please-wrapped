@@ -89,6 +89,7 @@ describe("makeCrewApi", () => {
         code: "ABC234",
         name: "Gașca",
         expiresAt: "2026-07-20T10:00:00Z",
+        memberCount: 2,
         members: [
           { nickname: "Ana", payload: p, updatedAt: "2026-07-13T10:00:00Z", isMe: true },
           { nickname: "Anonim", payload: null, updatedAt: null, isMe: false },
@@ -99,6 +100,10 @@ describe("makeCrewApi", () => {
   });
 
   it("getCrew: crew inexistent sau cod invalid → not_found", async () => {
+    // străin (crew_get îi refuză lista): vede doar câți sunt, din crew_info
+    const stranger = fake({ crew_info: { data: [{ name: null, expires_at: "2026-07-20T10:00:00Z", members: 4 }] }, crew_get: { data: [] } });
+    const s = await api(stranger.client).getCrew("ABC234");
+    expect(s.status === "ok" && s.data).toMatchObject({ members: [], memberCount: 4 });
     const { client, calls } = fake({ crew_info: { data: [] }, crew_get: { data: [] } });
     expect(await api(client).getCrew("ABC234")).toEqual({ status: "not_found" });
     expect(await api(client).getCrew("OOOO")).toEqual({ status: "not_found" });

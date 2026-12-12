@@ -40,14 +40,13 @@ function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
 /** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */
 function moshMoreOf(m: NonNullable<WrappedStats["topMosh"]>): Pick<SlideData, "moshMore"> {
   const ss = (m as { session?: Partial<MoshSessionStats> }).session;
-  if (!ss || !(Number(ss.measuredMs) > 0)) return {};
-  return {
-    moshMore: {
-      minutesInPit: Math.max(1, Math.round(Number(ss.measuredMs) / 60_000)),
-      longestSec: Math.round((Number(ss.longestMoshMs) || 0) / 1000),
-      waves: Math.max(0, Math.round(Number(ss.waves) || 0)),
-    },
-  };
+  if (!ss) return {};
+  const minutesInPit = Math.round((Number(ss.measuredMs) || 0) / 60_000);
+  const longestSec = Math.round((Number(ss.longestMoshMs) || 0) / 1000);
+  const waves = Math.round(Number(ss.waves) || 0);
+  // doar o sesiune care spune ceva: măcar un minut în pit și măcar un val (altfel „1 min · 0 s · 0 valuri”)
+  if (minutesInPit < 1 || longestSec < 1 || waves < 1) return {};
+  return { moshMore: { minutesInPit, longestSec, waves } };
 }
 
 /** Cardul-rezumat de la final: doar cifre care există (fără „0 seturi” sau „Mosh —”). */

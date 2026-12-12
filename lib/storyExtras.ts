@@ -56,3 +56,13 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     ].filter((x): x is string => !!x),
   };
 }
+
+/** #22: rândurile în plus de pe slide-ul mosh (Mod buzunar). Doar ce s-a măsurat (> 0); fără cifre inventate. */
+export function moshMoreRows(m: { minutesInPit: number; longestSec: number; waves: number } | undefined): { value: string; label: string }[] {
+  if (!m) return [];
+  const rows: { value: string; label: string }[] = [];
+  if (m.minutesInPit > 0) rows.push({ value: String(m.minutesInPit), label: m.minutesInPit === 1 ? "minut în pit" : "minute în pit" });
+  if (m.longestSec > 0) rows.push({ value: `${m.longestSec} s`, label: "cel mai lung mosh" });
+  if (m.waves > 0) rows.push({ value: String(m.waves), label: m.waves === 1 ? "val" : "valuri" });
+  return rows;
+}

@@ -36,6 +36,7 @@ export default function RemotionStory({
   footer?: (i: number) => ReactNode;
 }) {
   const player = useRef<PlayerRef>(null);
+  const frameBox = useRef<HTMLDivElement>(null);
   // #22: quiz-ul e un slide în plus înaintea seturilor; `orig` duce înapoi la slide-ul real (Salvează/Distribuie)
   const flow = useMemo(() => expandWithQuiz(slides), [slides]);
   const tl = useMemo(() => timeline(flow.slides), [flow]);
@@ -94,9 +95,9 @@ export default function RemotionStory({
   const quizHit = (clientX: number, clientY: number, r: DOMRect): number | null => {
     const q = flow.slides[idx]?.quiz;
     if (flow.slides[idx]?.key !== "quiz" || !q || quizAnswer !== null) return null;
-    const scale = Math.min(r.width / STORY_W, r.height / STORY_H);
-    const x = (clientX - r.left - (r.width - STORY_W * scale) / 2) / scale;
-    const y = (clientY - r.top - (r.height - STORY_H * scale) / 2) / scale;
+    const scale = r.height / STORY_H; // cutia are exact 9:16 (#26)
+    const x = (clientX - r.left) / scale;
+    const y = (clientY - r.top) / scale;
     if (x < QUIZ_OPT.x || x > QUIZ_OPT.x + QUIZ_OPT.w) return null;
     const k = Math.floor((y - QUIZ_OPT.y) / (QUIZ_OPT.h + QUIZ_OPT.gap));
     const inRow = y - QUIZ_OPT.y - k * (QUIZ_OPT.h + QUIZ_OPT.gap) <= QUIZ_OPT.h;
@@ -125,12 +126,20 @@ export default function RemotionStory({
   const downAt = useRef(0);
 
   return (
-    <div
-      className="fixed inset-0 flex flex-col text-white"
-      style={{ background: "#001030" }}
-    >
-      <div className="relative min-h-0 flex-1 select-none">
-        {fontsReady && (
+    <div className="fixed inset-0 flex flex-col text-white" style={{ background: "#001030" }}>
+      {/* barele de progres stau deasupra slide-ului, nu peste el (#26) */}
+      <div className="mx-auto flex w-full max-w-[440px] gap-1 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        {tl.map((t) => (
+          <div key={t.key} className="h-1 flex-1 overflow-hidden rounded bg-white/25">
+            <div className="h-full bg-white" style={{ width: `${Math.max(0, Math.min(1, (frame - t.start) / (t.frames - 1))) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      {/* #26: slide-ul umple toată înălțimea dintre bare și butoane (9:16 după înălțime); pe telefon marginile
+          laterale se taie cu câțiva pixeli, în zona de siguranță a compoziției; pe laptop rămâne o coloană centrată */}
+      <div className="relative flex min-h-0 flex-1 select-none justify-center overflow-hidden">
+        <div ref={frameBox} className="relative h-full shrink-0" style={{ aspectRatio: `${STORY_W} / ${STORY_H}` }}>
+          {fontsReady && (
           <Player
             ref={player}
             component={WrappedComposition}
@@ -149,6 +158,7 @@ export default function RemotionStory({
             style={{ width: "100%", height: "100%" }}
           />
         )}
+        </div>
         {/* stratul de tap peste player */}
         <div
           className="absolute inset-0 z-10"
@@ -162,38 +172,21 @@ export default function RemotionStory({
               player.current?.play();
               return;
             }
-            const r = e.currentTarget.getBoundingClientRect();
-            const hit = quizHit(e.clientX, e.clientY, r);
+            const hit = frameBox.current ? quizHit(e.clientX, e.clientY, frameBox.current.getBoundingClientRect()) : null;
             if (hit !== null) {
               setQuizAnswer(hit);
               player.current?.seekTo(tl[idx].start + QUIZ_HOLD);
               player.current?.play();
               return;
             }
+            const r = e.currentTarget.getBoundingClientRect();
             go((e.clientX - r.left) / r.width < 0.3 ? idx - 1 : idx + 1);
           }}
           onPointerLeave={() => player.current?.play()}
         />
-        <div className="absolute inset-x-0 top-0 z-20 flex gap-1 p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-          {tl.map((t) => (
-            <div
-              key={t.key}
-              className="h-1 flex-1 overflow-hidden rounded bg-white/25"
-            >
-              <div
-                className="h-full bg-white"
-                style={{
-                  width: `${Math.max(0, Math.min(1, (frame - t.start) / (t.frames - 1))) * 100}%`,
-                }}
-              />
-            </div>
-          ))}
-        </div>
       </div>
       {footer && (
-        <div className="z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {footer(origIdx)}
-        </div>
+        <div className="mx-auto w-full max-w-[440px] px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer(origIdx)}</div>
       )}
     </div>
   );
