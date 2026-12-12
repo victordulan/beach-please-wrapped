@@ -41,7 +41,8 @@ import { supabase } from "@/lib/supabase";
 
 type Status = "loading" | "live" | "error" | "not_ready";
 
-const ROWS_REAL = 7;
+// 1280×720: sub antet rămân ~500 px; un rând are ~80 px, deci încap 5 rânduri plus „încă N în listă”.
+const ROWS_REAL = 5;
 const ROWS_WITH_SIM = 3;
 
 // Cardurile simulate: artistul arătat juriului primul, apoi următorii doi (numele vin din data/, Art. 9.1).
@@ -310,7 +311,7 @@ export default function LabelPage() {
             {brief && <span className="text-sm text-white/55 tabular-nums">scris la {clock(brief.at, false)}</span>}
           </div>
           {brief ? (
-            <div className="mt-2 min-h-0 flex-1 overflow-hidden">
+            <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
               <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#FD7FD2]">
                 {brief.source === "ai" ? (
                   <>
@@ -324,11 +325,11 @@ export default function LabelPage() {
                 {brief.qa && <span className="text-amber-200">· din date de test</span>}
               </p>
               {!fresh && !busy && <p className="mt-1 text-xs text-white/50">Cifrele s-au schimbat de atunci: apasă din nou pentru un raport nou.</p>}
-              <p className="label mt-3">Piesa care a ridicat sala</p>
-              <p className="truncate text-3xl leading-tight font-black" style={displayFont(75)}>
+              <p className="label mt-2">Piesa care a ridicat sala</p>
+              <p className="truncate text-2xl leading-tight font-black" style={displayFont(75)}>
                 „{titleOf(brief, brief.brief.bestSongIdx)}”
               </p>
-              <ul className="mt-3 space-y-1.5 text-[15px] leading-snug text-white/90">
+              <ul className="mt-2 space-y-1.5 text-sm leading-snug text-white/90">
                 {brief.brief.insights.map((t, i) => (
                   <li key={i} className="flex gap-2">
                     <span className="text-white/40">•</span>
@@ -336,10 +337,10 @@ export default function LabelPage() {
                   </li>
                 ))}
               </ul>
-              <p className="label mt-3">Mutarea în setlist</p>
-              <p className="text-[15px] leading-snug">{fillSongRefs(brief.brief.setlistMove, brief.titles)}</p>
-              <p className="label mt-3">Momentul pentru sponsor</p>
-              <p className="text-[15px] leading-snug">
+              <p className="label mt-2">Mutarea în setlist</p>
+              <p className="text-sm leading-snug">{fillSongRefs(brief.brief.setlistMove, brief.titles)}</p>
+              <p className="label mt-2">Momentul pentru sponsor</p>
+              <p className="text-sm leading-snug">
                 „{titleOf(brief, brief.brief.sponsorMomentIdx)}”
                 {sponsor && (
                   <span className="text-white/55">
