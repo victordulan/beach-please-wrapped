@@ -170,7 +170,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
             ? `La „${m.song.title}" – ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
             : m.song?.artist
               ? `În timpul setului ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
-              : (cap?.mosh ??
+              : (cap?.mosh || // gol = textul AI nu e pentru vârful ăsta (demo cu vârf live): textul local
                 (m.source === "video"
                   ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
                   : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`)),

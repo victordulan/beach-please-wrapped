@@ -1,6 +1,8 @@
 // Wrapped demo (date fictive din data/demo-wrapped.json), pentru preview și ca plasă de siguranță pe scenă.
 import demo from "@/data/demo-wrapped.json";
 import { FESTIVAL_BRAND } from "@/lib/festival";
+import type { WrappedAI } from "@/lib/ai/schema";
+import type { SlideAIText } from "@/lib/slides";
 import type { MoshPeak, SetMatch, WrappedStats } from "@/lib/types";
 
 type Raw = typeof demo.stats;
@@ -45,3 +47,29 @@ export const DEMO = {
   badges: demo.badges,
   stats: revive(demo.stats),
 };
+
+/**
+ * e2e W3: o singură cheie pentru textul AI al demo-ului, legată de statisticile FICTIVE, nu de vârful de mosh al
+ * telefonului. Înainte cheia era `bpw.demoAI.<scorul live>`: după o probă în Mosh Mode, demo-ul pornea iar „rece”.
+ * Valoarea = cheia veche fără vârf live, deci textul pus în cache la repetiție e folosit direct.
+ */
+export const DEMO_AI_KEY = `bpw.demoAI.${DEMO.stats.topMosh?.score ?? 0}`;
+
+/** Ce intră în demo: story-ul cu vârful live (dacă există), AI-ul mereu cu statisticile fictive. */
+export function demoRun(live: MoshPeak | undefined) {
+  return {
+    stats: { ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh } as WrappedStats,
+    aiStats: DEMO.stats,
+    aiKey: DEMO_AI_KEY,
+    liveMosh: !!live,
+  };
+}
+
+/**
+ * Textul AI e scris pentru vârful fictiv: cu un vârf live, caption-ul de mosh ar putea cita alt scor, așa că îl
+ * golim și slide-ul de mosh își scrie textul local („Vârf de N g.” sau melodia).
+ */
+export function demoSlideAI(ai: WrappedAI | null, liveMosh: boolean): SlideAIText {
+  if (!ai) return null;
+  return { personaLine: ai.personaLine, captions: liveMosh ? { ...ai.captions, mosh: "" } : ai.captions };
+}
