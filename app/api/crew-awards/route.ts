@@ -1,16 +1,18 @@
 // POST /api/crew-awards (F14 „Premiile găștii”): cifre anonime ale unui crew (M1…Mn) → 4–6 premii scrise de AI.
 // Nu loghează și nu salvează nimic din cerere (Art. 9.5). Aceeași structură și aceleași gărzi ca /api/analyze:
-//   1. plasă pe IP (~60/min) → 429;
+//   1. plasă pe IP (20/min), înaintea body-ului: numără orice cerere, și pe cele stricate → 429;
 //   2. body citit cu plafon (25 KB), înainte de parsare → 413;
 //   3. schemă strictă: doar M-id-uri, numere, HH:MM, persona din listă; orice câmp în plus (o poreclă) → 400;
-//   4. limita pe telefon (~6/min pe IP + deviceId) și buget pe instanță → 429.
+//   4. toate sau nimic (hitAll): telefonul (6/min pe IP + deviceId), bugetul instanței (15/min) și plafonul ei pe
+//      oră (120) → 429. Se numără doar cererile care chiar ajung la Claude: un refuz al unei limite nu le consumă
+//      pe celelalte. deviceId-ul îl alege clientul, deci un script îl rotește: costul îl țin cele două bugete.
 // Fiecare premiu întors de model e validat separat (lib/crewAwards validateAwards): cele greșite se aruncă.
 // Orice eroare iese ca JSON scurt { error, message }; clientul arată oricum premiile calculate pe telefon.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { MAX_TEXT_BODY, clientIp, readBodyCapped } from "@/lib/ai/guards";
 import { CrewAwardsRequest, crewAwardsOutput } from "@/lib/ai/crewAwardsSchema";
-import { createRateLimiter } from "@/lib/ai/rateLimit";
+import { createRateLimiter, hitAll } from "@/lib/ai/rateLimit";
 import { validateAwards } from "@/lib/crewAwards";
 
 export const maxDuration = 30;
@@ -20,9 +22,13 @@ const MODEL = "claude-opus-5-5";
 const TIMEOUT_MS = 10_000;
 
 // Best-effort: memoria nu e comună între instanțele serverless (vezi lib/ai/rateLimit.ts).
-const PER_IP = createRateLimiter({ limit: 60, windowMs: 60_000 });
+// Premiile = un tap pe crew, deci bugetele sunt strânse. Un apel costă ~0,02–0,05 $ (30 de membri, max_tokens 2000):
+// cu plafonul pe oră, o instanță caldă ajunge la cel mult 120 de apeluri/oră (~2,5–6 $), oricâte IP-uri rotește
+// un script. Mai multe instanțe = mai multe bugete: plafonul real rămâne limita lunară din Anthropic Console.
+const PER_IP = createRateLimiter({ limit: 20, windowMs: 60_000 });
 const PER_DEVICE = createRateLimiter({ limit: 6, windowMs: 60_000 });
-const GLOBAL = createRateLimiter({ limit: 60, windowMs: 60_000 });
+const GLOBAL = createRateLimiter({ limit: 15, windowMs: 60_000 });
+const HOURLY = createRateLimiter({ limit: 120, windowMs: 3_600_000 });
 
 const ERRORS = {
   bad_request: [400, "Cerere invalidă."],
@@ -75,10 +81,14 @@ async function awards(req: Request): Promise<Response> {
   if (!parsed.success) return fail("bad_request");
   const { stats, deviceId } = parsed.data;
 
-  const perDevice = PER_DEVICE.hit(deviceId ? `ip:${ip}|d:${deviceId}` : `ip:${ip}`);
-  if (!perDevice.ok) return tooMany(perDevice.retryAfterMs);
-  const budget = GLOBAL.hit("all");
-  if (!budget.ok) return tooMany(budget.retryAfterMs);
+  // Toate sau nimic: o cerere refuzată de bugetul instanței nu consumă limita telefonului, iar una refuzată pe oră
+  // nu consumă bugetul pe minut. Cheia telefonului ține și IP-ul (un deviceId luat de altcineva nu-l blochează).
+  const limits = hitAll([
+    [PER_DEVICE, deviceId ? `ip:${ip}|d:${deviceId}` : `ip:${ip}`],
+    [GLOBAL, "all"],
+    [HOURLY, "all"],
+  ]);
+  if (!limits.ok) return tooMany(limits.retryAfterMs);
 
   const ids = stats.members.map((m) => m.id) as [string, ...string[]];
   // Doar schema JSON: funcția `parse` a helper-ului nu pleacă în cerere (validăm noi, cu validateAwards).
