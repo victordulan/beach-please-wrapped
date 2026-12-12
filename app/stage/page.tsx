@@ -175,15 +175,15 @@ export default function StagePage() {
 
   const top5 = (
     <div>
-      <h2 className="mb-3 text-2xl font-bold tracking-widest text-[#A9A6C0] uppercase">Top mosh</h2>
+      <h2 className="mb-3 text-[clamp(1rem,1.9vw,1.5rem)] font-bold tracking-widest text-[#A9A6C0] uppercase">Top mosh</h2>
       <ol className="space-y-2">
-        {leaders.length === 0 && <li className="text-2xl text-[#6B6584]">Încă nimeni în pit.</li>}
+        {leaders.length === 0 && <li className="text-[clamp(1rem,1.9vw,1.5rem)] text-[#6B6584]">Încă nimeni în pit.</li>}
         {leaders.map((l, i) => (
-          <li key={l.deviceId} className="flex items-baseline justify-between rounded-2xl bg-[#0B1B45] px-5 py-3">
-            <span className="truncate text-3xl font-bold">
+          <li key={l.deviceId} className="flex items-baseline justify-between gap-3 rounded-2xl bg-[#0B1B45] px-[clamp(0.75rem,1.5vw,1.25rem)] py-[clamp(0.4rem,0.9vw,0.75rem)]">
+            <span className="min-w-0 truncate text-[clamp(1.1rem,2.3vw,1.875rem)] font-bold">
               {i + 1}. {l.nickname}
             </span>
-            <span className={`text-5xl font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`} style={DISPLAY}>
+            <span className={`shrink-0 text-[clamp(1.75rem,3.8vw,3rem)] font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`} style={DISPLAY}>
               {l.best}
             </span>
           </li>
@@ -194,21 +194,21 @@ export default function StagePage() {
 
   return (
     <main
-      className="relative flex min-h-dvh flex-col overflow-hidden p-8 text-white"
+      className="relative flex min-h-dvh flex-col overflow-hidden p-[clamp(1rem,2.5vw,2rem)] text-white"
       style={{
         background:
           "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.55) 0%, rgba(238,67,223,0) 45%), radial-gradient(circle at 10% 95%, rgba(115,249,76,0.22) 0%, rgba(115,249,76,0) 40%), #001030",
         fontFamily: "var(--font-text)",
       }}
     >
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-5">
-          <AftrLogo height={52} />
-          <h1 className="text-5xl font-black tracking-wide uppercase" style={DISPLAY}>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="flex min-w-0 items-center gap-[clamp(0.75rem,1.6vw,1.25rem)]">
+          <AftrLogo height={44} />
+          <h1 className="text-[clamp(1.9rem,4vw,3rem)] leading-none font-black tracking-wide whitespace-nowrap uppercase" style={DISPLAY}>
             {sala ? "Toată sala în pit" : "Moshpit Meter"}
           </h1>
         </div>
-        <p className="text-2xl text-[#A9A6C0]">
+        <p className="text-[clamp(1rem,1.9vw,1.5rem)] text-[#A9A6C0]">
           <span className="font-bold text-white">{online}</span> în pit acum
           {totalPit !== null && totalPit > 0 && (
             <>
@@ -219,7 +219,7 @@ export default function StagePage() {
         </p>
       </header>
 
-      <div className="grid flex-1 grid-cols-[1fr_auto] items-center gap-10">
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-[clamp(1rem,3vw,2.5rem)]">
         {sala ? (
           <div className="flex flex-col items-center gap-[1vh] text-center">
             <p className="leading-[0.85] font-black text-[#73F94C] tabular-nums" style={{ ...DISPLAY, fontSize: "min(26vh, 18vw)" }}>
@@ -244,12 +244,12 @@ export default function StagePage() {
         ) : (
           <div className="flex flex-col items-center">
             <Gauge value={gauge} />
-            <div className={`mt-4 h-24 text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
-              <p className="animate-pulse text-8xl font-black text-[#73F94C] uppercase" style={DISPLAY}>
+            <div className={`mt-4 h-[clamp(3.5rem,7vw,6rem)] text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
+              <p className="animate-pulse text-[clamp(3.5rem,7vw,6rem)] font-black text-[#73F94C] uppercase" style={DISPLAY}>
                 Mosh!
               </p>
             </div>
-            <p className="mt-2 text-4xl">
+            <p className="mt-2 text-center text-[clamp(1.25rem,2.8vw,2.25rem)]">
               {song ? (
                 <>
                   ♪ {song.title} <span className="text-[#A9A6C0]">· {song.artist}</span>
@@ -261,11 +261,11 @@ export default function StagePage() {
           </div>
         )}
 
-        <aside className="flex w-[30rem] flex-col gap-8">
+        <aside className="flex w-[min(30rem,36vw)] min-w-0 flex-col gap-[clamp(1rem,2.5vw,2rem)]">
           {top5}
           <div className="flex items-center gap-4">
-            <Qr path="/mosh" size={180} />
-            <p className="text-3xl leading-tight font-bold">
+            <Qr path="/mosh" size={180} className="h-auto w-[clamp(96px,14vw,180px)] shrink-0" />
+            <p className="text-[clamp(1.1rem,2.3vw,1.875rem)] leading-tight font-bold">
               Scanează și
               <br />
               intră în pit
