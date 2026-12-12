@@ -1,0 +1,45 @@
+// WrappedStats → datele în plus pe care le cer machetele AFTR (orele seturilor, bara zilei, recap-ul de pe outro).
+import { PERSONAS } from "@/lib/ai/personas";
+import type { PersonaId, WrappedStats } from "@/lib/types";
+import type { StoryExtras } from "@/components/story/remotion/scenes";
+
+const TZ = "Europe/Bucharest";
+const fmt = new Intl.DateTimeFormat("ro-RO", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TZ });
+const hm = (d: Date) => fmt.format(d);
+const hours = (d: Date) => {
+  const [h, m] = hm(d).split(":").map(Number);
+  return h + m / 60;
+};
+// ziua de festival începe la 12:00, deci 01:00 vine după 23:00
+const festSort = (h: number) => (h < 12 ? h + 24 : h);
+const short = (label: string) => label.replace(/^0(\d)/, "$1");
+
+export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: string): StoryExtras {
+  const setTimes = [...new Set(s.sets.map((x) => hm(new Date(x.firstAt))))]
+    .sort((a, b) => festSort(Number(a.slice(0, 2)) + Number(a.slice(3)) / 60) - festSort(Number(b.slice(0, 2)) + Number(b.slice(3)) / 60))
+    .slice(0, 14);
+
+  let day: StoryExtras["day"];
+  if (s.longestDay && s.latestShot) {
+    const lastH = hours(new Date(s.latestShot.at));
+    const firstH = (festSort(lastH) - s.longestDay.hours + 24) % 24;
+    const lab = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+    day = { label: `Ziua ${s.longestDay.day}`, firstH, lastH, first: lab(firstH), last: lab(lastH) };
+  }
+
+  const m = s.topMosh;
+  return {
+    festival,
+    persona,
+    lastShot: s.latestShot ? short(s.latestShot.label) : undefined,
+    setTimes: setTimes.length >= 3 ? setTimes : undefined,
+    day,
+    moshMeta: m ? `vârf ${m.peakG.toFixed(1).replace(".", ",")} g · ${hm(new Date(m.at))}` : undefined,
+    recap: [
+      `${s.inWindowCount} poze`,
+      s.sets.length ? `${s.sets.length} seturi` : null,
+      m ? `mosh ${m.score}` : null,
+      PERSONAS[persona]?.name ?? null,
+    ].filter((x): x is string => !!x),
+  };
+}

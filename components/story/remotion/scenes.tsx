@@ -90,7 +90,7 @@ export function IntroScene({ slide, c, x }: SceneProps) {
         <At x={560} y={1120}>
           <Drop delay={44} rotate={-6}>
             <div style={{ background: B.lime, borderRadius: 24, padding: "22px 34px", boxShadow: `10px 10px 0 ${B.night}` }}>
-              <p style={{ ...display(84), color: B.night }}>ULTIMA: {x.lastShot}</p>
+              <p style={{ ...display(84), color: B.night, whiteSpace: "nowrap" }}>ULTIMA: {x.lastShot}</p>
             </div>
           </Drop>
         </At>
@@ -194,12 +194,12 @@ export function NightScene({ slide, c, x }: SceneProps) {
       )}
       <At x={40} y={500}>
         <Pop delay={12} origin="20% 60%">
-          <p style={{ ...display(h && h.length > 2 ? 600 : 760, 62), lineHeight: 0.8, color: c.ink }}>
+          <p style={{ ...display(h && h.length > 2 ? 500 : 760, 62), lineHeight: 0.8, color: c.ink }}>
             <CountText text={h ?? slide.big} start={12} duration={40} />
           </p>
         </Pop>
       </At>
-      <At x={h && h.length > 2 ? 900 : 820} y={560}>
+      <At x={h && h.length > 2 ? 740 : 820} y={560}>
         <Rise delay={30}>
           <p style={{ ...display(150, 62), color: B.lime }}>ORE</p>
         </Rise>
@@ -610,9 +610,9 @@ export function OutroScene({ slide, c, x }: SceneProps) {
         </At>
       ) : null}
       {slide.sub && (
-        <At y={1450} w={936}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 18, height: 120, borderRadius: 60, background: B.lime, transform: `scale(${presale * (1 + Math.sin(frame / 6) * 0.015)})` }}>
-            <span style={{ ...text(44, 800, B.night) }}>{slide.sub}</span>
+        <At y={1470} w={936}>
+          <div style={{ textAlign: "center", transform: `scale(${presale * (1 + Math.sin(frame / 6) * 0.02)})` }}>
+            <span style={{ ...text(44, 800, B.lime) }}>{slide.sub}</span>
           </div>
         </At>
       )}
