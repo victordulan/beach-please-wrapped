@@ -1,10 +1,10 @@
 "use client";
 
 // Fluxul Wrapped: selecție → procesare pe telefon → „Am ghicit bine?” → generare (AI cu fallback) → story.
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
-import StoryScreen from "@/components/wrapped/StoryScreen";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
@@ -21,6 +21,15 @@ import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
+
+// Încărcare la cerere (rețea aglomerată la festival): story-ul (Remotion, ~160 KB gz) nu intră în prima încărcare.
+// Îl cerem când omul pornește fluxul (efectul pe `phase`), deci e gata până la final; dacă nu, `loading` arată
+// tot ecranul de generare. O reîncercare la eșec de rețea.
+const loadStoryScreen = () =>
+  import("@/components/wrapped/StoryScreen").catch(() => import("@/components/wrapped/StoryScreen"));
+const StoryScreen = dynamic(loadStoryScreen, {
+  loading: () => <ProcessingScreen progress={{ phase: "done", done: 1, total: 1 }} label="Îți scriem Wrapped-ul…" />,
+});
 
 type Phase = "pick" | "processing" | "confirm" | "generating" | "story";
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
@@ -85,6 +94,11 @@ export default function WrappedPage() {
     // /wrapped?demo → direct demo-ul (pentru pitch)
     if (p.has("demo")) void showDemo(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
+
+  // preîncărcare: din clipa în care omul a pornit fluxul (poze, lineup sau demo)
+  useEffect(() => {
+    if (phase !== "pick") loadStoryScreen().catch(() => undefined);
+  }, [phase]);
 
   async function onFiles(list: FileList | null) {
     const files = list ? [...list] : [];
