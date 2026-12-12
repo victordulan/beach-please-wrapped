@@ -1,9 +1,9 @@
 "use client";
 
-// Procesarea pe telefon (Task 4 Step 1): pașii vizibili (status, nu doar o bară), mesaje care se schimbă cu
-// fade, bară care avansează lin. Fără bucle care pulsează: ecranul ăsta poate sta deschis zeci de secunde.
+// Procesarea pe telefon (Task 4 Step 1): o singură bară + pasul curent (status, nu doar o bară), iar mesajul mare
+// se schimbă cu fade pe loc. Fără bucle care pulsează: ecranul ăsta poate sta deschis zeci de secunde.
 import { useEffect, useState } from "react";
-import { Eyebrow, Screen } from "@/components/wrapped/ui";
+import { displayFont, Eyebrow, Screen } from "@/components/wrapped/ui";
 import type { Progress } from "@/lib/wrapped/flow";
 
 const MESSAGES = [
@@ -20,7 +20,6 @@ const STEPS: { phase: Exclude<Progress["phase"], "done">; label: string }[] = [
   { phase: "signals", label: "Ne uităm la poze" },
   { phase: "videos", label: "Măsurăm mosh-ul din clipuri" },
 ];
-const ORDER: Progress["phase"][] = ["times", "signals", "videos", "done"];
 
 // fiecare fază are o felie din bară, ca progresul să nu sară înapoi
 const PHASE_SPAN: Record<Progress["phase"], [number, number]> = {
@@ -40,63 +39,54 @@ export default function ProcessingScreen({ progress, label }: { progress: Progre
   const [a, b] = progress ? PHASE_SPAN[progress.phase] : [0, 0];
   const frac = progress && progress.total ? progress.done / progress.total : 0;
   const pct = Math.round(100 * (a + (b - a) * frac));
-  const cur = progress ? ORDER.indexOf(progress.phase) : -1;
   const generating = !!label; // a doua etapă: textele și colajul
+  // pasul curent, sub bară; înainte de primul progres arătăm primul pas
+  const step = generating ? undefined : progress ? STEPS.find((s) => s.phase === progress.phase) : STEPS[0];
 
   return (
-    <Screen className="flex flex-col justify-center gap-8 px-6 py-[max(2rem,env(safe-area-inset-top))]">
-      <div className="space-y-3">
-        <Eyebrow>{generating ? "Aproape gata" : "Pe telefonul tău"}</Eyebrow>
+    <Screen className="flex flex-col justify-center gap-7 px-6 py-[max(2rem,env(safe-area-inset-top))]">
+      {/* bloc de înălțime fixă, lipit de bară: mesajele de 2 sau 4 rânduri nu mută bara */}
+      <div className="flex min-h-[12rem] flex-col justify-end gap-4">
+        <Eyebrow accent>{generating ? "Aproape gata" : "Pe telefonul tău"}</Eyebrow>
         {/* key = mesajul: fiecare mesaj nou intră cu fade, pe loc */}
         <p
           key={generating ? label : k}
           aria-live="polite"
-          className="fade min-h-[6.5rem] text-[2.5rem] leading-[0.95] font-black tracking-[-0.01em] uppercase"
-          style={{ fontFamily: "var(--font-display)", fontStretch: "75%", fontVariationSettings: '"wdth" 75' }}
+          className="fade text-[40px] leading-[0.9] font-black tracking-[-0.01em] text-balance uppercase"
+          style={displayFont()}
         >
           {generating ? label : MESSAGES[k]}
         </p>
       </div>
 
-      <div
-        className="h-2 w-full overflow-hidden rounded-full bg-white/10"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={generating ? 100 : pct}
-      >
+      <div className="space-y-3">
         <div
-          className="bar-fill h-full rounded-full"
-          style={{ width: `${generating ? 100 : Math.max(4, pct)}%`, background: "linear-gradient(90deg, #D12696, #EE43DF, #FD7FD2)" }}
-        />
-      </div>
-
-      <ol className="space-y-3">
-        {STEPS.map((s, i) => {
-          const done = generating || cur > ORDER.indexOf(s.phase);
-          const active = !generating && progress?.phase === s.phase;
-          return (
-            <li key={s.phase} className={`flex items-center gap-3 text-[17px] transition-opacity duration-300 ${done || active ? "" : "opacity-40"}`}>
-              <span
-                aria-hidden
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-black ${
-                  done ? "bg-[#73F94C] text-[#001030]" : active ? "bg-[#EE43DF] text-white" : "ring-2 ring-white/25 ring-inset"
-                }`}
-              >
-                {done ? "✓" : i + 1}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={generating ? 100 : pct}
+          aria-valuetext={step?.label}
+        >
+          <div className="bar-fill h-full rounded-full bg-[#73F94C]" style={{ width: `${generating ? 100 : Math.max(4, pct)}%` }} />
+        </div>
+        <p className="flex min-h-6 items-baseline justify-between gap-3 text-[15px] text-white/65">
+          {step && (
+            <>
+              <span key={step.phase} className="fade">
+                {step.label}
               </span>
-              <span className="flex-1">{s.label}</span>
-              {active && progress && progress.total > 1 && (
-                <span className="text-sm text-white/60 tabular-nums">
+              {progress && progress.total > 1 && (
+                <span className="shrink-0 tabular-nums">
                   {progress.done}/{progress.total}
                 </span>
               )}
-            </li>
-          );
-        })}
-      </ol>
+            </>
+          )}
+        </p>
+      </div>
 
-      <p className="text-sm text-white/50">Stai pe ecran până termină. Dacă închizi pagina, o luăm de la capăt.</p>
+      <p className="text-[13px] leading-snug text-white/48">Stai pe ecran până termină. Dacă închizi pagina, o luăm de la capăt.</p>
     </Screen>
   );
 }
