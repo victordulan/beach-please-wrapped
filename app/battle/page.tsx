@@ -12,7 +12,8 @@ export default function BattlePage() {
   return (
     <main
       className="h-dvh w-full overflow-hidden"
-      style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.28) 0%, rgba(238,67,223,0) 45%), #001030" }}
+      // proiectoarele spală negrul: noapte mai închisă decât pe telefon, fără halouri decorative
+      style={{ background: "#000a26" }}
     >
       {sim !== null && <CrewBattle simulate={sim} />}
     </main>
