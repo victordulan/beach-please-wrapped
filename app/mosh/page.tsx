@@ -26,7 +26,8 @@ import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
 import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
-import type { NowPlaying, Vec3 } from "@/lib/types";
+import { myCrews } from "@/lib/crew";
+import type { CrewTag, NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
 type ErrorKind = "denied" | "no-sensor" | null;
@@ -51,6 +52,9 @@ const toVec = (a: DeviceMotionEventAcceleration | null): Vec3 | null =>
 export default function MoshPage() {
   const [phase, setPhase] = useState<Phase>("intro");
   const [nickname, setNickname] = useState("");
+  // bătălia de crew (/battle): pentru cine intră omul în pit. "" = solo
+  const [crews, setCrews] = useState<CrewTag[]>([]);
+  const [team, setTeam] = useState("");
   const [score, setScore] = useState(0);
   const [g, setG] = useState(0);
   const [best, setBest] = useState<Best | null>(null);
@@ -124,6 +128,10 @@ export default function MoshPage() {
 
   useEffect(() => {
     setNickname(localStorage.getItem("bpw.nickname") ?? ""); // eslint-disable-line react-hooks/set-state-in-effect
+    const mine = myCrews();
+    setCrews(mine);
+    const saved = localStorage.getItem("bpw.moshCrew") ?? "";
+    setTeam(mine.some((c) => c.code === saved) ? saved : "");
     return onNowPlaying((p) => {
       songRef.current = p;
       setSong(p);
@@ -186,6 +194,7 @@ export default function MoshPage() {
     recordBefore.current = bestMoshPeak()?.score ?? 0;
     setGapNote(null);
     const nick = nickname.trim().slice(0, 16) || "Anonim";
+    const crew = crews.find((c) => c.code === team) ?? null;
     timers.current.push(
       window.setInterval(() => {
         const now = performance.now();
@@ -225,6 +234,7 @@ export default function MoshPage() {
         void publishScore({
           deviceId: id,
           nickname: nick,
+          crew,
           score: sc,
           peakG: peakG(samples.current.map((x) => x.m)),
           at: now,
@@ -599,6 +609,29 @@ export default function MoshPage() {
           enterKeyHint="go"
           className="field"
         />
+        {crews.length > 0 && (
+          <fieldset>
+            <legend className="mb-2 text-[15px] text-white/65">Pentru cine sari</legend>
+            <div className="flex flex-wrap gap-2">
+              {[{ code: "", name: "Doar pentru mine" }, ...crews].map((c) => (
+                <button
+                  key={c.code || "solo"}
+                  type="button"
+                  aria-pressed={team === c.code}
+                  onClick={() => {
+                    setTeam(c.code);
+                    localStorage.setItem("bpw.moshCrew", c.code);
+                  }}
+                  className={`press min-h-11 rounded-full px-4 text-[15px] font-semibold ${
+                    team === c.code ? "bg-white text-[#001030]" : "edge text-white/80"
+                  }`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <PrimaryButton onClick={enterPit}>{phase === "done" ? "Încă o dată" : "Intru în pit"}</PrimaryButton>
       </div>
 
