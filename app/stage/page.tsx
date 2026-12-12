@@ -47,7 +47,9 @@ export default function StagePage() {
   const [now, setNow] = useState<NowPlaying | null>(null);
   const nowRef = useRef<NowPlaying | null>(null);
   const [moshSong, setMoshSong] = useState<NowPlaying | null>(null);
-  const [moshUntil, setMoshUntil] = useState(0);
+  const moshUntil = useRef(0);
+  const [showMosh, setShowMosh] = useState(false);
+  const [clock, setClock] = useState(0);
   const [operator, setOperator] = useState(false);
   const [artist, setArtist] = useState("");
   const [title, setTitle] = useState("");
@@ -83,9 +85,11 @@ export default function StagePage() {
       setLive(recent.length);
       setTop([...all].sort((a, b) => b.best - a.best || b.bestG - a.bestG).slice(0, 5));
       if (g >= MOSH_AT) {
-        setMoshUntil(t + 2500);
+        moshUntil.current = t + 2500;
         setMoshSong(nowRef.current);
       }
+      setShowMosh(moshUntil.current > t);
+      setClock(t);
     }, 100);
     return () => clearInterval(id);
   }, []);
@@ -125,7 +129,6 @@ export default function StagePage() {
     setTitle("");
   };
 
-  const showMosh = moshUntil > Date.now();
   const songLine = (s: NowPlaying | null) => (s ? `${s.artist ? s.artist + " — " : ""}${s.title}` : "");
 
   return (
@@ -188,7 +191,7 @@ export default function StagePage() {
             </ul>
           )}
           <p className="mt-3 text-xs opacity-50">
-            realtime: {realtimeMode} · ultimul scor: {lastMsgAt ? `${Math.round((Date.now() - lastMsgAt) / 1000)}s în urmă` : "—"}
+            realtime: {realtimeMode} · ultimul scor: {lastMsgAt ? `${Math.max(0, Math.round((clock - lastMsgAt) / 1000))}s în urmă` : "—"}
           </p>
         </div>
       )}
