@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
 import Qr from "@/components/Qr";
-import { crowdStats, hypeStep, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, showcaseOn, showcaseStep, toggleShowcase, type HypeState, type ShowcaseState } from "@/lib/crowd";
+import { CROWD_LIVE_MS, CROWD_ONLINE_MS, crowdStats, hypeStep, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, showcaseOn, showcaseStep, toggleShowcase, type HypeState, type ShowcaseState } from "@/lib/crowd";
 import { eventCounts } from "@/lib/events";
 import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
@@ -16,8 +16,8 @@ const SETLIST_SLOTS = Object.keys(SETLISTS)
   .sort((a, b) => a.start.localeCompare(b.start));
 const hhmm = (iso: string) => iso.slice(11, 16);
 
-const LIVE_MS = 3500; // gauge = maximul din ultimele 3,5 s (heartbeat ~2 s + jitter, #16)
-const ONLINE_MS = 7000; // „în pit acum”: telefoanele nemișcate trimit un semn de viață la 5 s
+const LIVE_MS = CROWD_LIVE_MS; // gauge = maximul din ultimele 3,5 s (heartbeat ~2 s + jitter, #16)
+const ONLINE_MS = CROWD_ONLINE_MS; // „în pit acum” + sala (#23): telefoanele nemișcate trimit un semn de viață la 5 s
 const REBROADCAST_MS = 15000; // telefoanele care intră târziu află melodia; fiecare retrimitere ajunge la toate telefoanele și se numără la limita Supabase Free
 
 type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
@@ -121,7 +121,7 @@ export default function StagePage() {
       setOnline(n);
       showcase.current = showcaseStep(showcase.current, n, now);
       setVitrina(showcaseOn(showcase.current));
-      const c = crowdStats(recent.current.values(), now);
+      const c = crowdStats(recent.current.values(), now, ONLINE_MS); // aceeași fereastră ca header-ul (#23)
       setCrowd(c);
       if (c.avg > recordRef.current && c.live > 0) {
         recordRef.current = nextRecord(recordRef.current, c.avg);
