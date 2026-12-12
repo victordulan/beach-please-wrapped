@@ -1,11 +1,15 @@
 "use client";
 
-// Pagina unui crew: intrarea (cu acord, Art. 9.5), apoi „Cu cine ai stat cel mai mult”, highlights, membri, invitație.
-// DEMO42 merge fără rețea (lib/crewDemo.ts). Numele artiștilor vin din program (data/), nu din cod (Art. 9.1).
+// Pagina unui crew: intrarea (cu acord, Art. 9.5), apoi „Cu cine ai stat cel mai mult” (cifra mare + nopțile voastre
+// pe program, components/crew/OverlapNight), recordurile, membrii, invitația. DEMO42 merge fără rețea (lib/crewDemo.ts).
+// Numele artiștilor vin din program (data/), nu din cod (Art. 9.1).
+// Fără animație de intrare pe ecran: cardul de sus avea .rise (opacitate 0 → 1) și, prins de un cadru pictat înainte să
+// se termine animația (tab în fundal, hidratare lentă pe telefon, previzualizare ascunsă), rămânea estompat.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Qr from "@/components/Qr";
+import { OverlapNight } from "@/components/crew/OverlapNight";
 import { BottomBar, Check, displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { PERSONAS } from "@/lib/ai/personas";
 import {
@@ -14,7 +18,6 @@ import {
   type CrewMember,
   type CrewPayload,
   DEMO_CREW_CODE,
-  expiryLabel,
   fmtDuration,
   forgetCrew,
   isCrewCode,
@@ -48,15 +51,43 @@ type View =
   | { kind: "crew"; data: CrewData; demo: boolean };
 
 const REFRESH_MS = 15_000;
+/** /mosh citește cheia asta și preselectează crew-ul (dacă e în myCrews()). */
+const MOSH_CREW_KEY = "bpw.moshCrew";
 const who = (m: CrewMember) => (m.isMe ? "Tu" : m.nickname);
 const crewTitle = (d: CrewData) => d.name ?? `Crew ${d.code}`;
 const shell =
-  "flex flex-col gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(8.5rem+env(safe-area-inset-bottom))]";
+  "flex flex-col gap-10 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]";
+const hairlines = "border-t border-white/[0.09] [&>*]:border-b [&>*]:border-white/[0.09]";
 
 const readLocal = () => ({ real: realPayload(), demo: loadMyPayload()?.demo === true });
 
+/** Un „%” stricat în URL nu dărâmă pagina: devine un cod invalid. */
+function safeDecode(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return "";
+  }
+}
+
+/** Membrii: non-membrii primesc lista goală de la server, deci numărul vine din crew_info (memberCount), dacă există. */
+const memberCount = (d: CrewData) => (d as CrewData & { memberCount?: number }).memberCount ?? d.members.length;
+
+/** „expiră în 6 zile”: după expires_at crew-ul nu mai e vizibil (verificat la fiecare citire). */
+function expiresIn(expiresAt: string | null, now = Date.now()): string | null {
+  const t = expiresAt ? new Date(expiresAt).getTime() : NaN;
+  if (Number.isNaN(t)) return null;
+  const left = t - now;
+  return left < 86_400_000 ? "expiră în mai puțin de o zi" : `expiră în ${plural(Math.ceil(left / 86_400_000), "zi", "zile")}`;
+}
+
+const sentence = (parts: (string | null | false)[]) => {
+  const s = parts.filter(Boolean).join(", ");
+  return s ? s[0].toUpperCase() + s.slice(1) : "";
+};
+
 export default function CrewView({ code: raw }: { code: string }) {
-  const code = normalizeCrewCode(decodeURIComponent(raw));
+  const code = normalizeCrewCode(safeDecode(raw));
   const demo = code === DEMO_CREW_CODE;
   const [view, setView] = useState<View>(() => (demo ? { kind: "crew", data: demoCrewData(), demo: true } : { kind: "loading" }));
   // Wrapped-ul de pe telefon: doar cel real intră într-un crew real; cel demo nu pleacă nicăieri.
@@ -117,7 +148,7 @@ export default function CrewView({ code: raw }: { code: string }) {
     return (
       <StateScreen
         title="Crew-ul ăsta nu există"
-        text={`Codul ${code || "ăsta"} nu e bun sau crew-ul a expirat (crew-urile se șterg după 7 zile).`}
+        text={`Codul ${code || "ăsta"} nu e bun sau crew-ul a expirat (un crew nu mai e vizibil după 7 zile).`}
       >
         <Link href="/crew" className="press btn btn-quiet">
           Înapoi la crew-uri
@@ -131,6 +162,7 @@ export default function CrewView({ code: raw }: { code: string }) {
       </StateScreen>
     );
 
+  // Non-membrii primesc de la server lista goală de membri: ajung tot aici, pe ecranul de intrare.
   const me = view.data.members.find((m) => m.isMe);
   if (!me)
     return (
@@ -146,7 +178,7 @@ export default function CrewView({ code: raw }: { code: string }) {
   return <CrewScreen data={view.data} demo={view.demo} myPayload={me.payload ?? local.real} />;
 }
 
-// ── Ecranul de intrare: ce vede crew-ul, cât stă pe server, acordul ───────────────────────────────────
+// ── Ecranul de intrare: ce vede crew-ul, cât rămâne vizibil, acordul ─────────────────────────────────
 
 const SHARED = [
   "Porecla ta",
@@ -203,38 +235,35 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
     );
   }
 
-  const expiry = expiryLabel(data.expiresAt);
+  const count = memberCount(data);
   return (
     <Screen className={shell}>
       <Header />
       <div className="space-y-3">
-        <Eyebrow accent>Invitație în crew</Eyebrow>
+        <Eyebrow>Te-a invitat cineva în crew-ul</Eyebrow>
         <Title>{crewTitle(data)}</Title>
-        <p className="text-[15px] text-white/65 tabular-nums">
-          {membersLabel(data.members.length)}
-          {expiry && ` · ${expiry}`}
+        <p className="text-[15px] text-white/48 tabular-nums">
+          {sentence([count > 0 && membersLabel(count), expiresIn(data.expiresAt)])}
         </p>
       </div>
 
-      <section className="edge rounded-[20px] bg-[#0B1B45] p-4">
-        <Eyebrow>Ce vede crew-ul</Eyebrow>
-        <ul className="mt-2">
+      <section className="space-y-3">
+        <Eyebrow>Ce vede crew-ul despre tine</Eyebrow>
+        <ul className={hairlines}>
           {SHARED.map((s) => (
-            <li key={s} className="flex min-h-11 items-center gap-3 text-[15px] [&+&]:border-t [&+&]:border-white/[0.09]">
-              <span aria-hidden className="text-[#73F94C]">
-                ✓
-              </span>
+            <li key={s} className="flex min-h-12 items-center gap-3 py-2 text-[17px] tracking-[-0.01em]">
+              <Tick />
               {s}
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[13px] leading-snug text-white/65">
-          Nu vede pozele tale, numele tău real sau telefonul tău. Datele stau pe server cel mult 7 zile, apoi crew-ul se
-          șterge. „Ieși din crew” îți șterge rândul oricând.
+        <p className="text-[15px] leading-snug text-white/65">
+          Nu vede pozele tale, numele tău real sau telefonul tău. Crew-ul nu mai e vizibil după 7 zile, iar „Ieși din
+          crew” îți șterge rândul oricând.
         </p>
       </section>
 
-      <div className="space-y-4">
+      <div className="space-y-5">
         <label className="block">
           <span className="label mb-2 block">Porecla ta</span>
           <input
@@ -246,29 +275,29 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
             onChange={(e) => setNick(e.target.value)}
           />
         </label>
-        <label className="press flex cursor-pointer items-start gap-3 rounded-[20px] py-1">
+        <label className="press flex min-h-11 cursor-pointer items-start gap-3 py-1">
           <input type="checkbox" className="sr-only" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <Check on={consent} />
           <span className="text-[15px] leading-snug">
-            Sunt de acord ca membrii crew-ului să vadă datele de mai sus, păstrate pe server cel mult 7 zile.
+            Sunt de acord ca membrii crew-ului să vadă datele de mai sus. Crew-ul nu mai e vizibil după 7 zile.
           </span>
         </label>
         {wrapped === "none" && (
-          <p className="text-[13px] leading-snug text-white/48">
+          <p className="text-[15px] leading-snug text-white/48">
             Încă n-ai Wrapped pe telefonul ăsta: intri cu porecla, iar seturile apar după ce ți-l faci.
           </p>
         )}
         {wrapped === "demo" && (
-          <div className="edge rounded-[20px] bg-[#0B1B45] p-4">
+          <div className="space-y-1">
             <p className="text-[17px] font-semibold tracking-[-0.01em]">Fă-ți Wrapped-ul ca să intri în comparație</p>
-            <p className="mt-1 text-[15px] leading-snug text-white/65">
+            <p className="text-[15px] leading-snug text-white/65">
               Pe telefonul ăsta e doar Wrapped-ul demo, iar datele demo nu intră într-un crew real. Fă-ți Wrapped-ul din
               pozele tale și intri automat, cu acordul de mai sus.
             </p>
           </div>
         )}
         {error && (
-          <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+          <p role="alert" className="edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
             <ErrorDot />
             <span>{error}</span>
           </p>
@@ -285,7 +314,7 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
               type="button"
               disabled={!ready}
               onClick={join}
-              className="press mt-1 flex min-h-11 w-full items-center justify-center text-[15px] font-bold text-white/65 disabled:opacity-40"
+              className="press mt-1 flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-white/65 disabled:opacity-40"
             >
               {busy ? "Intru…" : "Intră doar cu porecla"}
             </button>
@@ -295,7 +324,7 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
             <PrimaryButton disabled={!ready} onClick={join}>
               {busy ? "Intru…" : "Intră în crew"}
             </PrimaryButton>
-            <Link href="/crew" className="press mt-1 flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65">
+            <Link href="/crew" className="press mt-1 flex min-h-11 items-center justify-center text-[15px] font-semibold text-white/65">
               Nu acum
             </Link>
           </>
@@ -305,17 +334,16 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
   );
 }
 
-// ── Crew-ul: comparația, highlights, membri, invitație ───────────────────────────────────────────────
+// ── Crew-ul: cu cine ai stat cel mai mult, recordurile, membrii, invitația ──────────────────────────
 
 function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; myPayload: CrewPayload | null }) {
   const router = useRouter();
   const ranked = useMemo(() => rankCompanions(myPayload, data.members), [myPayload, data.members]);
-  // eu intru în highlights cu payload-ul de pe telefon dacă serverul încă nu-l are
+  // eu intru în recorduri cu payload-ul de pe telefon dacă serverul încă nu-l are
   const members = useMemo(() => data.members.map((m) => (m.isMe ? { ...m, payload: myPayload } : m)), [data.members, myPayload]);
   const h = useMemo(() => crewHighlights(members), [members]);
   const [hint, setHint] = useState("");
   const [leaving, setLeaving] = useState(false);
-  const expiry = expiryLabel(data.expiresAt);
   const inviteIsPrimary = !demo && !!myPayload; // atunci „Invită” e butonul lime de jos
 
   async function invite() {
@@ -348,75 +376,83 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
     else setHint("N-am putut ieși acum. Încearcă din nou.");
   }
 
+  /** Spre pit, sărind pentru crew-ul ăsta: /mosh îl preselectează din bpw.moshCrew (dacă e în crew-urile mele). */
+  function toPit() {
+    haptic();
+    rememberCrew(data.code, data.name);
+    try {
+      localStorage.setItem(MOSH_CREW_KEY, data.code);
+    } catch {
+      // mod privat / stocare plină: /mosh pornește fără crew preselectat
+    }
+  }
+
+  // Lista membrilor, în ordinea clasamentului: eu, apoi cu cine am stat cel mai mult, apoi restul.
+  const rows = useMemo(() => {
+    const rank = new Map(ranked.map((c, i) => [c.member, { n: i + 1, c }]));
+    const mine = members.filter((m) => m.isMe);
+    const others = data.members.filter((m) => !m.isMe);
+    const byRank = others.filter((m) => rank.has(m)).sort((a, b) => rank.get(a)!.n - rank.get(b)!.n);
+    const rest = others.filter((m) => !rank.has(m));
+    return [...mine, ...byRank, ...rest].map((m) => ({ m, r: rank.get(m) ?? null }));
+  }, [ranked, members, data.members]);
+
   const top = ranked[0];
+  const nights = top ? new Set(top.slotIds.map((id) => slotById(id)?.day).filter(Boolean)).size : 0;
   return (
     <Screen className={shell}>
       <Header />
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Eyebrow accent>Crew</Eyebrow>
-          {demo && <Chip>Date demo</Chip>}
-        </div>
         <Title>{crewTitle(data)}</Title>
-        <p className="text-[15px] text-white/65 tabular-nums">
-          Cod {data.code} · {membersLabel(data.members.length)}
-          {expiry && ` · ${expiry}`}
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] text-white/48 tabular-nums">
+          {demo && (
+            <span className="inline-flex h-6 items-center rounded-full px-2.5 text-[13px] font-semibold text-[#FD7FD2] shadow-[inset_0_0_0_1px_rgb(253_127_210/0.45)]">
+              Date demo
+            </span>
+          )}
+          <span>{sentence([membersLabel(data.members.length), expiresIn(data.expiresAt)])}</span>
         </p>
       </div>
 
       {myPayload ? (
-        <section className="space-y-3">
-          <Eyebrow>Cu cine ai stat cel mai mult</Eyebrow>
-          {!top ? (
-            <Card>
-              <p className="text-[15px] leading-snug text-white/65">
+        <section className="space-y-7">
+          <div>
+            <Eyebrow>Cu cine ai stat cel mai mult</Eyebrow>
+            {!top ? (
+              <p className="mt-2 text-[17px] leading-snug text-white/65">
                 Încă nu e nimeni de comparat. Invită-ți gașca: comparația apare când își fac și ei Wrapped-ul.
               </p>
-            </Card>
-          ) : (
-            <>
-              <div className="rise depth rounded-[20px] bg-[#0B1B45] p-5">
-                <Eyebrow>Nr. 1 · timp împreună</Eyebrow>
+            ) : (
+              <>
                 <p
-                  className="mt-2 bg-gradient-to-b from-[#FD7FD2] to-[#EE43DF] bg-clip-text text-[88px] leading-[0.86] font-black tracking-[-0.02em] text-transparent tabular-nums"
+                  className="mt-3 inline-block bg-gradient-to-r from-[#EE43DF] to-[#FD7FD2] bg-clip-text pr-1 text-[clamp(88px,28vw,120px)] leading-[0.8] font-black tracking-[-0.02em] text-transparent tabular-nums"
                   style={displayFont(62)}
                 >
                   {fmtDuration(top.minutes)}
                 </p>
-                <p className="mt-3 text-[28px] leading-[0.95] font-black uppercase" style={displayFont()}>
+                <p className="mt-3 text-[34px] leading-[0.92] font-black text-balance uppercase" style={displayFont()}>
                   cu {top.member.nickname}
                 </p>
-                <p className="mt-1 text-[15px] text-white/65 tabular-nums">
-                  {top.slotIds.length ? setsTogether(top.slotIds.length) : "Niciun set comun încă"}
+                <p className="mt-2 text-[17px] text-white/65 tabular-nums">
+                  {top.slotIds.length
+                    ? `${setsTogether(top.slotIds.length)}, în ${plural(nights, "noapte", "nopți")}`
+                    : "Niciun set comun încă"}
                 </p>
-                {top.slotIds.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {top.slotIds.slice(0, 4).map((id) => (
-                      <Chip key={id}>{slotById(id)?.artist ?? id}</Chip>
-                    ))}
-                    {top.slotIds.length > 4 && <Chip>+{top.slotIds.length - 4}</Chip>}
-                  </div>
-                )}
-              </div>
-              {ranked.length > 1 && (
-                <Card>
-                  {ranked.slice(1).map((c, i) => (
-                    <Row key={`${c.member.nickname}-${i}`} lead={`#${i + 2}`} title={c.member.nickname}>
-                      {c.slotIds.length ? `${setsTogether(c.slotIds.length)} · ${fmtDuration(c.minutes)}` : "niciun set comun"}
-                    </Row>
-                  ))}
-                </Card>
-              )}
-            </>
+              </>
+            )}
+          </div>
+          {top?.member.payload && (
+            <OverlapNight key={top.member.nickname} mine={myPayload.sets} theirs={top.member.payload.sets} name={top.member.nickname} />
           )}
         </section>
       ) : (
-        <section className="edge rounded-[20px] bg-[#0B1B45] p-5">
-          <Eyebrow>Comparația</Eyebrow>
-          <p className="mt-2 text-[28px] leading-[0.95] font-black text-balance uppercase" style={displayFont()}>
-            Fă-ți Wrapped-ul ca să intri în comparație
+        <section className="space-y-3">
+          <Eyebrow>Cu cine ai stat cel mai mult</Eyebrow>
+          <p className="text-[34px] leading-[0.92] font-black text-balance uppercase" style={displayFont()}>
+            <span className="whitespace-nowrap">Fă-ți</span> <span className="whitespace-nowrap">Wrapped-ul</span> ca să intri în
+            comparație
           </p>
-          <p className="mt-2 text-[15px] leading-snug text-white/65">
+          <p className="text-[17px] leading-snug text-white/65">
             Citim ora pozelor pe telefonul tău și vedem cu cine din crew ai fost la aceleași concerte.
           </p>
         </section>
@@ -424,48 +460,62 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
 
       {h.compared > 0 && (
         <section className="space-y-3">
-          <Eyebrow>Highlights</Eyebrow>
-          <Card>
-            {h.topSet && <Row title={topSetLine(h.topSet)}>Setul crew-ului</Row>}
-            {h.topMosher && (
-              <Row title={`${who(h.topMosher.member)} · ${h.topMosher.score}`}>Cel mai tare în Mosh Mode</Row>
-            )}
-            {h.nightOwl && (
-              <Row title={`${who(h.nightOwl.member)} · ${h.nightOwl.time}`}>A stat cel mai târziu (ultima poză)</Row>
-            )}
-            <Row title={plural(h.distinctSets, "set", "seturi")}>Văzute de crew, în total</Row>
-          </Card>
+          <Eyebrow>Recordurile crew-ului</Eyebrow>
+          <ul className={hairlines}>
+            {h.topSet && <Row title={topSetLine(h.topSet)} sub="Setul crew-ului" />}
+            {h.topMosher && <Row title={who(h.topMosher.member)} sub="Cel mai tare în Mosh Mode" value={String(h.topMosher.score)} />}
+            {h.nightOwl && <Row title={who(h.nightOwl.member)} sub="A stat cel mai târziu (ultima poză)" value={h.nightOwl.time} />}
+            <Row title="Seturi văzute de crew" sub="În total, fără dubluri" value={String(h.distinctSets)} />
+          </ul>
         </section>
       )}
 
       <section className="space-y-3">
-        <Eyebrow>Membri · {data.members.length}</Eyebrow>
-        <Card>
-          {members.map((m, i) => (
-            <Row key={`${m.nickname}-${i}`} title={m.nickname} badge={m.isMe && m.nickname !== "Tu" ? "tu" : undefined}>
-              {m.payload
-                ? [m.payload.persona && PERSONAS[m.payload.persona].name, plural(m.payload.daysPresent, "zi", "zile")]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "fără Wrapped încă"}
-            </Row>
+        <Eyebrow>{membersLabel(data.members.length)}</Eyebrow>
+        <ul className={hairlines}>
+          {rows.map(({ m, r }, i) => (
+            <li key={`${m.nickname}-${i}`} className="flex min-h-16 items-center gap-3 py-2.5">
+              {ranked.length > 0 && (
+                <span className="w-5 shrink-0 text-[15px] font-semibold text-white/48 tabular-nums">{r ? r.n : ""}</span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[17px] font-semibold tracking-[-0.01em]">
+                  {m.nickname}
+                  {m.isMe && m.nickname !== "Tu" && <span className="font-normal text-white/48"> (tu)</span>}
+                </p>
+                <p className="truncate text-[15px] text-white/65">
+                  {m.payload
+                    ? sentence([m.payload.persona && PERSONAS[m.payload.persona].name, plural(m.payload.daysPresent, "zi", "zile")])
+                    : "Fără Wrapped încă"}
+                </p>
+              </div>
+              {r &&
+                (r.c.slotIds.length ? (
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="text-[17px] font-semibold">{fmtDuration(r.c.minutes)}</p>
+                    <p className="text-[13px] text-white/48">{plural(r.c.slotIds.length, "set", "seturi")}</p>
+                  </div>
+                ) : (
+                  <p className="shrink-0 text-[13px] text-white/48">niciun set comun</p>
+                ))}
+            </li>
           ))}
-        </Card>
+        </ul>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <Eyebrow>Invită-ți gașca</Eyebrow>
-        <Card className="flex items-center gap-4">
-          <Qr path={`/crew/${data.code}`} size={132} className="shrink-0" />
-          <div className="min-w-0 space-y-1">
-            <p className="text-[36px] leading-none font-black tracking-[0.08em] tabular-nums" style={displayFont()}>
+        <div className="flex items-center gap-5">
+          <Qr path={`/crew/${data.code}`} size={124} className="shrink-0" />
+          <div className="min-w-0 space-y-2">
+            <p className="text-[44px] leading-none font-black tracking-[0.04em] tabular-nums" style={displayFont()}>
               {data.code}
             </p>
-            <p className="text-[13px] leading-snug text-white/65">
+            <p className="text-[15px] leading-snug text-white/65">
               Scanează sau trimite link-ul. {demo ? "Crew-ul demo merge pe orice telefon." : "Intră cu acordul lor."}
             </p>
           </div>
-        </Card>
+        </div>
         {!inviteIsPrimary && <SecondaryButton onClick={invite}>Trimite link-ul</SecondaryButton>}
         {hint && (
           <p role="status" className="text-center text-[13px] break-all text-white/65">
@@ -484,7 +534,7 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
             type="button"
             disabled={leaving}
             onClick={leave}
-            className="press min-h-11 text-[15px] font-bold text-white/65 underline decoration-white/30 underline-offset-4"
+            className="press min-h-11 text-[15px] font-semibold text-white/65 underline decoration-white/30 underline-offset-4"
           >
             {leaving ? "Ies…" : "Ieși din crew"}
           </button>
@@ -511,6 +561,11 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
         ) : (
           <PrimaryButton onClick={invite}>Invită în crew</PrimaryButton>
         )}
+        {!demo && (
+          <Link href="/mosh" onClick={toPit} className="press btn btn-quiet mt-2 h-11">
+            Intră în pit pentru crew
+          </Link>
+        )}
       </BottomBar>
     </Screen>
   );
@@ -521,37 +576,38 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
 function Header() {
   return (
     <header className="flex items-center justify-between gap-4">
-      <Link href="/crew" className="press -ml-2 flex min-h-11 items-center px-2 text-[15px] font-bold text-white/65">
-        ← Crew-uri
+      <Link href="/crew" className="press -ml-2 flex min-h-11 items-center gap-1 px-2 text-[15px] font-semibold text-white/65">
+        <svg aria-hidden viewBox="0 0 12 20" className="h-4 w-2.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 2 2 10l8 8" />
+        </svg>
+        Crew-uri
       </Link>
     </header>
   );
 }
 
-function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`edge rounded-[20px] bg-[#0B1B45] p-4 ${className}`}>{children}</div>;
-}
-
-function Row({ title, children, lead, badge }: { title: string; children?: ReactNode; lead?: string; badge?: string }) {
+/** Un rând de listă: faptul (17px), ce e (white/65) și, opțional, cifra în dreapta, în fontul de afiș. */
+function Row({ title, sub, value }: { title: string; sub: string; value?: string }) {
   return (
-    <div className="flex min-h-14 items-center gap-3 px-1 py-2 [&+&]:border-t [&+&]:border-white/[0.09]">
-      {lead && <span className="w-8 shrink-0 text-[15px] font-bold text-white/48 tabular-nums">{lead}</span>}
+    <li className="flex min-h-16 items-center gap-4 py-2.5">
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
-          <span className="truncate">{title}</span>
-          {badge && <Chip>{badge}</Chip>}
-        </p>
-        {children && <p className="text-[15px] text-white/65 tabular-nums">{children}</p>}
+        <p className="text-[17px] leading-snug font-semibold tracking-[-0.01em] text-pretty">{title}</p>
+        <p className="text-[15px] text-white/65">{sub}</p>
       </div>
-    </div>
+      {value && (
+        <p className="shrink-0 text-[32px] leading-none font-black tabular-nums" style={displayFont()}>
+          {value}
+        </p>
+      )}
+    </li>
   );
 }
 
-function Chip({ children }: { children: ReactNode }) {
+function Tick() {
   return (
-    <span className="edge inline-flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/80 uppercase">
-      {children}
-    </span>
+    <svg aria-hidden viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-[#73F94C]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+    </svg>
   );
 }
 
@@ -559,10 +615,7 @@ function Loading() {
   return (
     <Screen className={shell}>
       <Header />
-      <div className="space-y-3">
-        <Eyebrow accent>Crew</Eyebrow>
-        <p className="text-[15px] text-white/65">Se încarcă crew-ul…</p>
-      </div>
+      <p className="text-[17px] text-white/65">Se încarcă crew-ul…</p>
     </Screen>
   );
 }
@@ -571,16 +624,13 @@ function StateScreen({ title, text, error, children }: { title: string; text: st
   return (
     <Screen className={shell}>
       <Header />
-      <section className="rise edge space-y-3 rounded-[20px] bg-[#0B1B45] p-6 text-center">
-        <p className="label flex items-center justify-center gap-2">
+      <section className="space-y-4 pt-4">
+        <Title>{title}</Title>
+        <p className="flex gap-3 text-[17px] leading-snug text-pretty text-white/65">
           {error && <ErrorDot />}
-          Crew
+          <span>{text}</span>
         </p>
-        <h1 className="text-[28px] leading-[0.95] font-black text-balance uppercase" style={displayFont()}>
-          {title}
-        </h1>
-        <p className="text-[15px] leading-snug text-white/65">{text}</p>
-        <div className="pt-2">{children}</div>
+        <div className="pt-4">{children}</div>
       </section>
     </Screen>
   );
