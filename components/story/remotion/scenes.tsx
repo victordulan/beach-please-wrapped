@@ -7,7 +7,7 @@ import PersonaBadge from "@/components/brand/PersonaBadge";
 import { BRAND as B, display, FONT_TEXT, HEAT } from "@/lib/brand";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
-import { At, Bg, clamp, CountText, Drop, Flip, Footer, Letters, PAD, Pop, Rise, useIn, useT } from "./primitives";
+import { At, Bg, clamp, CountText, Drop, Flip, Footer, KineticNumber, Letters, PAD, Pop, Rise, useIn, useT } from "./primitives";
 
 /** Date în plus față de SlideData, ca să umplem machetele (ore, cronologie, recap). Fără nume în componente. */
 export type StoryExtras = {
@@ -80,7 +80,7 @@ export function IntroScene({ slide, c, x }: SceneProps) {
       <At x={56} y={410}>
         <Pop delay={10} origin="20% 60%">
           <p style={{ ...display(photos && photos.length > 3 ? 520 : 640, 62), lineHeight: 0.8, color: c.ink, textShadow: `16px 16px 0 ${B.magenta}` }}>
-            <CountText text={photos ?? slide.big} start={10} duration={42} />
+            <KineticNumber text={photos ?? slide.big} start={10} />
           </p>
         </Pop>
       </At>
@@ -124,7 +124,7 @@ export function SetsScene({ slide, c, x }: SceneProps) {
       <At x={44} y={380}>
         <Pop delay={6} origin="30% 50%">
           <p style={{ ...display(n && n.length > 2 ? 600 : 820, 62), lineHeight: 0.8, color: c.ink, textShadow: `14px 14px 0 ${B.white}` }}>
-            <CountText text={n ?? slide.big} start={6} duration={40} />
+            <KineticNumber text={n ?? slide.big} start={6} />
           </p>
         </Pop>
       </At>
@@ -202,7 +202,7 @@ export function NightScene({ slide, c, x }: SceneProps) {
       <At x={40} y={500}>
         <Pop delay={12} origin="20% 60%">
           <p style={{ ...display(h && h.length > 2 ? 500 : 760, 62), lineHeight: 0.8, color: c.ink }}>
-            <CountText text={h ?? slide.big} start={12} duration={40} />
+            <KineticNumber text={h ?? slide.big} start={12} />
           </p>
         </Pop>
       </At>
@@ -321,7 +321,7 @@ export function MoshScene({ slide, c, x }: SceneProps) {
             {score !== null ? (
               <Pop delay={HIT - 6} from={0.3}>
                 <p style={{ ...display(500, 62), lineHeight: 0.8, color: B.lime, textShadow: `0 0 ${40 + flash * 120}px rgba(115,249,76,0.5)` }}>
-                  <CountText text={String(score)} start={16} duration={30} />
+                  <KineticNumber text={String(score)} start={HIT - 6} />
                 </p>
               </Pop>
             ) : (
@@ -383,7 +383,7 @@ export function WristbandScene({ slide, c, x }: SceneProps) {
             <div key={k} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <Pop delay={28 + k * 12} origin="30% 70%">
                 <p style={{ ...display(560, 62), lineHeight: 0.8, color: c.ink }}>
-                  <CountText text={it.n} start={28 + k * 12} duration={26} />
+                  <KineticNumber text={it.n} start={28 + k * 12} />
                 </p>
               </Pop>
               <Rise delay={40 + k * 12} y={40}>

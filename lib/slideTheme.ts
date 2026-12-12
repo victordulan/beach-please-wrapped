@@ -16,8 +16,14 @@ export type SlideColors = {
   mark: string;
 };
 
-const GLOW = `radial-gradient(circle at 85% 8%, rgba(238,67,223,0.85) 0%, rgba(238,67,223,0) 45%), radial-gradient(circle at 10% 95%, rgba(115,249,76,0.35) 0%, rgba(115,249,76,0) 40%), ${B.night}`;
-const NIBIRU = `linear-gradient(160deg, ${B.pink} 0%, ${B.magenta} 55%, ${B.deep} 100%)`;
+
+const solid = (bg: string, ink: string, accent: string, mark: string): Omit<SlideColors, "from" | "to"> => ({
+  css: bg,
+  stops: [[0, bg], [1, bg]],
+  ink,
+  accent,
+  mark,
+});
 
 const RAW: Record<string, Omit<SlideColors, "from" | "to">> = {
   intro: {
@@ -27,12 +33,13 @@ const RAW: Record<string, Omit<SlideColors, "from" | "to">> = {
     accent: B.magenta,
     mark: B.magenta,
   },
-  sets: { css: B.magenta, stops: [[0, B.magenta], [1, B.magenta]], ink: B.night, accent: B.white, mark: B.white },
-  night: { css: GLOW, stops: [[0, B.plum], [0.4, B.night], [1, B.night]], ink: B.white, accent: B.lime, mark: B.magenta },
-  mosh: { css: GLOW, stops: [[0, B.plum], [0.4, B.night], [1, B.night]], ink: B.white, accent: B.lime, mark: B.magenta },
-  wristband: { css: NIBIRU, stops: [[0, B.pink], [0.55, B.magenta], [1, B.deep]], ink: B.night, accent: B.lime, mark: B.night },
-  moments: { css: B.night, stops: [[0, B.night], [1, B.night]], ink: B.white, accent: B.lime, mark: B.magenta },
-  persona: { css: NIBIRU, stops: [[0, B.pink], [0.55, B.magenta], [1, B.deep]], ink: B.night, accent: B.white, mark: B.night },
+  // #22: fiecare slide din mijloc are o singură culoare plină, diferită, din tokenii AFTR (ca la Spotify Wrapped).
+  sets: solid(B.magenta, B.night, B.white, B.white),
+  night: solid(B.plum, B.white, B.lime, B.magenta),
+  mosh: solid(B.night, B.white, B.lime, B.magenta),
+  wristband: solid(B.lime, B.night, B.magenta, B.night),
+  moments: solid(B.deep, B.white, B.lime, B.white),
+  persona: solid(B.pink, B.night, B.white, B.night),
   outro: {
     css: `linear-gradient(180deg, ${B.night} 0%, ${B.plum} 50%, ${B.deep} 72%, ${B.pink} 100%)`,
     stops: [[0, B.night], [0.5, B.plum], [0.72, B.deep], [1, B.pink]],

@@ -1,9 +1,10 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { AftrLogo, AiSpark } from "@/components/brand/Logo";
 import { FONT_TEXT } from "@/lib/brand";
+import { charProgress, kineticTokens } from "@/lib/kinetic";
 
 export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 export const PAD = 72;
@@ -173,5 +174,55 @@ export function Bg({ css, children }: { css: string; children?: ReactNode }) {
       <AbsoluteFill style={{ background: css, scale: interpolate(frame, [0, 180], [1, 1.04], clamp) }} />
       {children}
     </AbsoluteFill>
+  );
+}
+
+/** prefers-reduced-motion (în Player, pe telefon); la randarea fără fereastră: false. */
+export function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduced(m.matches);
+    const on = () => setReduced(m.matches);
+    m.addEventListener?.("change", on);
+    return () => m.removeEventListener?.("change", on);
+  }, []);
+  return reduced;
+}
+
+/**
+ * Cifra uriașă, cinetică (#22): fiecare caracter urcă din mască la 120 ms după cel dinainte, în 320 ms,
+ * iar cifrele se rotesc ca o ruletă (3 cifre trec, apoi se oprește pe cea reală). Un singur easing (lib/kinetic).
+ * Masca are loc în dreapta-jos pentru umbra textului (textShadow decalat).
+ */
+export function KineticNumber({ text, start = 0, lineHeight = 0.8 }: { text: string; start?: number; lineHeight?: number }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const reduced = useReducedMotion();
+  const lh = `${lineHeight}em`;
+  const room = "0.12em";
+  return (
+    <span style={{ display: "inline-flex", alignItems: "flex-start" }} aria-label={text}>
+      {kineticTokens(text).map((t, i) => {
+        if (t.k < 0) return <span key={i} style={{ whiteSpace: "pre" }}>{t.ch}</span>;
+        const p = charProgress(frame, fps, start, t.k, reduced);
+        const column = t.digit ? [7, 8, 9, 0].map((o) => String((Number(t.ch) + o) % 10)) : [t.ch];
+        // pornește de sub mască (+1 rând) și urcă până pe ultimul rând al coloanei (cifra reală)
+        const rows = (1 - p) * 1 + p * -(column.length - 1);
+        const shift = `calc(${rows.toFixed(4)} * ${lh})`;
+        return (
+          <span key={i} aria-hidden style={{ display: "inline-block", height: `calc(${lh} + ${room})`, overflow: "hidden", paddingRight: room, marginRight: `-${room}`, marginBottom: `-${room}` }}>
+            <span style={{ display: "flex", flexDirection: "column", translate: `0 ${shift}` }}>
+              {column.map((c, r) => (
+                <span key={r} style={{ display: "block", height: lh, lineHeight }}>
+                  {c}
+                </span>
+              ))}
+            </span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
