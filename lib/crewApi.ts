@@ -10,6 +10,7 @@ import {
   forgetCrew,
   isCrewCode,
   isMyCrew,
+  isNewCrew,
   myCrews,
   normalizeCrewCode,
   parseCrewPayload,
@@ -125,11 +126,32 @@ export function makeCrewApi(client: RpcClient | null, device: () => string, time
     return r.ok ? { status: "ok", data: null } : { status: r.fail };
   }
 
-  return { createCrew, getCrew, joinCrew, leaveCrew };
+  /**
+   * Curăță bpw.crews: uită crew-urile pe care crew_info nu le mai găsește (expirate sau șterse).
+   * O eroare de rețea nu uită nimic. true = lista s-a schimbat (recitește myCrews()).
+   */
+  async function pruneCrews(): Promise<boolean> {
+    if (!client) return false;
+    const gone = await Promise.all(
+      myCrews().map(async ({ code }) => {
+        const r = await call("crew_info", { p_code: code });
+        return r.ok && Array.isArray(r.data) && r.data.length === 0 ? code : null;
+      }),
+    );
+    let changed = false;
+    for (const code of gone) {
+      if (!code) continue;
+      forgetCrew(code);
+      changed = true;
+    }
+    return changed;
+  }
+
+  return { createCrew, getCrew, joinCrew, leaveCrew, pruneCrews };
 }
 
 export const crewApi = makeCrewApi(supabase as unknown as RpcClient | null, () => crewKey());
-export const { createCrew, getCrew, joinCrew, leaveCrew } = crewApi;
+export const { createCrew, getCrew, joinCrew, leaveCrew, pruneCrews } = crewApi;
 
 // ── Starea locală: cheia crew-ului, payload-ul meu, porecla, crew-ul în așteptare ────────────────────
 /** Cheia crew-ului: aleatorie, doar pentru RPC-urile crew (serverul ține doar sha256-ul ei). Nu apare în niciun URL. */
@@ -240,7 +262,8 @@ export function crewAfterWrapped(
     // ?crew=CODE (de pe butonul „Fă-ți Wrapped-ul”) a pus deja codul în bpw.pendingCrew, după acord.
     // Un cod doar în URL, fără acord, nu intră în listă.
     const pending = pendingCrew();
-    const targets = new Set<string>(myCrews().map((c) => c.code));
+    // un crew creat de mine, dar fără acord dat (n-am intrat), nu primește nimic
+    const targets = new Set<string>(myCrews().map((c) => c.code).filter((c) => !isNewCrew(c)));
     if (pending) targets.add(pending);
 
     const nick = loadNickname();
@@ -248,7 +271,7 @@ export function crewAfterWrapped(
       if (code === DEMO_CREW_CODE || !isCrewCode(code)) continue;
       void join(code, nick, payload).then((r) => {
         if (r.status === "ok") {
-          if (!isMyCrew(code)) rememberCrew(code, null);
+          if (!isMyCrew(code) || isNewCrew(code)) rememberCrew(code, null);
           if (code === pending) setPendingCrewNull();
         } else if (r.status === "not_found") {
           forgetCrew(code);
@@ -264,8 +287,11 @@ export function crewAfterWrapped(
 const setPendingCrewNull = () => set(PENDING_CREW_KEY, null);
 
 /** „Ieși din crew”: șterge rândul de pe server, apoi crew-ul din lista locală și din așteptare (acordul retras). */
-export async function leaveAndForget(code: string): Promise<CrewResult<null>> {
-  const r = await leaveCrew(code);
+export async function leaveAndForget(
+  code: string,
+  leave: (code: string) => Promise<CrewResult<null>> = leaveCrew,
+): Promise<CrewResult<null>> {
+  const r = await leave(code);
   if (r.status === "ok" || r.status === "not_found") {
     const c = normalizeCrewCode(code);
     forgetCrew(c);

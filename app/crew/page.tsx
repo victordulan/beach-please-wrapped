@@ -10,8 +10,8 @@ import { AftrLogo } from "@/components/brand/Logo";
 import { Tracks } from "@/components/crew/OverlapNight";
 import { type Bar, nightAxis } from "@/components/crew/overlap";
 import { BottomBar, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
-import { DEMO_CREW_CODE, isCrewCode, myCrews, normalizeCrewCode } from "@/lib/crew";
-import { createCrew } from "@/lib/crewApi";
+import { DEMO_CREW_CODE, isCrewCode, myCrews, normalizeCrewCode, rememberCreatedCrew } from "@/lib/crew";
+import { createCrew, pruneCrews } from "@/lib/crewApi";
 
 // Exemplu inventat, fără artiști (Art. 9.1): minute de la 12:00 (540 = 21:00, 780 = 01:00).
 const bar = (id: string, from: number, to: number, on = false): Bar => ({ id, from, to, on });
@@ -28,7 +28,11 @@ export default function CrewHome() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"" | "not_ready" | "error">("");
 
-  useEffect(() => setCrews(myCrews()), []); // eslint-disable-line react-hooks/set-state-in-effect
+  useEffect(() => {
+    setCrews(myCrews()); // eslint-disable-line react-hooks/set-state-in-effect
+    // crew-urile expirate/șterse ies din listă (crew_info nu le mai găsește)
+    void pruneCrews().then((changed) => changed && setCrews(myCrews()));
+  }, []);
 
   function openCode() {
     const c = normalizeCrewCode(code);
@@ -48,6 +52,8 @@ export default function CrewHome() {
     setStatus("");
     const r = await createCrew(name);
     if (r.status === "ok") {
+      // ținut minte imediat (codul nu se pierde dacă iese); intră în el pe ecranul următor, cu acord
+      rememberCreatedCrew(r.data, name);
       router.push(`/crew/${r.data}`);
       return; // rămâne „busy” până se schimbă pagina
     }

@@ -135,6 +135,11 @@ export function rankCompanions(me: CrewPayload | null, others: CrewMember[]): Co
     );
 }
 
+/** Eroul „Cu cine ai stat cel mai mult”: primul din clasament, doar dacă ați stat împreună. 0 minute → null (fără „0m cu X”). */
+export function topCompanion(ranked: Companion[]): Companion | null {
+  return ranked.find((c) => c.minutes > 0) ?? null;
+}
+
 /** Ora în „noaptea festivalului”: 04:30 vine după 23:50 (orele dinainte de prânz = noaptea de dinainte). */
 function nightMinutes(hhmm: string): number {
   const h = Number(hhmm.slice(0, 2));
@@ -230,7 +235,8 @@ export function expiryLabel(expiresAt: string | null, now: Date = new Date()): s
 }
 
 // ── Lista locală bpw.crews ──────────────────────────────────────────────────────────────────────────
-type StoredCrew = { code: string; name: string | null };
+/** expiresAt: din crew_info (lipsește la intrările vechi). created: l-am creat, dar încă n-am intrat (fără acord dat). */
+type StoredCrew = { code: string; name: string | null; expiresAt?: string; created?: true };
 
 function storage(): Storage | null {
   try {
@@ -250,8 +256,14 @@ function readStored(): StoredCrew[] {
       if (!x || typeof x !== "object") continue;
       const code = normalizeCrewCode(String((x as { code?: unknown }).code ?? ""));
       if (code === DEMO_CREW_CODE || !isCrewCode(code) || seen.has(code)) continue;
+      const exp = (x as { expiresAt?: unknown }).expiresAt;
+      const expiresAt = typeof exp === "string" && !Number.isNaN(Date.parse(exp)) ? exp : undefined;
+      if (expiresAt && Date.parse(expiresAt) <= Date.now()) continue; // expirat: nu mai e vizibil pe server
       seen.add(code);
-      out.push({ code, name: cleanCrewName((x as { name?: unknown }).name) });
+      const c: StoredCrew = { code, name: cleanCrewName((x as { name?: unknown }).name) };
+      if (expiresAt) c.expiresAt = expiresAt;
+      if ((x as { created?: unknown }).created === true) c.created = true;
+      out.push(c);
     }
     return out;
   } catch {
@@ -272,11 +284,32 @@ export function myCrews(): { code: string; name: string }[] {
   return readStored().map((c) => ({ code: c.code, name: c.name ?? c.code }));
 }
 
-/** Adaugă sau actualizează un crew în listă (primul = cel mai recent). */
-export function rememberCrew(code: string, name: string | null): void {
+function store(code: string, name: string | null, expiresAt: string | null | undefined, created: boolean): void {
   const c = normalizeCrewCode(code);
   if (c === DEMO_CREW_CODE || !isCrewCode(c)) return;
-  writeStored([{ code: c, name: cleanCrewName(name) }, ...readStored().filter((x) => x.code !== c)]);
+  const list = readStored();
+  const prev = list.find((x) => x.code === c);
+  const entry: StoredCrew = { code: c, name: cleanCrewName(name) ?? prev?.name ?? null };
+  const exp = expiresAt ?? prev?.expiresAt;
+  if (exp) entry.expiresAt = exp;
+  if (created) entry.created = true;
+  writeStored([entry, ...list.filter((x) => x.code !== c)]);
+}
+
+/** Adaugă sau actualizează un crew în care SUNT membru (primul = cel mai recent). Fără nume → îl păstrează pe cel știut. */
+export function rememberCrew(code: string, name: string | null, expiresAt?: string | null): void {
+  store(code, name, expiresAt, false);
+}
+
+/** Crew-ul abia creat de mine: rămâne în listă (nu se pierde codul), dar fără acord nu primește nimic de la mine. */
+export function rememberCreatedCrew(code: string, name: string | null, expiresAt?: string | null): void {
+  store(code, name, expiresAt, true);
+}
+
+/** L-am creat, dar încă n-am intrat în el. */
+export function isNewCrew(code: string): boolean {
+  const c = normalizeCrewCode(code);
+  return readStored().some((x) => x.code === c && x.created === true);
 }
 
 export function forgetCrew(code: string): void {

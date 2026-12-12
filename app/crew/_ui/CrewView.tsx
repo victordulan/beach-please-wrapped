@@ -18,16 +18,20 @@ import {
   type CrewMember,
   type CrewPayload,
   DEMO_CREW_CODE,
+  expiryLabel,
   fmtDuration,
   forgetCrew,
   isCrewCode,
   isMyCrew,
+  isNewCrew,
   membersLabel,
   normalizeCrewCode,
   plural,
   rankCompanions,
+  rememberCreatedCrew,
   rememberCrew,
   setsTogether,
+  topCompanion,
   topSetLine,
 } from "@/lib/crew";
 import {
@@ -73,12 +77,10 @@ function safeDecode(raw: string): string {
 /** Membrii: non-membrii primesc lista goală de la server, deci numărul vine din crew_info (memberCount). */
 const memberCount = (d: CrewData) => d.memberCount ?? d.members.length;
 
-/** „expiră în 6 zile”: după expires_at crew-ul nu mai e vizibil (verificat la fiecare citire). */
-function expiresIn(expiresAt: string | null, now = Date.now()): string | null {
-  const t = expiresAt ? new Date(expiresAt).getTime() : NaN;
-  if (Number.isNaN(t)) return null;
-  const left = t - now;
-  return left < 86_400_000 ? "expiră în mai puțin de o zi" : `expiră în ${plural(Math.ceil(left / 86_400_000), "zi", "zile")}`;
+/** „dispare în 6 zile” (expiryLabel din lib/crew): după expires_at crew-ul nu mai e vizibil. Litera mică: vine după virgulă. */
+function expiresIn(expiresAt: string | null): string | null {
+  const s = expiryLabel(expiresAt);
+  return s ? s[0].toLowerCase() + s.slice(1) : null;
 }
 
 const sentence = (parts: (string | null | false)[]) => {
@@ -103,7 +105,8 @@ export default function CrewView({ code: raw }: { code: string }) {
     const r = await getCrew(code);
     if (r.status === "ok") {
       const me = r.data.members.find((m) => m.isMe);
-      if (me) rememberCrew(code, r.data.name);
+      if (me) rememberCrew(code, r.data.name, r.data.expiresAt);
+      else if (isNewCrew(code)) rememberCreatedCrew(code, r.data.name, r.data.expiresAt); // l-am creat, încă n-am intrat
       else if (isMyCrew(code)) forgetCrew(code); // nu mai sunt membru (am ieșit de pe alt ecran / a expirat)
       // Autoreparare, o dată: dacă pe server am alt payload decât Wrapped-ul REAL de pe telefon, îl trimitem din nou.
       const real = realPayload();
@@ -195,6 +198,7 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [created] = useState(() => isNewCrew(data.code)); // creatorul: nu „te-a invitat cineva”
   useEffect(() => setNick(loadNickname()), []); // eslint-disable-line react-hooks/set-state-in-effect
 
   const ready = consent && nick.trim().length > 0 && !busy;
@@ -219,10 +223,11 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
     setBusy(false);
     if (r.status === "ok") {
       haptic("success");
-      rememberCrew(data.code, data.name);
+      rememberCrew(data.code, data.name, data.expiresAt);
       onJoined();
       return;
     }
+    if (r.status === "not_found") forgetCrew(data.code);
     haptic("error");
     setError(
       r.status === "full"
@@ -240,7 +245,7 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
     <Screen className={shell}>
       <Header />
       <div className="space-y-3">
-        <Eyebrow>Te-a invitat cineva în crew-ul</Eyebrow>
+        <Eyebrow>{created ? "Crew-ul tău nou" : "Te-a invitat cineva în crew-ul"}</Eyebrow>
         <Title>{crewTitle(data)}</Title>
         <p className="text-[15px] text-white/48 tabular-nums">
           {sentence([count > 0 && membersLabel(count), expiresIn(data.expiresAt)])}
@@ -379,7 +384,7 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
   /** Spre pit, sărind pentru crew-ul ăsta: /mosh îl preselectează din bpw.moshCrew (dacă e în crew-urile mele). */
   function toPit() {
     haptic();
-    rememberCrew(data.code, data.name);
+    rememberCrew(data.code, data.name, data.expiresAt);
     try {
       localStorage.setItem(MOSH_CREW_KEY, data.code);
     } catch {
@@ -397,7 +402,7 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
     return [...mine, ...byRank, ...rest].map((m) => ({ m, r: rank.get(m) ?? null }));
   }, [ranked, members, data.members]);
 
-  const top = ranked[0];
+  const top = topCompanion(ranked); // 0 minute împreună → null → „Încă nu e nimeni de comparat”
   const nights = top ? new Set(top.slotIds.map((id) => slotById(id)?.day).filter(Boolean)).size : 0;
   return (
     <Screen className={shell}>
