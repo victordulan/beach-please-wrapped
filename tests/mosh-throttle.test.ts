@@ -27,3 +27,21 @@ describe("shouldSend: doar schimbări ≥ 3 (review #4, limita Supabase cu toat�
     expect(shouldSend(4, 6, 1000)).toBe(true);
   });
 });
+
+describe("shouldSend: review coordonator (jitter de interval + vârful nou)", () => {
+  it("un tick întârziat cu câțiva ms (1995 ms) tot trimite semnul de viață activ", () => {
+    expect(shouldSend(100, 100, 1995)).toBe(true);
+  });
+  it("nu trimite mai des de o dată pe secundă ca semn de viață", () => {
+    expect(shouldSend(100, 100, 1000)).toBe(false);
+  });
+  it("un nemișcat cu tick întârziat (4995 ms) trimite semnul de viață", () => {
+    expect(shouldSend(0, 0, 4995)).toBe(true);
+  });
+  it("o creștere de 1 peste maximul trimis pleacă imediat (vârful ajunge în clasament)", () => {
+    expect(shouldSend(97, 96, 1000, 96)).toBe(true);
+  });
+  it("sub maximul trimis, o variație mică nu pleacă", () => {
+    expect(shouldSend(95, 96, 1000, 98)).toBe(false);
+  });
+});
