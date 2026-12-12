@@ -248,3 +248,61 @@ describe("events (lib/events.ts)", () => {
     expect(insert).not.toHaveBeenCalled(); // funcția există: nimic pe lângă ea
   });
 });
+
+describe("premiile găștii (lib/ai/crewAwardsClient.ts)", () => {
+  async function demo() {
+    const { toAwardStats, withDemoNominee } = await import("@/lib/crewAwards");
+    const { demoCrewData } = await import("@/lib/crewDemo");
+    const demoCrew = (await import("@/data/crew-demo.json")).default;
+    const members = withDemoNominee("DEMO42", demoCrewData().members);
+    return { members, demoCrew, stats: toAwardStats(members)!.stats };
+  }
+
+  it("un rând Claude, scris înainte de fetch, egal cu body-ul trimis după mascare; fără porecle, numele sau codul crew-ului", async () => {
+    const { members, demoCrew, stats } = await demo();
+    const L = await ledger();
+    let rowsAtSend = -1;
+    const f = vi.fn(async (_u: string, _i: RequestInit) => {
+      rowsAtSend = L.readLedger().length;
+      return json(200, { awards: [] });
+    });
+    vi.stubGlobal("fetch", f);
+    const { fetchCrewAwards } = await import("@/lib/ai/crewAwardsClient");
+    expect(await fetchCrewAwards(stats)).toEqual({ awards: [] });
+    expect(rowsAtSend).toBe(1); // rândul există deja când pleacă cererea
+
+    const sent = JSON.parse(String(f.mock.calls[0][1].body));
+    expect(Object.keys(sent).sort()).toEqual(["deviceId", "stats"]);
+    const rows = L.readLedger();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ dest: "claude", kind: "ai_text", photos: 0, count: 1 });
+    expect(rows[0].label).toBe(`Premiile găștii: cifre anonime pentru M1…M${stats.members.length}`);
+    expect(rows[0].fields).toEqual(L.redact(sent)); // exact ce a plecat, cu deviceId-ul mascat
+    expect(rows[0].fields.deviceId).toBe(L.ID_MASK);
+    // toată structura, inclusiv perechea fiecărui membru (adâncimea 4), nu „…”
+    const m1 = (rows[0].fields.stats as { members: Record<string, unknown>[] }).members[0];
+    expect(m1.id).toBe("M1");
+    expect(m1.companion).toEqual(sent.stats.members[0].companion);
+    expect(rows[0].note).toMatch(/celorlalți/);
+
+    const s = JSON.stringify(rows) + session.map.get("bpw.ledger");
+    for (const m of members) expect(s).not.toContain(m.nickname);
+    for (const bad of [...demoCrew.members.map((m) => m.nickname), demoCrew.name, demoCrew.code, "nickname", "isMe", "slotId"]) expect(s).not.toContain(bad);
+  });
+
+  it("sessionStorage care aruncă: același body pleacă, același rezultat", async () => {
+    vi.stubGlobal("sessionStorage", fakeStorage({ throwAll: true }));
+    const { stats } = await demo();
+    const f = vi.fn(async (_u: string, _i: RequestInit) => json(200, { awards: [{ x: 1 }] }));
+    vi.stubGlobal("fetch", f);
+    const { fetchCrewAwards } = await import("@/lib/ai/crewAwardsClient");
+    expect(await fetchCrewAwards(stats)).toEqual({ awards: [{ x: 1 }] });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(f.mock.calls[0][1].body)).stats).toEqual(stats);
+  });
+
+  it("ledgerCrewAwards nu aruncă nici cu argumente stricate", async () => {
+    const L = await ledger();
+    for (const b of [undefined, null, 1, "x", { stats: null }, { stats: { members: "x" } }] as unknown[]) expect(() => L.ledgerCrewAwards(b as never)).not.toThrow();
+  });
+});

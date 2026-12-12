@@ -3,7 +3,8 @@
 // - Stă doar în sessionStorage (dispare cu tab-ul) și nu se urcă nicăieri.
 // - Înainte să fie scris, fiecare payload e mascat: id-uri, coduri de crew, chei, porecle, nume de crew, poze.
 // - record() și ajutoarele ledger*() sunt sincrone, limitate ca mărime și nu aruncă niciodată:
-//   cei 4 expeditori (AI, events, crew, realtime) le cheamă pe o singură linie, fără să-și schimbe comportamentul.
+//   expeditorii de pe telefon (AI, premiile găștii, events, crew, realtime) le cheamă pe o singură linie,
+//   fără să-și schimbe comportamentul.
 
 export type LedgerDest = "claude" | "supabase" | "local";
 export type LedgerKind = "ai_text" | "ai_images" | "event" | "crew" | "mosh" | "now_playing" | "delete";
@@ -34,7 +35,8 @@ export const LEDGER_MAX = 30;
 export const MAX_STR = 120;
 export const MAX_ARR = 60;
 export const MAX_KEYS = 30;
-export const MAX_DEPTH = 4;
+/** 5: body-ul premiilor găștii are perechea fiecărui membru la adâncimea 4 (stats → members → [i] → companion). */
+export const MAX_DEPTH = 5;
 export const ID_MASK = "‹id aleator›";
 export const CODE_MASK = "‹cod crew›";
 export const SECRET_MASK = "‹ascuns›";
@@ -325,6 +327,26 @@ export function ledgerAI(body: { mode: string; stats: unknown; deviceId?: string
       label: img ? "Statistici + poze micșorate, cu fețele blurate (cu acordul tău)" : "Statistici anonime pentru textele Wrapped-ului",
       payload: { mode: body.mode, stats: body.stats, deviceId: body.deviceId },
       photos: Array.isArray(body.images) ? body.images.length : 0,
+    });
+  } catch {
+    /* nimic */
+  }
+}
+
+/**
+ * lib/ai/crewAwardsClient.ts fetchCrewAwards(): exact body-ul spre /api/crew-awards ({ stats, deviceId }).
+ * stats = M1…Mn și cifre, inclusiv ale celorlalți membri; deviceId-ul apare mascat.
+ */
+export function ledgerCrewAwards(body: { stats: unknown; deviceId?: string }): void {
+  try {
+    const members = (body as { stats?: { members?: unknown } } | null)?.stats?.members;
+    const n = Array.isArray(members) ? members.length : 0;
+    record({
+      dest: "claude",
+      kind: "ai_text",
+      label: n ? `Premiile găștii: cifre anonime pentru M1…M${n}` : "Premiile găștii: cifre anonime",
+      payload: body,
+      note: "Pleacă și cifrele celorlalți din crew. Fără porecle, fără numele sau codul crew-ului.",
     });
   } catch {
     /* nimic */
