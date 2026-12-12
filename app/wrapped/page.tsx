@@ -61,6 +61,16 @@ export default function WrappedPage() {
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   async function showDemo() {
+    try {
+      await buildDemo();
+    } catch {
+      // ex. un vârf de mosh stricat în localStorage: înapoi la alegere, cu mesaj, nu ecran blocat
+      setError("Demo-ul nu a pornit. Mai încearcă o dată.");
+      setPhase("pick");
+    }
+  }
+
+  async function buildDemo() {
     // Date fictive (data/demo-wrapped.json). Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
     const live = loadMoshPeaks().sort((a, b) => b.score - a.score)[0];
     const st = { ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh };
@@ -68,10 +78,25 @@ export default function WrappedPage() {
     setStatus("Îți scriem Wrapped-ul…");
     track("wrapped_generated", "demo");
     const local = personaFromStats(st, NO_FACES);
-    const ai = await Promise.race([
-      fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
-      new Promise<null>((r) => setTimeout(() => r(null), 9000)),
-    ]);
+    // Pitch: demo-ul trebuie să fie rapid. Textul AI al demo-ului (date fictive, anonime) se ține 12h pe telefon;
+    // prima dată îl așteptăm cel mult 4 s, altfel merge persona locală.
+    const key = `bpw.demoAI.${st.topMosh?.score ?? 0}`;
+    let ai: Awaited<ReturnType<typeof fetchWrappedAI>> = null;
+    try {
+      const c = JSON.parse(localStorage.getItem(key) ?? "null") as { at: number; v: typeof ai } | null;
+      if (c && Date.now() - c.at < 12 * 3600_000) ai = c.v;
+    } catch {}
+    if (!ai) {
+      ai = await Promise.race([
+        fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
+        new Promise<null>((r) => setTimeout(() => r(null), 4000)),
+      ]);
+      if (ai) {
+        try {
+          localStorage.setItem(key, JSON.stringify({ at: Date.now(), v: ai }));
+        } catch {}
+      }
+    }
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
     setSlides(
       buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
@@ -99,7 +124,7 @@ export default function WrappedPage() {
     }
     // /wrapped?demo → direct demo-ul (pentru pitch)
     if (p.has("demo")) void showDemo(); // eslint-disable-line react-hooks/set-state-in-effect
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
 
   // preîncărcare: din clipa în care omul a pornit fluxul (poze, lineup sau demo)
   useEffect(() => {
