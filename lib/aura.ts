@@ -1,6 +1,6 @@
 // „Aura" pe slide-ul cu tipul de festivalier (#22): un gradient generat determinist din persona + ora ultimei poze.
 // Pur vizual, fără date noi. Doar culori deschise din AFTR, pentru că textul de pe slide e închis (noapte).
-import { BRAND as B } from "@/lib/brand";
+import { BRAND as B, MIX } from "@/lib/brand";
 
 export const AURA_PALETTE = [B.magenta, B.pink, B.lime, B.mist, B.white] as const;
 
@@ -50,4 +50,24 @@ export function aura(persona: string, lastShot?: string): Aura {
 export function auraCss(a: Aura, base: string = B.pink): string {
   const spots = a.blobs.map((b) => `radial-gradient(circle at ${b.x}% ${b.y}%, ${b.color} 0%, ${b.color}00 ${b.r}%)`);
   return [...spots, `linear-gradient(${a.angle}deg, ${base} 0%, ${a.blobs[a.blobs.length - 1].color} 100%)`].join(", ");
+}
+
+// ── design-v2 (spec §2.1 „Auras”): aure statice pe persona, culori pre-amestecate în OKLab, fără lime ──
+
+/** Stop-urile aurei (sus → jos) pentru fiecare tip de festivalier. Agentul persona poate adăuga bloom-ul și cerneala. */
+export const AURA_STOPS: Record<string, readonly string[]> = {
+  mosh_pit_menace: [B.magenta, MIX.mp, B.pink],
+  front_row_warrior: [B.magenta, B.pink, B.mist],
+  squad_captain: [B.pink, MIX.mp, B.magenta],
+  sunset_chaser: [B.pink, MIX.pm, B.mist],
+  beach_bum: [B.mist, MIX.pm, B.pink],
+  night_shift: [B.night, MIX.np, B.plum, MIX.pd],
+  headliner_hunter: [B.deep, MIX.pd, B.plum],
+  main_character: [B.magenta, B.deep, MIX.pd],
+};
+
+/** Culorile de sus și de jos ale aurei: chrome-ul (RemotionStory) vopsește marginile ecranului cu ele la dezvăluire. */
+export function auraEdges(persona: string): { top: string; bottom: string } {
+  const s = Object.prototype.hasOwnProperty.call(AURA_STOPS, persona) ? AURA_STOPS[persona] : AURA_STOPS.mosh_pit_menace;
+  return { top: s[0], bottom: s[s.length - 1] };
 }

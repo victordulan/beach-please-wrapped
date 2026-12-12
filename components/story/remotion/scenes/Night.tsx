@@ -6,6 +6,9 @@ import { At, Bg, Drop, Footer, KineticNumber, Pop, Rise, useT } from "../primiti
 import { nums, text, type SceneProps } from "./shared";
 
 /* 3 ─ CEA MAI LUNGĂ ZI: cifra uriașă + bara zilei cu pozele ca puncte. */
+/** Variantele ghicitorii nopții (spec §6.10): RemotionStory pune peste ele butoanele reale. Agentul nopții le păstrează exportate. */
+export const GUESS_OPT = { x: 72, y: 920, w: 936, h: 140, gap: 24 };
+
 export function NightScene({ slide, c, x }: SceneProps) {
   const [h] = nums(slide.big);
   const fill = useT(34, 70, Easing.bezier(0.4, 0, 0.2, 1));
