@@ -50,7 +50,7 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
         : `vârf ${m.peakG.toFixed(1).replace(".", ",")} g · ${hm(new Date(m.at))}`
       : undefined,
     recap: [
-      `${s.inWindowCount} poze`,
+      s.inWindowCount === 0 ? null : s.inWindowCount === 1 ? "1 poză" : `${s.inWindowCount} poze`,
       s.sets.length ? `${s.sets.length} seturi` : null,
       m ? `mosh ${m.score}` : null,
       PERSONAS[persona]?.name ?? null,

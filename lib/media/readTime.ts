@@ -44,8 +44,6 @@ const newId = () => (globalThis.crypto?.randomUUID?.() ?? `m${Date.now().toStrin
 export async function readCapturedAt(file: File): Promise<CapturedMedia> {
   const kind = isVideo(file) ? "video" : "photo";
   let meta: Date | null = null;
-  let lat: number | undefined;
-  let lon: number | undefined;
   try {
     if (kind === "video") {
       const { Input, BlobSource, ALL_FORMATS } = await import("mediabunny");
@@ -65,17 +63,13 @@ export async function readCapturedAt(file: File): Promise<CapturedMedia> {
         reviveValues: false,
       });
       meta = parseExifDate(t?.DateTimeOriginal, t?.OffsetTimeOriginal) ?? parseExifDate(t?.CreateDate, t?.OffsetTime);
-      const g = await exifr.gps(file).catch(() => undefined); // ca în /probe (merge pe iPhone)
-      if (g && Number.isFinite(g.latitude) && Number.isFinite(g.longitude)) {
-        lat = g.latitude;
-        lon = g.longitude;
-      }
+      // fără exifr.gps (#15): potrivirea e doar pe oră; al doilea parse pe fiecare poză costa timp la 100+ poze
     }
   } catch {
     // fișier fără metadate sau format necunoscut: trecem la lastModified
   }
   const picked = pickCapturedAt({ kind, meta, lastModified: file.lastModified, now: new Date() });
-  return { id: newId(), file, kind, ...picked, ...(lat !== undefined ? { lat, lon } : {}) };
+  return { id: newId(), file, kind, ...picked };
 }
 
 /** Citește pe rând (nu în paralel: memoria pe iPhone), cu progres. */
