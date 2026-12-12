@@ -5,18 +5,24 @@ import type { WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/types";
 import { localHHMM } from "@/lib/festival";
 import type { MoshSessionStats } from "@/lib/mosh/session";
+import { plural } from "@/lib/crew";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
 
 export type SlideOptions = {
   festivalName: string;
   nextEdition: string;
-  badges?: string[]; // titluri de badge-uri câștigate (Task 4 Step 3b)
+  badges?: string[]; // titluri de badge-uri câștigate în cea mai lungă zi (Task 4 Step 3b)
+  otherBadges?: string[]; // câștigate în alte zile (W2): pe slide-ul seturilor, ca să nu se piardă
   collage?: Blob[]; // pozele pentru „Momentele tale"
   wristband?: { entries: number; topUps: number; topSpend?: string | null } | null; // Task 9
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/**
+ * Intro-ul rămâne „N poze” (fără „de”): IntroScene (L2) citește numărul cu /(\d+)\s+poze/.
+ * Când L2 acceptă și „de poze”/„poză”, trece pe `plural` (cerere L2, W4/W5).
+ */
+const photosLabel = (n: number) => `${n} ${n === 1 ? "poză" : "poze"}`;
 /** Orele dintr-un text („05:00”, „5.00”), normalizate la HH:MM. */
 const timesIn = (t: string) =>
   [...t.matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)].map((x) => `${x[1].padStart(2, "0")}:${x[2]}`);
@@ -29,12 +35,28 @@ const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min 
  * Fără quiz sub 2 artiști sau la egalitate pe primul loc.
  */
 function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
-  const mins = new Map<string, number>();
-  for (const m of sets) mins.set(m.artist, (mins.get(m.artist) ?? 0) + m.minutes);
-  const top = [...mins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  if (top.length < 2 || top[0][1] === top[1][1]) return {};
-  const options = top.map(([a]) => a).sort((a, b) => a.localeCompare(b, "ro"));
-  return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0][0]) } };
+  // W1: un set adăugat din lineup (fără poze) primește tot slotul; minutele lui sunt o presupunere, așa că
+  // vine după seturile pozate, altfel ieșea răspunsul quiz-ului în locul artistului din restul story-ului
+  const key = (a: ArtistTotal) => [a.photos > 0 ? 1 : 0, a.minutes];
+  const top = rankArtists(sets, key).slice(0, 3);
+  if (top.length < 2 || key(top[0]).join() === key(top[1]).join()) return {};
+  const options = top.map((a) => a.artist).sort((a, b) => a.localeCompare(b, "ro"));
+  return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0].artist) } };
+}
+
+type ArtistTotal = { artist: string; minutes: number; photos: number };
+
+/** Același artist în mai multe zile se adună; ordinea după cheie (descrescător, lexicografic). */
+function rankArtists(sets: WrappedStats["sets"], key: (a: ArtistTotal) => number[]): ArtistTotal[] {
+  const by = new Map<string, ArtistTotal>();
+  for (const m of sets) {
+    const a = by.get(m.artist) ?? { artist: m.artist, minutes: 0, photos: 0 };
+    a.minutes += m.minutes;
+    a.photos += m.mediaIds.length;
+    by.set(m.artist, a);
+  }
+  const cmp = (x: number[], y: number[]) => x.reduce((r, v, k) => r || y[k] - v, 0);
+  return [...by.values()].sort((a, b) => cmp(key(a), key(b)));
 }
 
 /** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */
@@ -51,8 +73,6 @@ function moshMoreOf(m: NonNullable<WrappedStats["topMosh"]>): Pick<SlideData, "m
 
 /** Cardul-rezumat de la final: doar cifre care există (fără „0 seturi” sau „Mosh —”). */
 function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): WrappedSummary {
-  const mins = new Map<string, number>();
-  for (const m of s.sets) mins.set(m.artist, (mins.get(m.artist) ?? 0) + m.minutes);
   const total = s.sets.reduce((a, m) => a + m.minutes, 0);
   const p = PERSONAS[persona];
   const stats: WrappedSummary["stats"] = [];
@@ -64,7 +84,10 @@ function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): Wrapp
   return {
     festival,
     persona: `${p.emoji} ${p.name}`,
-    topSets: [...mins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([a]) => a),
+    // W1: ca topArtist din stats (poze, apoi minute): rezumatul și textul AI au același „numărul unu”
+    topSets: rankArtists(s.sets, (a) => [a.photos, a.minutes])
+      .slice(0, 5)
+      .map((a) => a.artist),
     stats,
   };
 }
@@ -82,8 +105,8 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
       key: "intro",
       title: "Wrapped-ul tău",
       big: days
-        ? `${plural(days, "zi", "zile")}. ${plural(s.inWindowCount, "poză", "poze")}.`
-        : `${plural(s.inWindowCount, "poză", "poze")}.`,
+        ? `${plural(days, "zi", "zile")}. ${photosLabel(s.inWindowCount)}.`
+        : `${photosLabel(s.inWindowCount)}.`,
       sub: cap?.intro ?? (s.latestShot ? `Ultima: ${s.latestShot.label}.` : "Hai să vedem ce-ai trăit."),
       ...aiMark(cap?.intro),
     });
@@ -105,13 +128,16 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
         ]
           .filter(Boolean)
           .join(" "),
+      badge: o.otherBadges?.[0],
       ...aiMark(cap?.sets),
       ...setsQuiz(s.sets),
     });
   }
 
   // sub o oră nu e „cea mai lungă zi”; rămâne doar dacă poartă un badge
-  if (s.longestDay && (s.longestDay.hours >= 1 || o.badges?.length)) {
+  // badge-ul din altă zi ajunge aici doar dacă n-are slide de seturi pe care să stea (W2: nu se pierde)
+  const nightBadge = o.badges?.[0] ?? (s.sets.length ? undefined : o.otherBadges?.[0]);
+  if (s.longestDay && (s.longestDay.hours >= 1 || nightBadge)) {
     const { firstAt, lastAt } = s.longestDay;
     const range = firstAt && lastAt ? [localHHMM(firstAt), localHHMM(lastAt)] : null;
     // QA: AI-ul vede ultima poză din tot festivalul și o punea pe ziua asta. Textul AI rămâne doar dacă orele
@@ -120,14 +146,17 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
     out.push({
       key: "night",
       title: "Cea mai lungă zi",
-      big: `${s.longestDay.hours.toString().replace(".", ",")} ore`,
+      big: Number.isInteger(s.longestDay.hours)
+        ? plural(s.longestDay.hours, "oră", "ore")
+        : `${s.longestDay.hours.toString().replace(".", ",")} ore`,
       sub: aiNight ?? (range ? `De la ${range[0]} la ${range[1]}, în picioare.` : "în picioare, de la prima la ultima poză."),
-      badge: o.badges?.[0],
+      badge: nightBadge,
       ...aiMark(aiNight),
     });
   }
 
-  const m = s.topMosh;
+  // W8: un vârf de 0 (clip static) nu e „cel mai mare mosh”: arătăm invitația în Mosh Mode
+  const m = s.topMosh && s.topMosh.score >= 1 ? s.topMosh : null;
   out.push(
     m
       ? {

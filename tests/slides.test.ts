@@ -258,3 +258,73 @@ describe("moshMore pe slide-ul mosh (din sesiunea salvată, #22)", () => {
     expect(moshOf({ ...peak, session } as WrappedStats["topMosh"])?.moshMore).toBeUndefined();
   });
 });
+
+describe("fix-uri fx1 (review wrapped)", () => {
+  const set = (artist: string, minutes: number, photos: number, k: number) => ({
+    slotId: `s${k}`,
+    artist,
+    stageId: "main",
+    day: 2,
+    mediaIds: Array.from({ length: photos }, (_, j) => `m${k}-${j}`),
+    firstAt: new Date(2026, 6, 9, 18 + k),
+    lastAt: new Date(2026, 6, 9, 18 + k, minutes),
+    minutes,
+  });
+
+  it("W1: un set adăugat din lineup (fără poze, slot întreg) nu iese #1 în rezumat și nici răspuns la quiz", () => {
+    const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 55, 20, 1), set("Puya", 70, 0, 2), set("Tyla", 40, 6, 3)] };
+    const slides = buildSlides(st, "front_row_warrior", null, opts);
+    const sum = slides.find((s) => s.key === "outro")?.summary;
+    expect(sum?.topSets[0]).toBe("Yeat");
+    const q = slides.find((s) => s.key === "sets")?.quiz;
+    expect(q && q.options[q.answer]).toBe("Yeat");
+  });
+
+  it("W1: rezumatul pune pe primul loc artistul cu cele mai multe poze (ca topArtist), apoi minutele", () => {
+    const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 50, 20, 1), set("Future", 67, 5, 2)] };
+    const sum = buildSlides(st, "front_row_warrior", null, opts).find((s) => s.key === "outro")?.summary;
+    expect(sum?.topSets).toEqual(["Yeat", "Future"]);
+  });
+
+  it("W8: un vârf cu scor 0 → slide-ul cu invitația în Mosh Mode, nu „0”", () => {
+    const at = new Date("2026-07-10T23:00:00+03:00");
+    const mosh = buildSlides({ ...empty, topMosh: { score: 0, peakG: 0, at, song: null, source: "video", mediaId: "v" } }, "front_row_warrior", null, opts).find(
+      (s) => s.key === "mosh",
+    );
+    expect(mosh?.big).toMatch(/Mosh Mode/);
+  });
+
+  it("W5: acordul numeralului: 1 set / 20 de seturi; 1 oră; 20 de intrări", () => {
+    const one = buildSlides({ ...empty, inWindowCount: 3, sets: [set("A", 30, 1, 1)], longestDay: { day: 2, hours: 1 } }, "front_row_warrior", null, opts);
+    expect(one.find((s) => s.key === "sets")?.big).toBe("1 set");
+    expect(one.find((s) => s.key === "night")?.big).toBe("1 oră");
+    const many = Array.from({ length: 20 }, (_, k) => set(`A${k}`, 30, 1, k));
+    const twenty = buildSlides({ ...empty, inWindowCount: 30, sets: many, longestDay: { day: 2, hours: 15.5 } }, "front_row_warrior", null, {
+      ...opts,
+      wristband: { entries: 21, topUps: 1 },
+    });
+    expect(twenty.find((s) => s.key === "sets")?.big).toBe("20 de seturi");
+    expect(twenty.find((s) => s.key === "night")?.big).toBe("15,5 ore");
+    expect(twenty.find((s) => s.key === "wristband")?.big).toBe("21 de intrări");
+    expect(twenty.find((s) => s.key === "wristband")?.sub).toBe("1 reîncărcare.");
+  });
+
+  it("W5/W4: intro-ul rămâne „N poze” (scena IntroScene îl parsează cu /(\\d+)\\s+poze/ până o actualizează L2)", () => {
+    const intro = buildSlides({ ...empty, inWindowCount: 287, daysPresent: [1, 2, 3, 4, 5] }, "front_row_warrior", null, opts).find((s) => s.key === "intro");
+    expect(intro?.big).toBe("5 zile. 287 poze.");
+    expect(intro?.big.match(/(\d+)\s+poze/i)?.[1]).toBe("287");
+  });
+
+  it("W2: un badge câștigat în afara celei mai lungi zile nu se pierde: apare pe slide-ul seturilor", () => {
+    const st = { ...empty, inWindowCount: 5, sets: [set("Carti", 50, 2, 1)], longestDay: { day: 2, hours: 15.5 } };
+    const slides = buildSlides(st, "front_row_warrior", null, { ...opts, badges: [], otherBadges: ["Ai rezistat până la Carti"] });
+    expect(slides.find((s) => s.key === "sets")?.badge).toBe("Ai rezistat până la Carti");
+    expect(slides.find((s) => s.key === "night")?.badge).toBeUndefined();
+  });
+
+  it("W2: fără slide de seturi, badge-ul din altă zi ajunge pe slide-ul zilei (mai bine decât pierdut)", () => {
+    const st = { ...empty, inWindowCount: 5, longestDay: { day: 2, hours: 15.5 } };
+    const slides = buildSlides(st, "front_row_warrior", null, { ...opts, otherBadges: ["B"] });
+    expect(slides.find((s) => s.key === "night")?.badge).toBe("B");
+  });
+});
