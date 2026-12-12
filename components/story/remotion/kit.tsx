@@ -71,9 +71,146 @@ export function Exit({ at, children, style }: { at: number; children: ReactNode;
   return <div style={{ ...style, translate: reduced ? undefined : `0 ${e.y.toFixed(2)}px`, opacity, visibility: opacity <= 0 ? "hidden" : undefined }}>{children}</div>;
 }
 
-/** Fundalul static al cardului (wash plat sau cer); niciodată animat (fără zoom-ul vechiului Bg). */
-export function Field({ css }: { css: string }) {
-  return <AbsoluteFill style={{ background: css }} />;
+// ── Fundalul viu (decizia lui Victor, 12 dec, 18:50: „fără fundaluri plate”, spec §1.0) ──────────────────
+// Peste wash-ul cardului: trei „bloom”-uri de lumină în culorile vecine din paletă, care plutesc încet (un mesh
+// gradient ieftin: doar transform pe straturi pre-randate), plus un motiv în mișcare: lumini de scenă care se
+// leagănă pe fundalurile închise, unde sonore care pornesc din colț pe cele deschise. Totul e determinist din cadru,
+// lent (perioade de 7–11 s) și cu contrast mic, ca textul să rămână citibil. Reduced motion: poza de la cadrul 0.
+/** Motivul în mișcare din spatele textului: lumini de scenă, unde sonore sau nimic. */
+export type FieldMotif = "beams" | "ripples" | "none";
+
+const up = (hex: string) => hex.toUpperCase();
+/** Bloom-urile pe wash: [culoare, opacitate în centru]. Culorile vecine din paletă, fără lime (spec §2.1). */
+const BLOOMS: Record<string, readonly (readonly [string, number])[]> = {
+  [up(B.night)]: [[B.plum, 0.9], [B.deep, 0.34], [MIX.np, 0.8]],
+  [up(B.night800)]: [[B.plum, 0.8], [B.deep, 0.28], [MIX.np, 0.7]],
+  [up(B.plum)]: [[B.magenta, 0.36], [B.deep, 0.5], [B.night, 0.55]],
+  [up(B.deep)]: [[B.magenta, 0.62], [B.plum, 0.5], [B.pink, 0.36]],
+  [up(B.magenta)]: [[B.pink, 0.7], [B.deep, 0.42], [MIX.mp, 0.6]],
+  [up(B.pink)]: [[B.magenta, 0.34], [MIX.pm, 0.7], [B.mist, 0.5]],
+  [up(B.mist)]: [[B.pink, 0.36], [MIX.pm, 0.6], [B.white, 0.9]],
+};
+const LIGHT = new Set([up(B.magenta), up(B.pink), up(B.mist)]);
+// Traseele bloom-urilor: centru, rază, amplitudine, perioadă (cadre), fază. Fără random(): același cadru, aceeași poză.
+const BLOOM_PATH = [
+  { x: 170, y: 420, r: 760, ax: 130, ay: 100, period: 270, phase: 0 },
+  { x: 980, y: 1080, r: 820, ax: 150, ay: 130, period: 330, phase: 2.1 },
+  { x: 300, y: 1680, r: 720, ax: 120, ay: 90, period: 300, phase: 4.2 },
+] as const;
+const BEAMS = [
+  { x: 150, angle: -24, sway: 6, period: 300, phase: 0.6 },
+  { x: 560, angle: -3, sway: 5, period: 360, phase: 2.4 },
+  { x: 960, angle: 19, sway: 6, period: 330, phase: 4.4 },
+] as const;
+const RIPPLE = { x: 900, y: 360, life: 180, gap: 60, r0: 140, r1: 1260 } as const;
+const TAU = Math.PI * 2;
+
+/** Primul hex din `css` (wash-ul plat sau primul stop al unui cer), cu majuscule. */
+const baseOf = (css: string) => up(/#[0-9a-f]{6}/i.exec(css)?.[0] ?? B.night);
+
+const Bloom = memo(function Bloom({ color, a, r }: { color: string; a: number; r: number }) {
+  return (
+    <div
+      style={{
+        width: 2 * r,
+        height: 2 * r,
+        borderRadius: "50%",
+        background: `radial-gradient(closest-side, ${alpha(color, a)} 0%, ${alpha(color, a * 0.55)} 42%, ${alpha(color, a * 0.16)} 74%, ${alpha(color, 0)} 100%)`,
+      }}
+    />
+  );
+});
+
+// Un con de lumină cu margini moi: profilul orizontal se stinge spre margini, iar masca verticală îl aprinde puțin
+// deasupra sursei (sub ecran) și îl stinge spre cer. Static: se rotește doar containerul.
+const BEAM_MASK = "linear-gradient(0deg, transparent 0%, #000 16%, #000 42%, transparent 86%)";
+const Beam = memo(function Beam() {
+  return (
+    <div
+      style={{
+        width: 560,
+        height: 2400,
+        background: `linear-gradient(90deg, ${alpha(B.white, 0)} 0%, ${alpha(B.white, 0.07)} 34%, ${alpha(B.white, 0.1)} 50%, ${alpha(B.white, 0.07)} 66%, ${alpha(B.white, 0)} 100%)`,
+        clipPath: "polygon(44% 100%, 56% 100%, 100% 0%, 0% 0%)",
+        WebkitMaskImage: BEAM_MASK,
+        maskImage: BEAM_MASK,
+      }}
+    />
+  );
+});
+
+/**
+ * Fundalul cardului: wash-ul (`css`, plat sau cer) plus lumină care plutește și un motiv în mișcare.
+ * `motif` implicit: lumini de scenă pe fundalurile închise, unde sonore pe cele deschise. `still` = fără mișcare.
+ */
+export function Field({ css, motif, still = false, blooms = true }: { css: string; motif?: FieldMotif; still?: boolean; blooms?: boolean }) {
+  const frame = useCurrentFrame();
+  const reduced = useReducedMotion();
+  const base = baseOf(css);
+  const light = LIGHT.has(base);
+  const m: FieldMotif = motif ?? (light || base === up(B.plum) ? "ripples" : "beams");
+  const t = still || reduced ? 0 : frame;
+  const set = BLOOMS[base] ?? BLOOMS[up(B.night)];
+  const ink = light ? B.night : B.white;
+  return (
+    <AbsoluteFill style={{ background: css, overflow: "hidden" }}>
+      {blooms &&
+        BLOOM_PATH.map((p, i) => {
+          const [color, a] = set[i];
+          const w = (TAU * t) / p.period + p.phase;
+          const dx = p.ax * Math.sin(w);
+          const dy = p.ay * Math.cos(w * 0.8);
+          const s = 1 + 0.07 * Math.sin(w * 0.6 + 1);
+          return (
+            <div
+              key={i}
+              aria-hidden
+              style={{ position: "absolute", left: p.x - p.r, top: p.y - p.r, transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${s.toFixed(4)})`, willChange: t ? "transform" : undefined }}
+            >
+              <Bloom color={color} a={a} r={p.r} />
+            </div>
+          );
+        })}
+      {m === "beams" &&
+        BEAMS.map((b, i) => {
+          const rot = b.angle + b.sway * Math.sin((TAU * t) / b.period + b.phase);
+          return (
+            <div
+              key={`b${i}`}
+              aria-hidden
+              style={{ position: "absolute", left: b.x - 280, top: 2020 - 2400, transformOrigin: "50% 100%", transform: `rotate(${rot.toFixed(2)}deg)`, willChange: t ? "transform" : undefined }}
+            >
+              <Beam />
+            </div>
+          );
+        })}
+      {m === "ripples" &&
+        !(still || reduced) &&
+        [0, 1, 2].map((k) => {
+          const p = (((t + k * RIPPLE.gap) % RIPPLE.life) + RIPPLE.life) % RIPPLE.life / RIPPLE.life;
+          const eased = 1 - (1 - p) ** 2;
+          const r = RIPPLE.r0 + (RIPPLE.r1 - RIPPLE.r0) * eased;
+          return (
+            <div
+              key={`r${k}`}
+              aria-hidden
+              style={{
+                position: "absolute",
+                left: RIPPLE.x - RIPPLE.r1,
+                top: RIPPLE.y - RIPPLE.r1,
+                width: 2 * RIPPLE.r1,
+                height: 2 * RIPPLE.r1,
+                borderRadius: "50%",
+                border: `6px solid ${alpha(ink, light ? 0.1 : 0.12)}`,
+                transform: `scale(${(r / RIPPLE.r1).toFixed(4)})`,
+                opacity: (1 - p) ** 1.4,
+                willChange: "transform, opacity",
+              }}
+            />
+          );
+        })}
+    </AbsoluteFill>
+  );
 }
 
 // ── Eyebrow și Statement (Magic Move) ─────────────────────────────────────────────────────────────────────
@@ -436,12 +573,15 @@ export function Tag({ kind, children, color = B.white }: { kind: keyof typeof TA
   );
 }
 
-/** „Text generat cu AI”: spark 28 px + Inter 600 38, cerneală 100%, fără capsulă; stă la 16 px sub textul scris de AI. */
+/**
+ * Marcajul AI (Art. 9.2), discret la cererea lui Victor (spec §1.0): steluța + „AI”, mic, la 72%, la 16 px sub textul
+ * scris de AI. Cititorul de ecran aude textul întreg („Text generat cu AI”).
+ */
 export function AiLabel({ color = B.white }: { color?: string }) {
   return (
-    <span style={{ ...TYPE.floor, display: "inline-flex", alignItems: "center", gap: 12, color, whiteSpace: "nowrap" }}>
-      <AiSpark size={28} color={color} />
-      Text generat cu AI
+    <span role="note" aria-label="Text generat cu AI" style={{ ...TYPE.floor, fontSize: 34, display: "inline-flex", alignItems: "center", gap: 10, color, opacity: 0.72, whiteSpace: "nowrap" }}>
+      <AiSpark size={24} color={color} />
+      <span aria-hidden>AI</span>
     </span>
   );
 }

@@ -108,7 +108,13 @@ export type SlideData = {
   badge?: string;
   aiNote?: boolean; // textul de pe slide e scris de AI → etichetă mică „text generat cu AI” (Art. 9.2)
   /** Quiz înainte de dezvăluire (#22): variante din seturile omului, `answer` = indexul corect. */
-  quiz?: { question: string; options: string[]; answer: number };
+  quiz?: {
+    question: string;
+    options: string[];
+    answer: number;
+    /** Toate variantele corecte când mai mulți artiști sunt la egalitate pe primul loc (cererea lui Victor, 12 dec). Lipsă = doar `answer`. */
+    answers?: number[];
+  };
   /** Doar pe outro: datele cardului-rezumat de la final (PNG în lib/share.ts, scena Remotion la L2). */
   summary?: WrappedSummary;
   /** Doar pe slide-ul mosh, din sesiunea salvată a vârfului (Mod buzunar). Lipsește fără sesiune măsurată. */

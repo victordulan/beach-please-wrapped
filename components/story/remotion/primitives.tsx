@@ -166,7 +166,7 @@ export function Footer({ ink, mark, festival, ai = false }: { ink: string; mark:
     {ai && (
       <div style={{ position: "absolute", left: PAD, top: 1560, display: "inline-flex", alignItems: "center", gap: 10, height: 44, padding: "0 18px", borderRadius: 22, border: `2px solid ${ink}`, opacity: 0.75 * p }}>
         <AiSpark size={18} color={ink} />
-        <span style={{ fontFamily: FONT_TEXT, fontSize: 22, fontWeight: 700, color: ink }}>Text generat cu AI</span>
+        <span aria-label="Text generat cu AI" style={{ fontFamily: FONT_TEXT, fontSize: 22, fontWeight: 700, color: ink }}>AI</span>
       </div>
     )}
     <div style={{ position: "absolute", left: PAD, right: PAD, top: 1628, display: "flex", alignItems: "center", justifyContent: "space-between", opacity: p }}>

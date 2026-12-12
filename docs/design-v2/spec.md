@@ -58,6 +58,18 @@
 
 ## 1. Principles
 
+### 1.0 Direction update from Victor (2026-12-12, 18:50). It overrides every rule below that contradicts it.
+
+Victor, in his words: „mi se pare mult prea basic și l-aș vrea mai interactiv. Motion graphics, gradiente, să arate cât mai bine, pentru că acum este doar un solid color cu un text și atât. Vrem să fie cât mai wow și să îți facă o experiență bună, astfel încât lumea să fie nerăbdătoare să-și vadă Wrapped-ul.”
+
+1. **No flat single-colour backgrounds.** Every card sits on a living gradient. `<Field css={c.css}/>` (kit.tsx) now renders the wash plus three slowly drifting colour blooms in neighbouring palette colours and a moving motif: soft stage-light beams on dark washes, sound-wave ripples on light washes and plum (`motif="beams" | "ripples" | "none"`). Never replace it with a flat div. Cards that draw their own sky (intro, outro, golden, night) must also move: the sun, glints, light, drifting colour.
+2. **Motion graphics.** Each card gets at least one content-related moving layer behind the type that keeps gently moving through the hold, for example orbiting rings around a number, sun stripes that drift, flowing light ribbons, tiny pills drifting like a starfield, a slow light sweep. The old „no loops” and „stillness” rules now apply only to the foreground: type and data land and stay put, while background layers keep breathing (slow, at most one cycle every 3–4 s, low contrast so text stays readable, transform and opacity only). Still banned: shake, strobe or flash, glow halos around type, stickers, offset shadows.
+3. **Transitions between cards, also on tap.** A tap no longer hard-cuts. It plays a short transition: the next card's colour grows as a disc from the tap point, over about 9–12 frames, then the next card starts. Auto-advance plays the same cue from the bottom. Back taps may stay a hard cut. The chrome owns this (RemotionStory and WrappedComposition).
+4. **More interactive.** Keep the three interactive holds (quiz, night guess, persona reveal) and make every pick feel physical: a press, then an immediate visual answer. Where it is cheap, let the scene answer the tap point (a bloom or ripple from where the finger landed).
+5. **Discreet AI label.** The Art. 9.2 marking stays, but small: `<AiLabel/>` now renders a small spark plus „AI” at 72 % ink, directly under the AI text. Screen readers still hear „Text generat cu AI”. Never use the long text on screen.
+6. **Quiz ties.** When several artists tie for the most minutes, all of them are correct. `slide.quiz.answers?: number[]` (lib/types.ts) lists every correct index; scenes use `answers ?? [answer]`; the verdict names every tied artist („Egalitate: {A} și {B}, câte 1h 10m.”); the Top 5 chip counts a pick of any tied artist as right. `expandWithQuiz` in lib/quizFlow.ts fills `answers` from `x.minutesByArtist`, and builds the quiz from `x.minutesByArtist` when L1's slide has none because of a tie.
+
+
 1. **One fact per card.** One hero (a number or a name), at most one supporting line and one proof element, and one accent colour.
 2. **Every number is real, derived by a stated formula, or labelled.** A missing field means the row or card does not appear. Estimates say „estimat/estimate”. Simulated data says „Simulat”. Demo data carries the chrome chip „Demo · date fictive”.
 3. **Quiet frame, loud show.** The chrome is near-monochrome. Saturated fields, giant type and the signature moves belong to the cards.
@@ -303,14 +315,14 @@ These live in `components/story/remotion/primitives.tsx` and `layout.ts`, built 
 
 | Primitive | API | Behaviour |
 |---|---|---|
-| Field | `<Field c={theme}/>` | Flat wash or sky layer; static |
+| Field | `<Field css={c.css} motif?/>` | Living wash (§1.0): the wash or sky plus drifting colour blooms and a moving motif (beams on dark, ripples on light). Not static any more. |
 | Line / Lines | `<Lines lines={[…]} delay step={3}/>` | Each line sits in `overflow:hidden` with `.12em` top padding and moves translateY 100% → 0 on the smooth spring. Replaces Letters, Rise and Pop. |
 | Handoff (Magic Move) | `<Handoff from={{x,y}} to={{x,y}} scale={.625} start dur={12}/>` | Rendered at its final position, it starts translated and unscaled (origin 0 0, smooth spring, no reflow). Text that would drop below 38 px translates only. |
 | Exit | `<Exit at={f}/>` | EXIT easing |
 | Spot | `<Spot color alpha size cx cy on={f}/>` | Static radial gradient; opacity 0 → 1 over 12 f |
 | Eyebrow | `<Eyebrow c text/>` | Cue dot plus T-EYEBROW |
 | Tag | `<Tag c>Simulat</Tag>` | Capsule h 56, padding 0 22, fill ink/10, inset 1 px ink/14, Inter 600 38 at 100% ink |
-| AiLabel | `<AiLabel c/>` | 28 px spark plus „Text generat cu AI”, Inter 600 38, 100% ink, no capsule, 16 px under the AI text |
+| AiLabel | `<AiLabel color/>` | Discreet (§1.0): a 24 px spark plus „AI”, Inter 600 34 at 72 % ink, 16 px under the AI text; aria-label „Text generat cu AI” |
 | Count | `<Count to from={0} start dur={30} fmt/>` | TICK easing; right-aligned fixed `1ch` tabular slots; changes text only |
 | Odometer | `<Odometer text start/>` | KineticNumber retuned: columns 2 f apart right-to-left, 320 ms each, the rightmost spins 2 extra rows. Only for the mosh score and the outro year. |
 | SunDisc | `<SunDisc size/>` | Memoized disc with mask cut-outs; the parent moves it with translateY |
@@ -913,7 +925,7 @@ Lives in `RemotionStory.tsx` and `StoryScreen.tsx` (L2).
   - Right: a 44×44 SVG close button with a 2 px stroke and aria-label „Închide”.
 
 **Gestures:**
-- Tap the right 70% for next and the left 30% for back. Both hard-cut to the card's frame 0. Back on the first card gives a 16 px rubber band (snappy).
+- (§1.0) Tap the right 70% for next: play the cue transition from the tap point (about 9–12 frames), then the next card's frame 0. Tap the left 30% for back: a hard cut to the previous card's frame 0. Back on the first card gives a 16 px rubber band (snappy).
 - Hold for more than 200 ms: pause, and the chrome fades to 0 over 160 ms. Release brings it back over 200 ms and resumes (unless a hold is active).
 - Swipe down past 120 px: close. The box follows the finger at 0.5×; below the threshold it springs back.
 - Pause on `visibilitychange`.
@@ -1118,6 +1130,9 @@ export type StoryExtras = {
 - No haptics.
 
 ## 13. Do not
+
+(§1.0 relaxes the loop rules for background layers only: living fields and content-related moving shapes behind the type may loop slowly. Foreground type and data never loop.)
+
 
 - **Names:** no festival, artist or stage names in components (they live in `data/`). No artist images, audio, voices or logos. No BP logo without its flag.
 - **Numbers:** no invented numbers, percentiles, „top X%” or rarity claims. No simulated value without „Simulat”, and no demo without the „Demo · date fictive” chip.
