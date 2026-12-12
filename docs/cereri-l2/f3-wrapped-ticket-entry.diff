@@ -1,0 +1,14 @@
+diff --git a/app/wrapped/page.tsx b/app/wrapped/page.tsx
+index 9b93eb8..b3036d9 100644
+--- a/app/wrapped/page.tsx
++++ b/app/wrapped/page.tsx
+@@ -323,6 +323,9 @@ export default function WrappedPage() {
+           <SecondaryButton onClick={showDemo}>Vezi un demo</SecondaryButton>
+           <SecondaryButton onClick={lineupOnly}>Fără poze</SecondaryButton>
+         </div>
++        <Link href="/bilet" className="press block py-1 text-center text-[15px] font-semibold text-white/65">
++          Ai un cartonaș de bilet? Scrie codul
++        </Link>
+         <p className="pt-1 text-[13px] leading-snug text-white/48">
+           Pe iPhone, alegerea multor poze durează puțin: stai pe ecran. Sfat: în selector, Opțiuni → „Actual”, ca să
+           păstrezi ora clipurilor.

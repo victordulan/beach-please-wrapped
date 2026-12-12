@@ -203,6 +203,21 @@ describe("realtime cu Supabase", () => {
     expect(songs.slice(2)).toEqual([null, null, null]);
   });
 
+  it("onNowPlaying: 200 KB de „<a” fără „>” se curăță repede (ReDoS pe topicul public)", async () => {
+    const sb = fakeSupabase();
+    const rt = await load(sb);
+    const songs: unknown[] = [];
+    rt.onNowPlaying((p) => songs.push(p));
+    const ch = sb.subscribed("stage")[0];
+    ch.emit("SUBSCRIBED");
+    const evil = "<a".repeat(100_000); // 200 KB, niciun „>”: regex-ul de etichete era pătratic aici
+    const t0 = process.hrtime.bigint();
+    ch.deliver("now_playing", { artist: evil, title: evil, startedAt: 3 });
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    expect(ms).toBeLessThan(50);
+    expect(songs[0]).toEqual({ artist: "a".repeat(80), title: "a".repeat(80), startedAt: 3 });
+  });
+
   it("publishNowPlaying(null) trimite „oprit” (titlu gol), ca telefoanele să șteargă melodia (M3)", async () => {
     const sb = fakeSupabase();
     const rt = await load(sb);

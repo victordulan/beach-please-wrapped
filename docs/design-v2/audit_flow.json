@@ -1,0 +1,180 @@
+{
+ "surface": "Entry + Wrapped flow screens (hub, /wrapped landing, consent, confirm, processing)",
+ "summary": "Clean, honest and well-engineered, but it reads as a tidy synthwave landing template rather than Apple-premium or Spotify-thrilling: a WordArt-style hard magenta offset shadow, caps-everything pills, three competing accents, and a striped sun with visible craft defects (full-width banding, a hard-edged glow slab on desktop, a teal halo). Motion is nearly absent where it matters: static first paint, one identical 10px rise, hard cuts across six phases, a processing screen that fakes progress with a blinking carousel and then freezes during the AI wait, and a sun that rises twice into the story. It also breaks at 360×640 (the demo link and the Mosh/Crew row fall below the fold) and buries the wristband under an ~11,000px lineup. Fastest route to premium plus engaging: quiet sentence-case controls and one light source, the sun as the single protagonist that rises once, view transitions plus one shared choreography, and real ticking numbers plus a prediction game instead of canned lines. Per the 16:20 note in app-wrapped/CLAUDE.md, L2 now owns these visuals; only the Progress payload, the phase helper and passing guesses need L1 (and note: while checking live screens in ?qa mode I accidentally clicked once into another session's story.webm tab in the shared Browser pane, which may have paused that video).",
+ "issues": [
+  {
+   "where": "app/wrapped/page.tsx:219-313 (every phase return: pick → processing → confirm → generating → story)",
+   "problem": "There are six screens before the first story frame (hub, landing, picker, processing, confirm, generating), and every handoff is a hard cut: each phase is an early return, so the DOM swaps with no transition. The only motion is the same 10px .rise. Spotify's spell is continuity (one stream of cards); this feels like a series of page reloads. The sun appears on the hub, processing and the story Intro but is never treated as the shared protagonist.",
+   "severity": "high",
+   "fix": "Route every setPhase through one helper: go(p) => document.startViewTransition ? document.startViewTransition(() => flushSync(() => setPhase(p))) : setPhase(p). Put view-transition-name: sun on the Horizon root and view-transition-name: title on the h1, so the disc glides between layouts and titles crossfade. CSS: ::view-transition-group(*){animation-duration:420ms; animation-timing-function:cubic-bezier(.23,1,.32,1)}, ::view-transition-old(root){animation:200ms fade-out}, ::view-transition-new(root){animation:320ms rise-in}. Under reduced motion, animation-duration:1ms. Snapshots are composited (transform/opacity), so this is safe at 6x CPU. It works in Chrome 111+ and Safari 18+; other browsers keep the cut. Use it for the cheap swaps (pick↔confirm, processing→confirm); for generating→story use the overture (see opportunities) so a heavy Remotion mount doesn't freeze on the old snapshot. Phase logic is L1's: ask for the go() helper, or agree that L2 touches only those call sites."
+  },
+  {
+   "where": "app/page.tsx + app/wrapped/page.tsx (first paint); app/globals.css:131-137 (.rise/.fade keyframes)",
+   "problem": "Entrances are static or identical. On the hub and landing, the title, copy and buttons are simply there; the sun's 1.1s rise is the only motion. Everywhere else it's the same .rise (10px, 420ms) with no delays, so on ConfirmScreen the error card, title block, list and lineup all nudge up together as one slab. That reads as a layout jolt, not choreography: the opposite of 'animații diverse, nimic plictisitor'.",
+   "severity": "high",
+   "fix": "One shared choreography, run once per session (sessionStorage flag, so back-navigation is instant). Title lines sit in overflow:hidden masks and rise translateY(105%)→0 over 560ms cubic-bezier(.16,1,.3,1), 70ms apart. The sun starts at 120ms (existing keyframe). Body text gets opacity + 8px at 420ms. The primary CTA enters at 520ms with opacity + scale(.96→1). List rows enter 45ms apart, capped at 8. Implement with a --d custom property per element and animation-delay: var(--d). Add two keyframes so not everything rises: pop (scale .9→1.03→1 + opacity, for chips and checks) and wipe (translateX(-8px)→0, for horizontal rows). Reduced motion: opacity-only 200ms, no stagger."
+  },
+  {
+   "where": "components/wrapped/ProcessingScreen.tsx:10-17, 34-38, 48, 54-61, 80",
+   "problem": "Fake progress theatre. Six canned lines rotate every 2.4s regardless of what is actually running: 'Măsurăm cât de tare ai sărit în clipuri…' shows when no clips were picked, and 'Verificăm dacă ai prins apusul…' shows while EXIF is still being read. On each swap the old line unmounts instantly and the new one fades in over 320ms, so the 48px hero blinks every 2.4s. aria-live on that line makes VoiceOver read a new sentence every 2.4s. The counter jumps backwards between phases (e.g. 412/412 → 0/380 → 0/32). For the length of the AI call (the longest wait), nothing moves: the sun is parked at 100% and the line changes at most twice, so it looks frozen. design-direction.md itself bans this phrase carousel.",
+   "severity": "high",
+   "fix": "Truthful, ticking suspense. Hero: a big real counter (display wdth 62, 88px, tabular-nums), e.g. '137' over the eyebrow 'poze citite din 412', with digits rolling per column via translateY. A small overall % on the right that never resets. Copy tied to the phase: 'Citim ora fiecărei poze' → 'Căutăm cele mai tari momente' → 'Măsurăm mosh-ul din clipuri' (only if there are videos). Crossfade swaps: keep old and new mounted for 240ms (old fades out and moves -12px; new comes in from +12px). Put aria-live only on the step label. While generating, reveal numbers the page already holds (selected sets, in-window photos) as lines dropping in 600ms apart: '14 seturi.' / '287 de poze.' / 'Gata?', so the AI wait builds toward the reveal. Request a screen Wake Lock (navigator.wakeLock.request('screen')) during processing and drop the 'stai pe ecran' warning."
+  },
+  {
+   "where": "components/wrapped/ProcessingScreen.tsx:48 → components/story/remotion/scenes/Intro.tsx:16 (Sunset up: r+40 → 0)",
+   "problem": "The sun rises twice. Processing drives it fully up (sun = 1 while generating), then the story's first frame cuts back to night and the Intro sun rises again from below. The product's best metaphor ('noaptea se termină când e gata Wrapped-ul') breaks at the exact moment of reveal.",
+   "severity": "high",
+   "fix": "Processing is the night. Map progress so only the crown peeks above the horizon (at most ~18% of the disc at 100%), and drive the sky glow's opacity 0→1 with progress (opacity on the glow layer only). The story Intro owns the full sunrise. Put the processing horizon at the same relative height as the Intro (1560/1920 ≈ 81% of the viewport), so the cut into the story reads as one continuous shot. With view transitions, the disc can literally carry over."
+  },
+  {
+   "where": "app/page.tsx:12-49 and app/wrapped/page.tsx:263-311 at 360×640 (measured live) and 390×844 (screenshots)",
+   "problem": "The entry screens don't adapt to height. At 360×640 (a common Android, before browser chrome) the hub document is 725px: Mosh Mode and Crew are cut at the fold, and 'Vezi un Wrapped demo' (the jury's real path, since they have no festival photos) is fully below it. The landing is 732px: the secondary row ends at y=643, the tip is off-screen, and 'VEZI UN DEMO' wraps onto two lines inside the 52px pill. On 390×844 the same screens float instead, with ~120px of dead navy above the title (flex-1 justify-end) and ~100px between the copy and the CTAs (justify-between).",
+   "severity": "high",
+   "fix": "Size the hero by height as well as width: title font-size: clamp(52px, min(19vw, 9.5svh), 84px); Horizon max-height: 22svh (preserveAspectRatio already anchors it to the bottom). Under @media (max-height: 700px), hide the reflection bars and set body copy to 15px. Layout: header at the top; hero + copy + actions as one group with mt-auto, so tall phones get intentional air above the title instead of gaps mid-screen. Labels must never wrap: 'Vezi demo', 'Aleg din lineup'. QA matrix: 320×568, 360×640, 390×844, 430×932."
+  },
+  {
+   "where": "components/wrapped/ConfirmScreen.tsx:148-169 + components/LineupPicker.tsx:48-77 (lineup-only / no-photo path, measured live); app/wrapped/page.tsx phase changes",
+   "problem": "The lineup-only path renders all 128 sets from 5 days at once: an ~11,000px page (docH 10,994 at 360px). WristbandConnect, a pitch differentiator ('legătura cu brățările'), lands at y≈10,700, so nobody will ever see it. Phase changes also keep the previous scroll: live, the confirm screen opened at scrollY 93 with its title hidden under the sticky header.",
+   "severity": "high",
+   "fix": "Move WristbandConnect (and ConsentAI) above the lineup section. In LineupPicker, add a sticky segmented control under the header ('Ziua 1' … 'Ziua 5'): h-9, rounded-full track bg-white/[0.08], active pill white with #001030 text, indicator sliding via translateX over 240ms. Render one day at a time; search spans all days and shows a hit count per day. Add a small count badge on each segment for selected sets. Reset scroll on every phase change: useLayoutEffect(() => window.scrollTo(0, 0), [phase]), or do it inside the view-transition callback."
+  },
+  {
+   "where": "components/wrapped/ui.tsx:57 (Title poster textShadow 3px 3px 0 magenta) + app/globals.css:56-71 (.btn)",
+   "problem": "Three loud devices kill the premium read. (a) The hard 3px magenta offset on the hero title is a WordArt/sticker effect and the most template-y element on screen. (b) Every control is 14px/800 uppercase with .05em tracking, so three shouting pills are stacked. (c) Magenta type, a pink sun and a full-saturation lime pill compete in one viewport. Two title dialects also coexist in one flow (poster with shadow on hub and landing, plain on confirm).",
+   "severity": "high",
+   "fix": "Drop the hard offset on UI screens and keep it as a story-only device. Where white type overlaps the sun, use a soft night shadow for legibility: text-shadow: 0 6px 28px rgb(0 16 48 / .55). For emphasis, optionally clip one word to the sun gradient (background: linear-gradient(180deg,#FD7FD2,#EE43DF); -webkit-background-clip:text; color:transparent; static). Sentence-case UI controls: .btn { font: 600 17px/1 var(--font-text); letter-spacing: -0.01em; text-transform: none; height: 54px }. If you want festival energy, keep caps only on the single lime CTA. Display titles and 11px eyebrows stay the only uppercase; lime stays the only action color."
+  },
+  {
+   "where": "app/page.tsx:31-48 (hub actions)",
+   "problem": "The hub is a template button stack (lime pill, two identical quiet pills, underlined link), the same composition as the landing and ErrorScreen. /wrapped then repeats the poster-plus-CTA layout one tap later, so the second screen feels like a reload, not a step forward. 'Mosh Mode' and 'Crew' are bare labels with no explanation, even though Mosh Mode is the live feature the jury will try. The demo, which is what the jury will actually open, is the weakest element on the screen.",
+   "severity": "med",
+   "fix": "Keep one lime primary ('Fă-ți Wrapped-ul'). Below it, an inset grouped list (rounded-[20px], bg-[#0B1B45], .edge, divide-white/[0.09]). Rows: min-h-16; a 36px rounded-[10px] glyph tile; title 17px/600; one meta line 15px white/65; SVG chevron; press = active:bg-white/[0.06], no scale. Rows in jury priority: 'Mosh Mode · Cât de tare sari, live pe ecranul mare'; 'Vezi un Wrapped demo · Un minut, date fictive'; 'Crew · Wrapped-ul gașcii tale'. Make /wrapped visibly different: the animated TimeMatch is the hero there, with a smaller 44px title."
+  },
+  {
+   "where": "components/brand/Horizon.tsx:47, 49-57, 54-56 (visible in hub.png and hub-desktop.png)",
+   "problem": "Craft defects in the hero mark. The night stripes are full-width rects (x=0, width=W), so outside the disc they slice the glow into venetian-blind bands across the whole screen. Sampled at x=10px, far from the sun: #10143c glow vs #001030 stripe. On desktop the SVG is only 440px wide, so the glow ends in hard vertical edges, a purple slab on the laptop the jury sees (sampled: #001030 → #12143d within 8px at x≈420 and x≈860). The rise animates an SVG <g> transform; SVG child transforms are typically repainted on the main thread rather than composited, which means 1.1s of full-width repaint on a 6x-throttled Android.",
+   "severity": "med",
+   "fix": "Clip the stripes to the disc (wrap the stripe rects in <clipPath><circle cx r/></clipPath>) so the glow stays continuous. Fade the SVG's sides with mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent), or break it out to 100vw at lg. Move the moving disc into its own HTML layer (a div clipped at the horizon line with an inner div using translateY) so both the rise and the progress are composited. Apply the same stripe clip to the Sunset in components/story/remotion/scenes/shared.tsx (rects at x=0, width 1080), which shows the same banding in story-01, so the mark is consistent."
+  },
+  {
+   "where": "components/wrapped/ui.tsx:35-39 (Screen background)",
+   "problem": "The lime halo copied from the festival site (green over #050505) turns into teal mud on our navy. The top of hub.png samples #092332, a teal that exists nowhere in the palette. The screen reads teal → navy → plum (three tints), and on the hub the plum floor glow is a second light source competing with the sun in the middle of the screen.",
+   "severity": "med",
+   "fix": "Delete the lime halo and use one light source per screen. With a sun: a static glow centred on the disc, radial-gradient(60% 40% at 50% 62%, rgb(238 67 223 / .16), transparent 70%). Without a sun: flat #001030 with a faint plum floor, radial-gradient(120% 40% at 50% 115%, #3A126066, transparent). No teal."
+  },
+  {
+   "where": "components/wrapped/TimeMatch.tsx (whole; used at app/wrapped/page.tsx:273)",
+   "problem": "The one illustration that explains the product's magic is static and slightly off. The axis starts at 20:00 but nothing happens before 21:00, so the figure sits ~35px right of the text column. The 15px bold white photo times are the strongest numbers on the screen and compete with the title. Stage rows have no visible labels (sr-only only).",
+   "severity": "med",
+   "fix": "Make it the hero and animate it once on mount (~1.6s, transform/opacity only). Grey set blocks fade in 40ms apart. A 1px playhead sweeps 21:00→06:00 via translateX over 1.2s ease-in-out. As it passes each photo, a pin drops (translateY -8px→0 + opacity, 280ms cubic-bezier(.34,1.56,.64,1)) and the block it hits ignites (a pre-rendered pink-gradient layer fades in with scale(.96→1)), with haptic(). Tap replays it. Start the axis at 21:00. Photo labels 12px/600 white/65 tabular-nums. Row labels 'Scena 1' / 'Scena 2' at 11px white/48. Reduced motion: show the final state only."
+  },
+  {
+   "where": "app/page.tsx:52-55 (desktop, hub-desktop.png)",
+   "problem": "On a laptop or projector, the hub is a 440px phone column marooned in a 1280px void, with a 168px QR in a small bottom-right card and a 13px caption. Nothing works at room scale, yet this is often the jury's first look at the product.",
+   "severity": "med",
+   "fix": "At lg:, a two-column stage. Left: the poster, with the title at 120px and the sun full-bleed (100vw) behind it. Right: a 320px QR on a white rounded-[28px] tile with .depth, 'Scanează cu camera telefonului' at 20px/600, and beneath it a static 9:16 frame of the demo story's first slide. Keep the phone column below lg. Point the QR wherever the pitch needs it ('/' or '/wrapped?demo')."
+  },
+  {
+   "where": "app/wrapped/page.tsx:307-310; components/wrapped/ConfirmScreen.tsx:182-186; components/wrapped/ProcessingScreen.tsx:83-87",
+   "problem": "Every screen ends in 13px grey fine print. The iOS picker instruction ('Opțiuni → „Actual”') sits right under the leap-of-faith CTA and is shown to Android users too. It reads like a terms footer, adds anxiety, and pushes the action group past the fold on small phones.",
+   "severity": "med",
+   "fix": "Show the picker tip only on iOS (/iP(hone|ad)/.test(navigator.userAgent)), as one 15px row with an info glyph that expands on tap. Keep exactly one privacy line in the whole flow: the landing's 'Pozele rămân pe telefon.' as a centred 13px row with a lock glyph. Confirm bottom bar: one line maximum; on the lineup-only path, drop the photo sentence (there are no photos)."
+  },
+  {
+   "where": "app/globals.css:107-113 (.press) applied to list rows at components/wrapped/ConfirmScreen.tsx:131 and components/LineupPicker.tsx:59",
+   "problem": "Full-width list rows scale to .97 on press. A 360px row shrinks ~5px per side and flash-shrinks at the start of every scroll gesture, so the list wobbles under the thumb. Apple highlights rows and reserves scale for buttons and cards. Release also uses the same damped ease, so buttons feel dead rather than springy.",
+   "severity": "med",
+   "fix": "Add .press-row { transition: background-color 120ms var(--ease) } and .press-row:active { background: rgb(255 255 255 / .06) } for rows. Buttons and cards keep scale: press 90ms to scale(.96), release 280ms cubic-bezier(.34,1.56,.64,1) for a slight overshoot."
+  },
+  {
+   "where": "components/wrapped/ConfirmScreen.tsx:97-146 (photo path, 'Am ghicit bine?')",
+   "problem": "This is the first time the app shows users their own festival, and it's a plain checklist that appears all at once (one .rise on the whole section). There's no reveal, no count-up, and no link back to the promise the landing made with TimeMatch.",
+   "severity": "med",
+   "fix": "Count up the real number in the title line ('te-am văzut la 14 seturi'). Stagger matched rows in (opacity + translateY 12px, 45ms apart, capped at 8). Above the list, draw a compact TimeMatch from the user's real SetMatch data (day, firstAt, stageId), captioned 'Noaptea ta', so the landing's example becomes their night. Tapping a block toggles the same set as its row."
+  },
+  {
+   "where": "app/page.tsx:13-18; app/wrapped/page.tsx:264-269 (header identity)",
+   "problem": "The visible brand hierarchy is inverted for the pitch. 'AFTR', unknown to the jury, is the logo, while the festival (the reason to care, and the 'official Wrapped' edge over Plursky) is 13px white/48 metadata in a corner. The two screens also disagree: 'Beach, Please! 2026' on the hub vs 'Beach, Please!' on the landing.",
+   "severity": "med",
+   "fix": "Add an eyebrow lockup above the title, built from data only: `${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition} · Wrapped`, 11px/800/.1em uppercase, white/65. The header shows only the AftrMark at 22px (no wordmark). Use the identical string on both screens."
+  },
+  {
+   "where": "components/wrapped/WristbandConnect.tsx:86-122",
+   "problem": "The jury will try this on phones. Typing 'BP26-DEMO' on a phone keyboard is friction, and the code appears only as grey hint text. Connecting just swaps cards with a rise, with no payoff.",
+   "severity": "med",
+   "fix": "Turn the hint into a tappable chip, 'Folosește codul demo' (h-8, rounded-full, bg-white/[0.08], .edge), that fills the field and connects with haptic('success'). On connect, crossfade into the connected card with a one-shot lime ring around the check (pseudo-element scale 1→1.6, opacity .5→0, 400ms). Keep the 'date demo' label."
+  },
+  {
+   "where": "components/wrapped/ui.tsx:89-100 (Check) + app/globals.css:133,137; components/LineupPicker.tsx:61-66",
+   "problem": "Selection feedback is flat. The check is a text glyph that renders differently per platform font, and it scales from .6 on a damped ease, so there is no satisfaction. Selected rows carry two accents (pink time + lime check), yet the state is still weak at a glance.",
+   "severity": "low",
+   "fix": "Use an SVG check (2.5px round stroke) inside the 28px circle. On select: the circle goes scale(.8→1.08→1) on a 320ms spring; the check gets opacity + scale(.6→1) 60ms later; add the one-shot ring. Selected row: time and artist in white; unselected time white/48. Drop the pink time so lime is the only 'on' color. The header count pill rolls its digit (translateY) when it changes."
+  },
+  {
+   "where": "components/wrapped/WristbandConnect.tsx:75-77, 82-84; components/wrapped/ConfirmScreen.tsx:81-82; components/wrapped/ui.tsx:98",
+   "problem": "Unicode glyphs serve as icons ('◎', '›', '‹', '✓') and render in fallback fonts, with shifted baselines and different weights on Android vs iOS. It's the clearest 'placeholder' tell in an otherwise considered UI.",
+   "severity": "low",
+   "fix": "A five-icon inline SVG set (chevron-left, chevron-right, check, wristband, info): 20px box, 1.75px stroke, currentColor. The wristband icon is a rounded band with a small chip square. Back button: 44px target, SVG chevron + 'Înapoi' at 17px/400 (the iOS nav pattern)."
+  },
+  {
+   "where": "components/wrapped/ConfirmScreen.tsx:80-87, 172-187 + app/globals.css:124-128 (.material)",
+   "problem": "On 640px-tall phones, the sticky header (~60px) plus the bottom bar (~130px with two lines of fine print) take ~30% of the viewport. Both use backdrop-filter: blur(20px), which re-renders on every scroll frame over a 128-row list: the most expensive thing you can do on a throttled Android.",
+   "severity": "low",
+   "fix": "Header 52px; bottom bar pt-2.5 with the CTA and at most one line of fine print. On Android or low-core devices (navigator.hardwareConcurrency <= 4), add a class that swaps .material for solid rgb(0 16 48 / .94) with no backdrop-filter. Keep the blur on iOS."
+  },
+  {
+   "where": "components/ConsentAI.tsx:6-17",
+   "problem": "The only native control in a custom UI: an accent-color checkbox that renders as a square Material box on Android and differently on iOS. A consent decision deserves a clearer affordance.",
+   "severity": "low",
+   "fix": "An iOS-style switch (51×31; track bg-white/15 → #73F94C; thumb translateX 20px over 200ms) with role=switch and aria-checked. Copy as a title plus subline: 'Trimite și poze la AI' / 'Cel mult 24, micșorate, cu fețele blurate. Nu se salvează nimic.' It's flag-gated, so do it last."
+  },
+  {
+   "where": "app/page.tsx:27-29; app/wrapped/page.tsx:274-277, 303-306 (copy)",
+   "problem": "Copy is long and repetitive. The hub body says 'ai fost' twice in one sentence. The landing body is a four-line paragraph explaining what the TimeMatch figure already shows. 'Fără poze' is ambiguous (it actually means 'pick from the lineup').",
+   "severity": "low",
+   "fix": "Hub: 'Concertele prinse, orele târzii, cel mai tare mosh și gașca ta. Direct din poze, fără cont.' Landing: 'Alege pozele de la festival. Le punem lângă programul scenelor și aflăm unde ai fost.' Buttons: 'Vezi demo', 'Aleg din lineup'."
+  },
+  {
+   "where": "app/globals.css:47-53 (.label) vs docs/design-direction.md (Eyebrow spec; 'fără carusel de fraze')",
+   "problem": "The system contradicts itself. The doc specifies 11px/800 tracked-uppercase eyebrows and bans the phrase carousel; the code ships 15px/600 sentence-case labels and a phrase carousel. With two sessions restyling in parallel, this will drift further.",
+   "severity": "low",
+   "fix": "Pick one: 11px/800/.1em uppercase white/48 eyebrows (a small caps header over a sentence-case UI is the Apple 'section header' feel). Update design-direction.md in the same commit, and add a motion-tokens section (stagger 45–70ms; spring cubic-bezier(.34,1.56,.64,1); durations 90/240/420/560ms) so both laptops animate in one language."
+  },
+  {
+   "where": "components/wrapped/ui.tsx:56 (Title leading .9 / .95), Romanian diacritics",
+   "problem": "At leading .9 on uppercase Archivo, a breve or circumflex (Ă, Â, Î) comes within ~3px of the line above; the breve on 'DUPĂ' already nearly touches 'RĂMÂNE' on the hub. A comma-below (Ș, Ț) sitting above an accented line would collide.",
+   "severity": "low",
+   "fix": "Use leading .92 for poster titles plus padding-top: .06em on the first line. Test strings like 'ÎȚI ȘTIM ÎNCĂ' and 'CÂT DE TARE ȘTII' at 320px and 430px."
+  },
+  {
+   "where": "components/ErrorScreen.tsx:26-35",
+   "problem": "The error state is the same template (title + paragraph + lime + quiet button) with no visual, so it doesn't feel like the same product at the moment the user is most fragile.",
+   "severity": "low",
+   "fix": "Reuse Horizon with the sun setting (progress .15, no rise) above the title, keeping the copy. Give the two buttons the hub's entrance choreography so the error feels designed rather than fallen-through."
+  }
+ ],
+ "strengths": [
+  "Token discipline already exists: one easing (cubic-bezier(.23,1,.32,1)), three durations, hairline .edge/.depth layers, a lime focus ring with a night gap, .press feedback, and prefers-reduced-motion / -transparency / -contrast blocks. Extend it; don't replace it.",
+  "Exactly one lime primary action per screen, applied consistently. BottomBar keeps it in the thumb zone with safe-area padding.",
+  "The sun rising with progress ('noaptea se termină când e gata Wrapped-ul') is a genuinely ownable narrative device. Fix the double rise and make it the through-line of the whole flow.",
+  "'Am ghicit bine?' is a smart, honest step: it protects data truth and speaks in a human, Spotify-like voice ('Atinge ce nu e corect').",
+  "TimeMatch explains the core mechanic in one glance with no artist names (Art. 9.1 safe). Keep it and animate it.",
+  "Archivo 900 condensed poster type with correct Romanian diacritics is distinctive and festival-native. Inter at 17/15/13 matches Apple's text scale.",
+  "Privacy is visible and true: on-device processing, AI image consent off by default, simulated wristband data labeled 'date demo', and errors that keep the user's draft with a safe exit to the demo.",
+  "Mobile craft basics are there: aria-pressed rows, role=progressbar, 44px targets, 17px inputs (no iOS zoom on focus), the touchstart hack so :active works on iOS, Android haptics, dvh and safe-area insets.",
+  "Performance hygiene: the story (Remotion) and supabase are code-split and preloaded once the flow starts, lineup rows use content-visibility:auto, and there are no animated backgrounds.",
+  "The custom geometric AFTR mark and the 8 PersonaBadge shapes are on-brand and scale cleanly, but the entry flow doesn't use them yet."
+ ],
+ "opportunities": [
+  "'Noaptea ta se desenează': turn processing into live data art. As each EXIF time is read, a dot drops onto one of 5 day-lanes (21:00→06:00), so the user's real night density builds in front of them; matched sets ignite when the times phase ends. Only transform/opacity on ≤400 absolutely positioned dots (or one canvas). Needs L1 (add-only): an optional at?: string on Progress for the 'times' phase.",
+  "A Spotify-style prediction game during the wait: while processing, ask 'Câte seturi crezi că ai prins?' (stepper) and 'La ce oră ai făcut ultima poză?' (time slider, 00:00–06:00). The story pays it off with 'Ai zis 9. De fapt: 14.' It compares the user's own guess with real stats (no invented numbers), turns dead time into engagement, and creates a shareable beat. L1 passes the guess into extras; L2 adds the reveal scene.",
+  "An overture into the story: after generating, 1.2s of black → 'WRAPPED-UL TĂU' letters stagger up 40ms apart → three haptic ticks → the sun (view-transition-name: sun) rises into the Intro. Optionally add a synthesized riser and 'drop' via WebAudio (no copyrighted music), unlocked by the 'Fă-mi Wrapped-ul' tap and off by default behind a sound toggle.",
+  "A locked-personas teaser on the landing: the 8 PersonaBadge shapes as dim silhouettes (opacity .14, 40px, one row) with '8 tipuri de festivalier. Unul e al tău.' On load they shuffle once like a slot reel (translateY) and stop on a '?'. This builds the curiosity gap Spotify builds around listening personalities.",
+  "A returning-user hub: if bpw.crewPayload exists (persona, sets, latestShot, topMosh, all real and saved locally after a Wrapped), the hub hero becomes 'Cardul tău': PersonaBadge at 96px + '14 seturi · ultima poză 04:12 · mosh 94' + a 'Trimite-l gașcii' action. Label demo payloads 'demo'.",
+  "An invite-aware landing: when someone arrives via ?crew=CODE or ?ref=, show 'Gașca ta te așteaptă: 4 și-au făcut deja Wrapped-ul', counted from real crew data, nicknames only, hidden if unavailable. That's Spotify's social pull without inventing anything.",
+  "A desktop kiosk hub for the pitch: giant poster, a 320px QR, and a live count of Wrapped-uri generated today from events (real; ?qa traffic excluded; hidden if Supabase fails). Social proof in the room while the jury scans.",
+  "A direct-manipulation confirm step: users tap set blocks on their real 'Noaptea ta' timeline to toggle them, so the checklist becomes play; the list stays as the accessible fallback.",
+  "iPhone haptics for the jury: on iOS 18+, clicking a label tied to a hidden <input type=checkbox switch> inside a user gesture fires the system haptic. Use it for select, check and reveal ticks (verify on a real device first); Android keeps navigator.vibrate.",
+  "More Wrapped parts the flow's data already supports (no invented numbers): 'Top 5 seturi' ranked by minutes (Spotify's top-5 list, bars growing via scaleX); 'Prima poză' (arrival time per day); 'Scena ta' (most minutes per stage); 'Stage-hopper' (stage switches between consecutive sets); 'Ritmul nopții' (photo histogram per hour, i.e. your night curve); 'Back-to-back' (longest run of consecutive sets); 'Ce-ai ratat' (the set that overlapped your longest one, names only from data/)."
+ ]
+}

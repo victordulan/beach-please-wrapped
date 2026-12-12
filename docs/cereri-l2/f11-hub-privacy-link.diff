@@ -1,0 +1,17 @@
+diff --git a/app/page.tsx b/app/page.tsx
+index 88b9d68..30ce422 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -46,6 +46,12 @@ export default function Home() {
+         >
+           Vezi un Wrapped demo
+         </Link>
++        <Link
++          href="/privacy"
++          className="press flex min-h-11 items-center justify-center text-[13px] font-semibold text-white/48 underline decoration-white/20 underline-offset-4"
++        >
++          Datele tale
++        </Link>
+       </nav>
+ 
+       {/* pe laptop: aplicația e pentru telefon, deci îi dăm drumul acolo */}

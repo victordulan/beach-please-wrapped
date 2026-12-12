@@ -1,7 +1,9 @@
 // Clientul pentru /api/analyze. La Claude pleacă doar text anonim (statistici), Art. 9.5.
 import type { SignalSummary } from "@/lib/ai/personas";
+import { MAX_IMAGES } from "@/lib/ai/guards";
 import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, WrappedStats } from "@/lib/types";
+import { ledgerAI } from "@/lib/ledger";
 
 export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalSummary): AnalyzeRequest["stats"] {
   // în ordinea în care le-ai văzut (QA: ordinea ieșea inversă), fiecare artist o dată
@@ -36,6 +38,7 @@ async function safeDeviceId(): Promise<string> {
 // Orice răspuns care nu e 2xx cu texte valide (400/403/413/429/5xx, body HTML de la platformă, rețea) → null.
 async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
   try {
+    ledgerAI(body); // F11: lista locală «Ce a plecat», mascată; nu aruncă
     const r = await fetch("/api/analyze", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -57,7 +60,7 @@ async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
 export async function fetchWrappedAI(stats: AnalyzeRequest["stats"], images?: string[]): Promise<WrappedAI | null> {
   const id = await safeDeviceId();
   if (images?.length) {
-    const r = await call({ mode: "images", stats, images: images.slice(0, 24), deviceId: id });
+    const r = await call({ mode: "images", stats, images: images.slice(0, MAX_IMAGES), deviceId: id });
     if (r) return r;
   }
   return call({ mode: "text", stats, deviceId: id });

@@ -12,6 +12,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { cleanCrewTag } from "@/lib/crewBattle";
+import { ledgerBroadcast } from "@/lib/ledger";
 import { cleanNickname } from "@/lib/nickname";
 import {
   type ChannelLike,
@@ -77,6 +78,7 @@ function local(topic: string): BroadcastChannel | null {
 
 async function rawSend(topic: string, event: string, payload: unknown): Promise<boolean> {
   try {
+    ledgerBroadcast(topic, payload, sb !== null); // F11: lista locală «Ce a plecat», mascată; nu aruncă
     if (!sb) {
       local(topic)?.postMessage({ event, payload });
       return true;
@@ -263,12 +265,15 @@ export function onScores(cb: (p: MoshBroadcast) => void): () => void {
 // „Ce cântă acum” vine pe un topic public: îl tratăm ca text străin (AI2). Fără caractere de control sau
 // invizibile (inclusiv inversările bidi), fără etichete HTML, spații strânse, cel mult 80 de caractere.
 const NOW_MAX = 80;
+// ReDoS: topicul e public, deci un text uriaș putea bloca toate telefoanele de pe /mosh. Regex-urile rulează doar pe primele 1000 de caractere.
+const RAW_MAX = 1000;
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 function cleanSongText(raw: string): string {
   const t = raw
+    .slice(0, RAW_MAX)
     .replace(/\s+/g, " ") // rânduri noi / tab-uri → spațiu, ca să nu lipim cuvintele
     .replace(INVISIBLE, "")
-    .replace(/<\/?[a-z!][^>]*>/gi, "")
+    .replace(/<\/?[a-z!][^<>]*>/gi, "")
     .replace(/[<>]/g, "")
     .replace(/\s+/g, " ")
     .trim();

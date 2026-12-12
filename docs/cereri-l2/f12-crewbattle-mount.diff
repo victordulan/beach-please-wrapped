@@ -1,0 +1,54 @@
+diff --git a/components/CrewBattle.tsx b/components/CrewBattle.tsx
+index 47a8b57..2fbcc95 100644
+--- a/components/CrewBattle.tsx
++++ b/components/CrewBattle.tsx
+@@ -9,6 +9,7 @@
+ // Pe ecran apare doar numele crew-ului, niciodată codul (codul e cheia de citire a datelor crew-ului).
+ import { useEffect, useRef, useState } from "react";
+ import Qr from "@/components/Qr";
++import StageMC from "@/components/StageMC";
+ import { displayFont } from "@/components/wrapped/ui";
+ import { type BattleSample, type CrewStanding, crewStandings, headToHead } from "@/lib/crewBattle";
+ import { onScores } from "@/lib/realtime";
+@@ -46,7 +47,7 @@ function place(st: CrewStanding[], prev: { left: string | null; right: string |
+   return { standings: st, left: swap ? h.b : h.a, right: swap ? h.a : h.b };
+ }
+ 
+-export default function CrewBattle({ simulate = false }: { simulate?: boolean }) {
++export default function CrewBattle({ simulate = false, mc = true }: { simulate?: boolean; mc?: boolean }) {
+   const recent = useRef(new Map<string, BattleSample>());
+   const [board, setBoard] = useState<Board>({ standings: [], left: null, right: null });
+   const sides = useRef<{ left: string | null; right: string | null }>({ left: null, right: null });
+@@ -86,6 +87,11 @@ export default function CrewBattle({ simulate = false }: { simulate?: boolean })
+   const rest = standings.slice(2, 5);
+   const total = (left?.energy ?? 0) + (right?.energy ?? 0);
+   const shareLeft = !right ? 1 : total ? (left?.energy ?? 0) / total : 0.5;
++  // F12: crainicul primește doar cifre și primii doi; numele crew-urilor rămân pe ecran (completate local)
++  const [lead, second] = standings;
++  const mcOnline = standings.reduce((n, s) => n + s.live, 0);
++  const mcAvg = standings.length ? Math.round(standings.reduce((n, s) => n + s.energy, 0) / standings.length) : 0;
++  const mcMax = Math.max(0, ...standings.map((s) => s.top));
+ 
+   return (
+     <div
+@@ -159,6 +165,20 @@ export default function CrewBattle({ simulate = false }: { simulate?: boolean })
+           </footer>
+         </>
+       )}
++
++      {mc && (
++        <StageMC
++          venue="battle"
++          online={mcOnline}
++          avg={mcAvg}
++          max={mcMax}
++          record={record?.energy ?? 0}
++          leader={lead ? { id: lead.code, name: lead.name, score: lead.energy } : null}
++          runnerUp={second ? { id: second.code, name: second.name, score: second.energy } : null}
++          crews={standings.length}
++          className="mt-[1vh]"
++        />
++      )}
+     </div>
+   );
+ }

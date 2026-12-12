@@ -1,0 +1,535 @@
+{
+ "new_slide_ideas": [
+  {
+   "rank": 1,
+   "name": "Seturile tale de top (top5)",
+   "pitch_ro": "Topul tău de 5 seturi, numărat invers până la #1, care pică pe un val de magenta și îți confirmă răspunsul de la quiz.",
+   "data_from": "Sum stats.sets[].minutes per artist, merging artists that played more than one slot. Ties go to Σ mediaIds.length, then name (ro collation). #1 meta comes from that artist's longest set: whenRo(firstAt), the stage name from FESTIVAL.stages, and the localHHMM firstAt–lastAt span (for a set added from the lineup: slot times plus 'ora din program'). The quiz chip compares x.picks.quiz with slide.quiz.answer. Gate: at least 3 artists. Demo: Yeat 70, Future 67, Don Toliver 61, Tyla 60, Puya 55.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "M",
+   "impact": "high"
+  },
+  {
+   "rank": 2,
+   "name": "La concerte (minute + nopți)",
+   "pitch_ro": "692 de minute în fața scenei, apoi cinci coloane: în ce seară ai dat tot.",
+   "data_from": "total = Σ stats.sets[].minutes. byDay = Σ minutes and set count per set.day (days 1–5 always drawn). fullest = the day with the most sets, ties broken by minutes. Weekday labels come from FESTIVAL.windowStart. Gate: total ≥ 30. Tagged 'Estimat din orele pozelor, set cu set.' Demo: 692; 40/92/216/178/166; vineri, 4 seturi.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "high"
+  },
+  {
+   "rank": 3,
+   "name": "Măsurat azi (mosh-ul tău de acum, în demo)",
+   "pitch_ro": "Sari în Mosh Mode, deschide demo-ul, iar cardul de mosh arată scorul tău real, cu ora: „Măsurat azi, la 14:32, în Mosh Mode”.",
+   "data_from": "stats.topMosh. buildDemo already swaps in the phone's best live peak from bpw.moshPeaks. When !inWindow(at): the time is formatted with Intl in Europe/Bucharest; only an exact /stage operator song is shown; the moshMore rows are real, so no 'Simulat' tag. The festival set is never inferred.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "high"
+  },
+  {
+   "rank": 4,
+   "name": "Ghicește ora ultimei poze (în cardul „Cea mai lungă zi”)",
+   "pitch_ro": "Înainte să derulăm noaptea: la ce oră ai făcut ultima poză în ziua asta? Trei ore reale din noaptea ta, una e cea bună.",
+   "data_from": "Answer: longestDay.lastAt, or latestShot when festivalDay(latestShot) equals longestDay.day. Distractors: the lastAt of the two latest earlier sets that day that have photos, each at least 20 min from the others and from the answer. Options sorted by festival time, then rotated by (sum of the answer's digits) mod 3. Gate: at least 2 distractors. Demo: 02:12 / 04:12 / 00:30. Phone-A pack: 23:50 / 00:55 / 21:30.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "high"
+  },
+  {
+   "rank": 5,
+   "name": "Ora de aur",
+   "pitch_ro": "7 poze între 20:00 și 21:15, cu câte un soare pentru fiecare.",
+   "data_from": "stats.goldenHourCount: photos only, local 20:00–21:15. A Vitest builds stats at 20:00, 21:15 and 21:16 to check the printed window. Gate: at least 3. Demo: 7. The phone-A pack also passes.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "med"
+  },
+  {
+   "rank": 6,
+   "name": "Scena ta",
+   "pitch_ro": "Casa ta a fost Main Stage: 2h 40m, 64% din timpul tău la concerte.",
+   "data_from": "Σ stats.sets[].minutes grouped by stageId; names from FESTIVAL.stages; the favourite is the stage with the most minutes. Gate: at least 2 stages with minutes and the favourite at 90% or less. The demo is off (94%); the phone-A pitch pack shows it (64/36). The meta line discloses the Main Stage tie-break.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "med"
+  },
+  {
+   "rank": 7,
+   "name": "Primul și ultimul set",
+   "pitch_ro": "De la primul tău set, miercuri la 22:25, la ultimul, duminică noaptea: tot festivalul tău pe o linie.",
+   "data_from": "stats.sets sorted by firstAt; first and last with whenRo (slot.start plus 'ora din program' for sets added from the lineup); between = n − 2. Node positions follow windowStart→windowEnd. Gate: n ≥ 2 and first.day ≠ last.day. Demo: Killa Fonic → Don Toliver, 12 between.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "med"
+  },
+  {
+   "rank": 8,
+   "name": "Și tu ai fost acolo",
+   "pitch_ro": "Sâmbătă, 11 iulie: 155.000 de oameni, după cifra organizatorilor. Și tu printre ei.",
+   "data_from": "data/festival.json → attendance {date 2026-07-11, people 155000, source}. The organizers' 'ziua 3' is Saturday, app day 4 (research/pitch-cifre.md line 61). The card shows only when that day is in daysPresent ∪ sets[].day. No per-user numbers. Enabled only after the team confirms the figure.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "S",
+   "impact": "med"
+  },
+  {
+   "rank": 9,
+   "name": "De la primul minut",
+   "pitch_ro": "La 11 din 13 seturi, prima ta poză e din primele 10 minute ale setului.",
+   "data_from": "Sets with photos whose slot has confidence 'high'. Δ = (firstAt − slot.start) in minutes. hits = count of sets with |Δ| ≤ 10; best = the set with the smallest |Δ|. Gate: eligible ≥ 4 and hits/eligible ≥ .5. The copy talks about the first photo, never arrival. Demo: 11 of 13.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "M",
+   "impact": "med"
+  },
+  {
+   "rank": 10,
+   "name": "Ceasul tău",
+   "pitch_ro": "Ora ta de vârf: 23:00. 42% din timpul la concerte a fost după miezul nopții.",
+   "data_from": "For each set with photos, every minute of [firstAt, lastAt) is added to its local hour. peak = argmax; afterMidnight = hours 00–07 over all hours. Gate: Σ ≥ 60 min and at least 3 non-empty hours. Demo: 23:00 (150 min), 42%.",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "M",
+   "impact": "med"
+  },
+  {
+   "rank": 11,
+   "name": "Ritmul nopții (pozele pe ore)",
+   "pitch_ro": "Curba nopții tale: ora la care ai pozat cel mai mult, din toate pozele, nu doar de la concerte.",
+   "data_from": "CapturedMedia.capturedAt for dated media inside the festival window, bucketed by local hour. Today this exists only in the pipeline, not in WrappedStats.",
+   "computable_in_L2_layer": false,
+   "needs_L1": "Add-only WrappedStats.hourly?: number[24] in lib/types.ts, filled in buildWrappedStats (lib/stats.ts; confirm the owner) and generated into data/demo-wrapped.json by scripts/gen-demo.mjs for the demo.",
+   "effort": "M",
+   "impact": "med"
+  },
+  {
+   "rank": 12,
+   "name": "Geamănul tău de festival (după freeze)",
+   "pitch_ro": "Cu cine din gașcă ai stat cel mai mult: 4h 20m cu Ana, 6 seturi împreună.",
+   "data_from": "me = crewPayloadFromStats(stats, persona); members from getCrew(code) for each crew in myCrews(); twin = rankCompanions(me, members)[0]. Nicknames only. DEMO42 comes from data/crew-demo.json and is labelled 'Date demo'. Needs an async fetch inside components/story before playback; skip the card if the fetch fails.",
+   "computable_in_L2_layer": false,
+   "needs_L1": "",
+   "effort": "L",
+   "impact": "high"
+  },
+  {
+   "rank": 13,
+   "name": "Piesa care s-a repetat (după freeze)",
+   "pitch_ro": "„Rendezvous” a fost pe setlist și la Yeat, și la Don Toliver, iar tu ai fost la amândouă.",
+   "data_from": "Normalized titles from data/setlists.json across attended sets that have setlists. Keep titles appearing for at least 2 artists, after data/title-blocklist.json; pick the pair with the largest Σ minutes. The claim is 'pe setlist', never 'ai auzit'. Demo: Rendezvous (also ATM, Smoke, MM3).",
+   "computable_in_L2_layer": true,
+   "needs_L1": "",
+   "effort": "M",
+   "impact": "low"
+  },
+  {
+   "rank": 14,
+   "name": "Clipurile tale",
+   "pitch_ro": "41 de clipuri de la festival: ce n-ai vrut să uiți.",
+   "data_from": "An in-window video count. stats.videoCount today counts every selected file, including files from outside the festival, so it cannot be used as is.",
+   "computable_in_L2_layer": false,
+   "needs_L1": "Add-only WrappedStats.inWindowVideoCount (and inWindowPhotoCount) in lib/types.ts, computed in buildWrappedStats.",
+   "effort": "S",
+   "impact": "low"
+  },
+  {
+   "rank": 15,
+   "name": "Prima poză a festivalului",
+   "pitch_ro": "Prima ta poză: miercuri, 18:04. Acolo a început totul.",
+   "data_from": "The minimum capturedAt among dated media in the window. Today's earliestShot is the earliest time of day across all days, not the first photo chronologically.",
+   "computable_in_L2_layer": false,
+   "needs_L1": "Add-only WrappedStats.firstShot (exact Date, chronological) in lib/types.ts, filled in buildWrappedStats.",
+   "effort": "S",
+   "impact": "low"
+  }
+ ],
+ "implementation_plan": [
+  {
+   "step": 1,
+   "title": "Tokens: motion presets and the wash/ink table",
+   "owner": "L2",
+   "files": [
+    "lib/kinetic.ts",
+    "lib/slideTheme.ts",
+    "tests/kinetic.test.ts",
+    "tests/slide-theme.test.ts"
+   ],
+   "description": "In lib/kinetic.ts, add MOTION: springs snappy/smooth/hero/flip/celebrate/slow as {mass:1, stiffness, damping} (spec §3), EASE {exit, time, tick}, BEAT 15, CUE 9, STAGGER, plus a springAt(frame, fps, preset, delay) helper. Keep KINETIC/charProgress for the Odometer and retune its step to 60 ms.\n\nIn lib/slideTheme.ts, add fields only (ink2, ink3, cue, end, edgeTop, edgeBottom, chromeInk, spot, alt) and entries for all 18 card keys per spec §2.1. Keep the from/to/stops/ink/accent/mark values valid, because L1's lib/share.ts draws PNGs from them. Add edgesOf(key, x) for mid-card edge switches (top5 at f82, the night card's dawn, persona at the reveal). Touch no other file.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "kinetic: exact preset numbers; simulated overshoot ≤ 2% for hero and ≤ 6% for celebrate; smooth and slow monotonic.\nslide-theme: every card key is themed; ink/ink2/ink3 contrast ≥ 4.5 against cue (sky cards are checked against the stop behind their text zone); lime is never a cue or end; chromeInk is night on mist/pink/magenta; old fields are still present for share.ts."
+  },
+  {
+   "step": 2,
+   "title": "Primitives kit, layout constants and shared LED geometry",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/primitives.tsx",
+    "components/story/remotion/layout.ts",
+    "lib/heatGauge.ts",
+    "tests/heat-gauge.test.ts"
+   ],
+   "description": "Add Field, Lines (mask rise, .12em padding), Handoff (Magic Move; text that would drop below 38 px only translates), Exit, Spot, Eyebrow (cue dot), Tag, AiLabel, Count (fixed tabular slots), Odometer (retuned KineticNumber), SunDisc (memoized, mask cut-outs), SunCue and BrandLine. Every one uses transform/opacity only, with a 6 f fade under reduced motion.\n\nKeep the old exports (Rise, Pop, Drop, Flip, Letters, Bg, Footer, CountText) until step 27 so scenes not yet rebuilt still compile.\n\nNew layout.ts: W, H, PAD, SAFE, HORIZON_Y, QUIZ_OPT, GUESS_OPT, PERSONA_GRID, PERSONA_BADGE, SUMMARY_CARD, SUMMARY_BADGE, GAUGE.\n\nNew lib/heatGauge.ts: N 42, SWEEP 240, GAP 1.6, a segment path builder (cx, cy, rOut, rIn), heatStep, scoreInk, and TIERS (Încălzire 0–49, Mosh 50–69, Val 70–89, Cutremur 90+). It is shared by the mosh scene and /stage.",
+   "effort_hours": 1.5,
+   "parallel_safe": true,
+   "tests": "heat-gauge: 42 segments spanning 240°; heatStep and scoreInk equal the components/mosh/HeatGauge exports for 0..100 (read-only import); tierOf at the boundaries 49/50/69/70/89/90."
+  },
+  {
+   "step": 3,
+   "title": "Data layer: StoryExtras v2, Romanian helpers, blocklist and attendance",
+   "owner": "L2",
+   "files": [
+    "lib/storyExtras.ts",
+    "components/story/remotion/scenes/shared.tsx",
+    "data/title-blocklist.json",
+    "data/festival.json",
+    "tests/story-extras.test.ts"
+   ],
+   "description": "Extend the StoryExtras type (spec §10) and compute every new field in buildStoryExtras(stats, persona, festival, now = new Date()). The signature stays compatible and the existing fields are untouched, because app/wrapped/page.tsx (L1) calls it.\n\nHelpers: deRo, countRo, fmtInt, fmtDec, hm, longHm, weekdayOf, dateLabelOf, whenRo, isTitleAllowed, isDemoStats (identity with DEMO.stats.sets), minutesByArtist, personaFacts, nightOf (range plus guess), moshOf (variants; Intl Europe/Bucharest for times outside the window), crowdOf. Add the ontime/clock/stage fields too, so the P2/P3 scenes need no data work.\n\nCreate data/title-blocklist.json from a human review of data/setlists.json.\n\nAdd attendance to data/festival.json only after the team confirms it (open question); until then crowd stays gated off.",
+   "effort_hours": 2,
+   "parallel_safe": true,
+   "tests": "Demo values: minutes 692 with byDay 40/92/216/178/166 and fullest day 3; top5 order and the tie-break; quizMinutes equal L1's quiz options; atConcerts 178; firstLast labels and between 12; golden 7; night 16:42→04:12 with options [02:12,04:12,00:30] and answer 1, and no guess with fewer than 2 distractors; mosh variants (festival with simulated true for the demo; a live peak at now−2h gives 'Măsurat azi, la HH:MM' with simulated false; clip; empty); personaFacts are only true rules and empty for squad_captain/main_character/beach_bum; crowd gate with injected attendance; isTitleAllowed with fake terms passes 'Breathe'; deRo cases 1/14/19/20/100/101/120/287/155000; isDemoStats true for {...DEMO.stats, topMosh: other}; the golden window matches buildWrappedStats at 20:00, 21:15 and 21:16."
+  },
+  {
+   "step": 4,
+   "title": "Story order, budget, holds and Series timeline, with scene stubs",
+   "owner": "L2",
+   "files": [
+    "lib/quizFlow.ts",
+    "components/story/remotion/WrappedComposition.tsx",
+    "components/story/remotion/scenes/index.ts",
+    "components/story/remotion/scenes/Concerte.tsx",
+    "components/story/remotion/scenes/Top5.tsx",
+    "components/story/remotion/scenes/FirstLast.tsx",
+    "components/story/remotion/scenes/Golden.tsx",
+    "components/story/remotion/scenes/Crowd.tsx",
+    "components/story/remotion/scenes/Stage.tsx",
+    "components/story/remotion/scenes/Ontime.tsx",
+    "components/story/remotion/scenes/Clock.tsx",
+    "app/qa/story/page.tsx",
+    "tests/quiz-flow.test.ts"
+   ],
+   "description": "Depends on steps 1 and 3.\n\nIn lib/quizFlow.ts: CardKey, ORDER, ACT, CARD_FRAMES, HOLDS {quiz 40, night 40 (only with a guess), persona 84, summary 149}, AUTO_MS, MAX_CARDS 14, DROP_ORDER, expandStory(slides, x) returning Card[] (key, slide, orig, act, frames, alt; persona alt plum when the previous card ends on night), timeline(cards), holdFrame(card, x), fileNameFor(card, slides) (summary → wrapped-rezumat.png, quiz → none, other cards → wrapped-{key}.png), and fitStory(vw, vh). Keep quizVerdict and storyFileName; keep the old exports until step 27.\n\nWrappedComposition becomes Series over cards, with a CardFrame wrapper that renders the scene, BrandLine and SunCue (in the next card's cue colour, last 9 f, never into the summary). Props change to {cards, extras}.\n\nRegister all 18 keys in index.ts and SCENES. The stubs render Field plus Eyebrow and export aria().\n\napp/qa/story: switch to expandStory. It is the QA tool added for this redesign; note the change in CLAUDE.md under Cereri.",
+   "effort_hours": 1.5,
+   "parallel_safe": false,
+   "tests": "Exact key lists for the /wrapped?demo deck (14 cards, 2265 f), the phone-A-pack-like deck and the lineup-only deck; the budget drop order; timeline starts are cumulative with no overlap; hold frames, with night only when a guess exists; file names per card; the adjacency rule (end of a card ≠ cue of the next) on all three decks; fitStory(390,844) gives s=.3611 and top 75.4; fitStory(390,660) gives a negative top; quizVerdict unchanged."
+  },
+  {
+   "step": 5,
+   "title": "Chrome: full-bleed player, overlay bars and actions, gestures, holds",
+   "owner": "L2",
+   "files": [
+    "components/story/RemotionStory.tsx",
+    "components/wrapped/StoryScreen.tsx"
+   ],
+   "description": "Depends on step 4.\n\nPlayer sized with fitStory, using visualViewport; the container is painted with edgesOf through refs. Top scrim, act-grouped 3 px bars (scaleX written to refs from frameupdate; React state only when the card changes), 44 px segment hit areas, AftrMark, the demo chip, an SVG close button.\n\nHard-cut taps (right 70% next, left 30% back) with a rubber band on the first card. Hold over 200 ms hides the chrome. Swipe down closes. Pause on visibilitychange. Keys.\n\nGeneric holds with auto-continue timers; choice overlays (radiogroup buttons on QUIZ_OPT/GUESS_OPT, no autoFocus, white focus ring) and the full-card persona button; picks go into extras.\n\nBottom row with the contextual primary per card key (Distribuie / Distribuie cardul / Presale {nextEdition}), Save and Trimite-l gașcii icons, the no-PNG hint, toasts, peak emphasis via WAAPI, Android haptics for user-triggered results, the first-run hint, the aria-live region, the nickname merge (loadNickname) and a pre-font placeholder in the first card's colour.\n\nStoryScreen maps files by card key and leaves moments out of Salvează tot.",
+   "effort_hours": 2.5,
+   "parallel_safe": true,
+   "tests": "No new Vitest (fitStory, holds and file mapping are covered in step 4).\nManual QA: iPhone Safari with toolbars, mid Android, 1280×720 laptop; quiz and persona auto-continue; summary waits for a tap; back and forward hard-cut; hold gives a clean screen; swipe closes; keyboard 1–3 and Esc; the bars don't re-render (React DevTools highlight)."
+  },
+  {
+   "step": 6,
+   "title": "Scene: intro „Apus” (P0)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Intro.tsx"
+   ],
+   "description": "Spec §6.1: the SUNSET sky, sea and static reflections; the SunDisc sinks from centre y 1180 to 1800 over f30–110 (TIME easing). Beat 1 shows the brand line and the title „Wrapped-ul tău, {poreclă}.”; the brand line Magic-Moves into the eyebrow and the title exits. The 287 count sits in fixed slots on the hero spring. Unit „de poze și clipuri.”, lead „178 dintre ele, la concerte.” or the AI caption with AiLabel. Never the last-photo time. Remove Footer, the sticker and the textShadow.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "QA: /qa/story?slide=intro at f0, f30, f60, f110, f145, and with reduced motion; a 16-character nickname wraps to 2 lines; no nickname uses the fallback."
+  },
+  {
+   "step": 7,
+   "title": "Scene: quiz poll fill (P0)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Quiz.tsx"
+   ],
+   "description": "Spec §6.3: true capsules on QUIZ_OPT, D-NAME labels, no letter circles or shadows. Hold at f40. After a pick (x.picks.quiz): press, wrong bars fill first with minutes counting, the correct bar fills lime last, the check draws (the only dashoffset), then the verdict and the „Minute estimate din orele pozelor.” tag. The timeout path reads „Uite răspunsul.” No shake, no magenta.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "QA: /qa/story?slide=quiz&frame=39, then &answer=0/1/2 at f60, f100 and f130; the -1 (timeout) path; contrast of the lime fill against night labels."
+  },
+  {
+   "step": 8,
+   "title": "Scene: top5 countdown and magenta flood (P0, PEAK 1)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Top5.tsx"
+   ],
+   "description": "Spec §6.5: rows #5→#2 on plum (white copies), the dark breath, a Ø480 magenta flood from the #1 slot (f70–82, will-change only while it scales), the #1 rank on the hero spring with the name, bar and minutes count, the quiz chip, then the rows return in night/80, the meta and the tag. Export LAYOUT for lib/storyCards.ts.",
+   "effort_hours": 1,
+   "parallel_safe": true,
+   "tests": "QA at f40, f70, f76, f100, f140, f205; with the quiz answered right, wrong and absent; long names shrink; perf: no frame over 50 ms during the flood (scripts/perf-story.mjs)."
+  },
+  {
+   "step": 9,
+   "title": "Scene: mosh LED ignite with Măsurat azi and empty state (P0, PEAK 2)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Mosh.tsx"
+   ],
+   "description": "Spec §6.13: use x.mosh, never slide.big or slide.sub. Beat 1 is the song or statement; the Magic Move shrinks the song to .5 while the meta only translates. 42 LEDs from lib/heatGauge (memoized unlit layer, accelerating ignite), the Odometer number with a 1.15 → 1 hero landing, ONE shock ring, stats rows, the 'Simulat' Tag only when simulated, the meta or AI caption with AiLabel. The empty state never loops. Delete the shake, random(), the white flash, the three rings and the text-shadow.",
+   "effort_hours": 1,
+   "parallel_safe": true,
+   "tests": "QA with variants festival (demo), today (set a live peak via localStorage bpw.moshPeaks), clip and empty; frames f30, f60, f96, f112, f150; perf during the ignite."
+  },
+  {
+   "step": 10,
+   "title": "Scene: persona follow-spot and flip, plus OKLab auras (P0, PEAK 3)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Persona.tsx",
+    "lib/aura.ts",
+    "tests/aura.test.ts"
+   ],
+   "description": "Spec §6.16: the statement, the memoized grid at .16, „Tu ești…”, a follow-spot over 3 seeded decoys and then yours, the hold at f84 (button in the chrome). The reveal unmounts the grid, flies the hero badge to the centre on the celebrate spring with a two-face rotateY on the flip spring (a PERSONA_FLIP flag enables a scale-in fallback), the aura fades in plus the bloom disc, then the name, line, AiLabel and fact chips in a bottom-anchored column that ends by y 1600. The final pose must be exactly PERSONA_BADGE.\n\nlib/aura.ts: replace the random blobs with the per-persona table (stops, bloom, ink) from spec §2.1; no lime.",
+   "effort_hours": 1.25,
+   "parallel_safe": true,
+   "tests": "aura: all 8 personas defined; no lime in any stop; ink contrast ≥ 4.5 against every stop behind the text zone; deterministic CSS.\nQA: ?persona= mosh_pit_menace, night_shift, sunset_chaser, headliner_hunter, main_character at f60, f84, f110, f150, f220; iPhone flip flicker check."
+  },
+  {
+   "step": 11,
+   "title": "Scene: summary card with badge flight and sheen (P0)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Summary.tsx"
+   ],
+   "description": "Spec §6.17: the aura wash; the badge flies from PERSONA_BADGE to SUMMARY_BADGE over f0–14 (snappy); the night800 card rises; contents assemble; stats count with no roll; the card settles to .965; one sheen; the hold at f149 is handled by the chrome. The name comes from PERSONAS (no emoji); stats are Seturi, La concerte, Ultima poză, Mosh (whichever exist); meta 'N zile · N de poze și clipuri'; the estimate tag; the nickname eyebrow variant. Export SUMMARY_LAYOUT.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "QA at f0, f8, f40, f100, f149 for the demo and the phone-A pack (3 stats); the persona → summary cut looks continuous on a phone."
+  },
+  {
+   "step": 12,
+   "title": "Scene: outro „S-a făcut dimineață.” (P0)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Outro.tsx"
+   ],
+   "description": "Spec §6.18: the SUNRISE sky and sea; the SunDisc rises to half; the lime first-light line scales X; the statement exits; the edition mask-rises and the changed digit rolls to nextEdition (crossfade if not numeric); then „Ne vedem la {festival}.” and „Fii primul la presale.” or the AI caption with AiLabel. Never the L1 default „Presale-ul e deschis.” Remove the recap pills, PresaleLine and the textShadow.",
+   "effort_hours": 0.5,
+   "parallel_safe": true,
+   "tests": "QA at f20, f60, f90, f149; a festival name ending in '!' gets no extra full stop; reduced motion shows 2027 directly."
+  },
+  {
+   "step": 13,
+   "title": "Scene: concerte, minutes and night columns (P1)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Concerte.tsx"
+   ],
+   "description": "Spec §6.2: magenta with the pink spot; the setup Magic-Moves into the eyebrow; 692 counts in fixed slots on the hero spring; unit and lead; 5 day columns rise; the fullest crossfades to white with its value; the kicker and the „Estimat…” tag. Export LAYOUT.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "QA at f20, f40, f70, f110, f160; a 1-day case (no columns or kicker); the phone-A pack (250 min, Joi 5 seturi)."
+  },
+  {
+   "step": 14,
+   "title": "Scene: sets constellation (P1)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Sets.tsx"
+   ],
+   "description": "Spec §6.4: one memoized SVG of the 128 dim pills built at module scope from SLOTS (17:00–06:00 axis, 3 lanes per day); lime pills for x.mine light up in firstAt order while the hero ticks; the last pill pops; one lime/55 path draws (dashoffset); the „Cam unul din …” kicker with number words. Never show L1's sets sub. Delete the info card, BobDot and the outlined pills.",
+   "effort_hours": 1,
+   "parallel_safe": true,
+   "tests": "QA at f10, f30, f66, f104, f160; n=1 copy; kicker hidden above 50%; node count ≤ 150 (DevTools)."
+  },
+  {
+   "step": 15,
+   "title": "Scene: night time scrub with last-photo guess (P1)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Night.tsx"
+   ],
+   "description": "Spec §6.10: a plum base plus DUSK, NIGHT and DAWN layers whose opacity follows the playhead's clock time. Eyebrow 'Vineri, 10 iulie · cea mai lungă zi'; a flex hero row (fixes the ORE collision). Phase A: the question plus GUESS_OPT capsules and the hold. Phase B: the track, real set blocks, a playhead with a readout chip, the lime fill; the end label appears only on arrival; the verdict, line and data badge chip. There is a no-guess path. Delete the random dots, the HEAT bar, width animation and box-shadow.",
+   "effort_hours": 1.25,
+   "parallel_safe": true,
+   "tests": "QA: the demo guess answered right, wrong and timed out at f39, f80, f120, f190; the phone-A pack (day 2, 00:55); the no-guess path; reduced motion shows the final dawn state."
+  },
+  {
+   "step": 16,
+   "title": "Scene: golden, Ora de aur tally (P1)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Golden.tsx"
+   ],
+   "description": "Spec §6.9: pink wash; 'Între 20:00 și 21:15' eyebrow; the D-NUM hero; plum mini suns pop one per 3 f (at most 10); the „Ai prins ora de aur.” kicker; a static plum half-sun with cut-out stripes on a night sea. Export LAYOUT.",
+   "effort_hours": 0.5,
+   "parallel_safe": true,
+   "tests": "QA at f10, f30, f60, f115; n=20 uses 'de'; n>10 shows 10 suns."
+  },
+  {
+   "step": 17,
+   "title": "Scene: wristband receipt (P1)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Wristband.tsx"
+   ],
+   "description": "Spec §6.14: plum wash; a printer-slot hairline; the white receipt prints in 5 stepped ticks; dotted-leader rows with no currency; an upright 'Simulat' stamp with a deep outline lands on the hero spring; the meta line. Delete the band, the glow loop, the lime field and the 44-looking digits.",
+   "effort_hours": 0.5,
+   "parallel_safe": true,
+   "tests": "QA at f20, f42, f66, f145; parses the L1 slide exactly as today."
+  },
+  {
+   "step": 18,
+   "title": "/stage projector redesign",
+   "owner": "L2",
+   "files": [
+    "app/stage/page.tsx",
+    "components/stage/LedMeter.tsx"
+   ],
+   "description": "Spec §9 (L2):\n- Flat #000820. The LedMeter (lib/heatGauge geometry) replaces the semicircle Gauge in the main and Sala views. Type sized in vh.\n- Attract layout immediately when there are 0 phones.\n- Leaderboard FLIP once a second, a lime scaleX wipe plus the 'Record nou' banner, a now-playing block that is hidden when empty, the join ticker, tier stamps with hysteresis, and the 1.2 s 'Sala face val!' wipe.\n- Operator chips restyled and filtered with isTitleAllowed.\n- Delete animate-pulse, the QR pulse, transition-all and the lime haze.\n- CrewBattle (L1) is left untouched.",
+   "effort_hours": 1.75,
+   "parallel_safe": true,
+   "tests": "tests/crowd.test.ts stays green; tier logic is covered by heat-gauge.test.ts.\nQA on 1920×1080 and 1280×720 with 0, 1 and 6 simulated phones; check the operator panel never shows a blocked title."
+  },
+  {
+   "step": 19,
+   "title": "Scene: firstlast bookends (P2)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/FirstLast.tsx"
+   ],
+   "description": "Spec §6.8: plum wash; start block, axis with day ticks, end block right-aligned; the start node pops, an 8 px pink line draws (slow spring), the end node pops; the 'Între ele, încă N seturi.' kicker; the 'ora din program' meta for sets added from the lineup. Export LAYOUT.",
+   "effort_hours": 0.5,
+   "parallel_safe": true,
+   "tests": "QA at f10, f40, f72, f130; a lineup-only fixture."
+  },
+  {
+   "step": 20,
+   "title": "Scene: crowd pull-back (P2, data-gated)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Crowd.tsx"
+   ],
+   "description": "Spec §6.12: deep wash, white at 100% only; the date eyebrow; '155.000' pulls back from scale 3.4 (slow spring); the unit; a lime dot plus „Și tu ai fost acolo.”; the source line from data. Ships with the gate closed until data/festival.json has attendance.",
+   "effort_hours": 0.5,
+   "parallel_safe": true,
+   "tests": "QA with injected attendance at f10, f40, f80, f115; a deck without day 4 hides the card."
+  },
+  {
+   "step": 21,
+   "title": "Scene: stage split meter (P2)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Stage.tsx"
+   ],
+   "description": "Spec §6.7: mist wash; the 'Casa ta a fost' label; the stage name D-NAME; segments grow inside a capsule track; the favourite lifts; the lead, labels and the tie-break meta. Stage names come from FESTIVAL.stages only.",
+   "effort_hours": 0.5,
+   "parallel_safe": true,
+   "tests": "QA with the phone-A pack (64/36) at f20, f60, f80, f130; the demo (94%) hides the card."
+  },
+  {
+   "step": 22,
+   "title": "Scene: moments cut and collapse (P2)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Moments.tsx"
+   ],
+   "description": "Spec §6.15: a deep wash; full-bleed photos with hard cuts every 18 f and a push-in of 1.04 or less; a FLIP into a 2×3 grid; the 6th cell is the real last-photo tile when there are 5 photos; the caption plus AiLabel directly under it; time codes only if L1 adds photoTimes. premountFor 15 is set in WrappedComposition by the step 4 owner. Delete the polaroids, the lime sticker and the footer AI tag.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "QA with the phone-A pack photos (no people) at f10, f60, f100, f160; object URLs are revoked on unmount."
+  },
+  {
+   "step": 23,
+   "title": "Share PNGs for the new cards (lib/storyCards.ts)",
+   "owner": "L2",
+   "files": [
+    "lib/storyCards.ts",
+    "components/wrapped/StoryScreen.tsx",
+    "tests/story-cards.test.ts"
+   ],
+   "description": "Depends on steps 5, 8 and 13.\n\nRegister the condensed Archivo through FontFace stretch clamping (read the Archivo @font-face src and unicode ranges from document.styleSheets; ArchivoXC62 and ArchivoXC75), verified with measureText.\n\nDrawers: top5, then concerte, golden, firstlast, crowd, stage. Each reuses the scene LAYOUT exports, keeps content between y 250 and 1580 with the footer line at y 1612, and carries the Estimat/Simulat labels.\n\nStoryScreen builds these files in idle time after L1's buildStoryFiles and merges them by key. If the font check fails, that card keeps the screenshot hint. Export STORY_DRAWERS for L1's optional dispatch.",
+   "effort_hours": 1.5,
+   "parallel_safe": false,
+   "tests": "story-cards: drawer keys are a subset of CardKey; file names are wrapped-{key}.png; laid-out text boxes stay inside the 250–1580 safe zone, using a fake measure function; the fit steps shrink long names.\nQA: share on iPhone and Android, and Instagram story crop."
+  },
+  {
+   "step": 24,
+   "title": "/dashboard light pass",
+   "owner": "L2",
+   "files": [
+    "app/dashboard/page.tsx",
+    "components/dashboard/ArtistsPanel.tsx"
+   ],
+   "description": "Spec §9 (L2): delete the duplicated live row and fold the deltas in as Live chips next to the Simulat bases; a static live dot; motion-safe guards; a static skeleton then a single intro count (no false growth flash); '—' plus 'Fără conexiune' for unknown values; K-factor hidden under 5 shares; 'Au intrat în pit'; a fluid projector hero; a 2×2 hairline KPI grid in pitch order; no offset shadows; one chip style. The Prezintă mode is out of scope.",
+   "effort_hours": 1,
+   "parallel_safe": true,
+   "tests": "tests/dashboard.test.ts stays green.\nQA at 1920×1080, 1280×720 and 375 px; with Supabase offline."
+  },
+  {
+   "step": 25,
+   "title": "Scenes: ontime and clock (P3, only if everything is green)",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/scenes/Ontime.tsx",
+    "components/story/remotion/scenes/Clock.tsx"
+   ],
+   "description": "Spec §6.6 and §6.11: ontime snap-to-line on pink with high-confidence slots only; clock sweep on magenta with petals and the peak in white (non-text). In the demo deck the budget drops both, so they mostly show in lineup or real decks under 14 cards.",
+   "effort_hours": 1,
+   "parallel_safe": true,
+   "tests": "QA with MAX_CARDS temporarily raised in /qa/story at f40, f80, f130."
+  },
+  {
+   "step": 26,
+   "title": "/email and Open Graph polish (P3)",
+   "owner": "L2",
+   "files": [
+    "app/email/page.tsx",
+    "lib/ogImage.tsx"
+   ],
+   "description": "Spec §9 (L2):\n- Email: one night canvas, a lime 'Vezi-ți Wrapped-ul' primary, a curiosity gap with locked tiles, 375 px fixes (stacked stats, nowrap pills, a no-break space in the festival name).\n- OG: remove the offset shadows, use the AftrLogo SVG paths and the true Horizon geometry, drop the flat band, keep content inside a 630 px safe square.",
+   "effort_hours": 0.75,
+   "parallel_safe": true,
+   "tests": "tests/email-preview.test.ts stays green.\nQA: /email at 375×812 has no horizontal overflow; fetch /opengraph-image and inspect it."
+  },
+  {
+   "step": 27,
+   "title": "Cleanup, perf gate and device QA before the 06:30 freeze",
+   "owner": "L2",
+   "files": [
+    "components/story/remotion/primitives.tsx",
+    "components/story/remotion/scenes/shared.tsx",
+    "lib/quizFlow.ts",
+    "scripts/perf-story.mjs",
+    "scripts/shot-story.mjs",
+    "docs/perf"
+   ],
+   "description": "Delete the unused old primitives (Rise, Pop, Drop, Flip, Letters, Bg breathing, Footer, CountText), Sunset in shared.tsx, and the deprecated quizFlow exports once nothing imports them (grep).\n\nperf-story.mjs: STORY_MS 110 000, tap the quiz, the guess and the summary.\n\nshot-story.mjs: default frames 0, 30, 60, 90, hold.\n\nRun the full QA list from spec §14 and record docs/perf/v2.json. Freeze at 06:30.",
+   "effort_hours": 1.25,
+   "parallel_safe": false,
+   "tests": "npx vitest run, npx tsc --noEmit and npm run build must all be green.\nperf: median ≥ 55 fps at 6× CPU, no long task over 100 ms after load.\nDevices: mid Android over USB, iPhone Safari, 320×568 to 430×932, and the 1280×720 laptop."
+  }
+ ],
+ "l1_requests": [
+  "L2 → L1 (redesign v2 · `lib/slides.ts`, ~15 min):\n(1) La mosh, ghilimeaua de închidere e dreaptă. Pune `„${m.song.title}”` (U+201D).\n(2) Titlurile de piese trec prin `isTitleAllowed(title)` din `lib/storyExtras.ts`, care citește `data/title-blocklist.json`; le pun eu până la ~19:30. Dacă titlul e blocat, `sub` devine `În timpul setului ${artist}`. Setlist-urile de pe setlist.fm au înjurături și o insultă rasistă (Future, poziția 3), iar textul ajunge în PNG.\n(3) Intro `big`: „287 de poze”. „de” se pune când `n % 100 === 0 || n % 100 >= 20`; poți folosi `deRo(n)` din `lib/storyExtras.ts`.\n(4) Outro: în loc de „Presale-ul e deschis.” pune `Fii primul la presale-ul ${o.nextEdition}.`, ca să fie adevărat oricând.\n(5) Brățara: `badge: \"Simulat\"` în loc de „date demo” (regula: datele simulate se marchează „simulat”).\nStory-ul nou nu mai parsează `big`/`sub` pentru cifre, deci nimic de la mine nu se strică.",
+  "L2 → L1 (redesign v2 · `lib/share.ts`, ~45 min). Ca PNG-urile să semene cu story-ul nou:\n(1) Conținutul stă între y 250 și 1580; Instagram acoperă ~250 px sus și jos.\n(2) Niciun text sub 38 px.\n(3) Fonturile din pagină, nu system-ui: `getComputedStyle(document.documentElement).getPropertyValue(\"--font-display\")` și la fel `--font-text`, puse în `ctx.font`.\n(4) Fără pastile conturate și fără umbre decalate.\n(5) „Text generat cu AI” imediat sub textul AI, 38 px, cerneala la 100%.\n(6) Pe brățară scrie „Simulat”.\n(7) QR doar pe rezumat. Pe celelalte, o singură linie jos la y 1612: „Wrapped · {festival} · {host}/wrapped”, Inter 600 34 px, cerneala la 70%.\n(8) Numele tipului de festivalier fără emoji.\nCulorile vin tot din `slideTheme(key)`. Am adăugat doar câmpuri noi (`ink2`, `cue`, `edgeTop`…); `stops`, `ink`, `accent` și `mark` rămân, cu contrast ≥ 4,5:1.\nOpțional, după 01:00: în `buildStoryFiles`, `const draw = STORY_DRAWERS[s.key] ?? drawSlide`, cu `STORY_DRAWERS` din `lib/storyCards.ts` (L2), ca mosh și persona să iasă exact ca în story.",
+  "L2 → L1 (redesign v2 · `components/wrapped/ProcessingScreen.tsx` + `components/brand/Horizon.tsx`, dacă vizualul rămâne la tine). Story-ul începe acum cu apusul (soarele coboară în spatele cifrei), deci procesarea devine după-amiaza și trecerea trebuie să pară un singur cadru:\n(1) Soarele COBOARĂ pe măsură ce crește progresul și atinge marea la 100%. Nu mai răsare de două ori.\n(2) Aceeași geometrie ca story-ul: `s = Math.min(innerWidth/1080, innerHeight/1720)`, `top = (innerHeight - 1920*s)/2`, orizontul la `top + 1560*s`, raza soarelui `380*s`, centrul la `orizont - 380*s` când progresul e 100%.\n(3) Dungile tăiate doar pe disc (clipPath/mask pe cerc), nu pe tot cerul.\n(4) Eroul e un contor real: „137” / „poze citite din 412” (Archivo wdth 62, 88 px, tabular). Un singur procent, care nu scade niciodată.\n(5) Pașii adevărați: „Citim ora fiecărei poze” → „Punem pozele lângă program” → „Măsurăm mosh-ul din clipuri” (doar cu clipuri). Crossfade 240 ms, `aria-live` doar pe pas.\n(6) Fără caruselul de fraze. Cât așteptăm AI-ul, cifre deja știute, la 600 ms una de alta: „14 seturi.” „287 de poze și clipuri.” „Gata?”\n(7) `navigator.wakeLock.request(\"screen\")` cât procesăm.",
+  "L2 → L1 (redesign v2 · `app/page.tsx`, hubul, dacă vizualul rămâne la tine). Slide de titlu, curat:\n(1) Fundal plat #001030 cu o singură lumină statică: `radial-gradient(60% 40% at 50% 62%, rgb(238 67 223/.16), transparent)`. Fără halou lime și fără umbra magenta decalată pe titlu.\n(2) Eyebrow din `FESTIVAL_BRAND`: „{name} {edition} · Wrapped”, 13 px / 700, white/64.\n(3) Titlul „Festivalul tău, în cifre.”: Archivo 900 wdth 75, `clamp(52px, min(19vw, 9.5svh), 84px)`.\n(4) Un singur buton lime: „Fă-ți Wrapped-ul” (Inter 600 17 px, sentence case).\n(5) Dedesubt, o listă grupată (rotunjire 24, #0B1B45, hairline) cu 3 rânduri de 64 px și chevron SVG: „Mosh Mode · Cât de tare sari, live pe ecranul mare”, „Vezi un Wrapped demo · Un minut, date fictive” (`/wrapped?demo`), „Crew · Wrapped-ul gașcii tale”. La apăsare, rândul primește fundal white/6, fără scale.\n(6) Intrare o singură dată pe sesiune: rândurile titlului urcă din mască la 70 ms una de alta, butonul apare la 520 ms.\n(7) Totul încape la 360×640 fără scroll.",
+  "L2 → L1 (redesign v2 · `app/wrapped/page.tsx` (markup) + `TimeMatch.tsx` + `ConfirmScreen.tsx` + `WristbandConnect.tsx` + `ConsentAI.tsx`):\n(1) TimeMatch e eroul landing-ului și rulează o dată (~1,6 s): blocurile gri apar la 40 ms una de alta, un playhead de 1 px trece 21:00→06:00, pinii cad pe poze, iar blocul atins se aprinde (strat roz pre-randat, opacitate). Tap = reluare. Axa începe la 21:00.\n(2) Titlu de 44 px „Pozele tale știu unde ai fost.” și o frază: „Le punem lângă programul scenelor. Pozele rămân pe telefon.” Butoane: „Alege pozele” (lime), „Vezi demo”, „Aleg din lineup”, fără rupere pe două rânduri. Sfatul pentru picker apare doar pe iOS.\n(3) ConsentAI devine un switch (role=switch): „Trimite și poze la AI” / „Cel mult 24, micșorate, cu fețele blurate.”\n(4) Confirmare: titlul numără „Te-am văzut la 14 seturi”. Rândurile intră la 45 ms una de alta (cel mult 8); la apăsare se schimbă fundalul, fără scale.\n(5) WristbandConnect mutat deasupra lineup-ului, cu un chip „Folosește codul demo” care completează BP26-DEMO și conectează.\n(6) Lineup-ul primește un segmented control pe zile și arată o singură zi pe ecran.\n(7) `window.scrollTo(0,0)` la fiecare schimbare de fază.\n(8) Icoane SVG în loc de ✓ › ◎.",
+  "L2 → L1 (redesign v2 · `app/mosh` + `components/mosh/*`):\n(1) „Intru în pit” fixat în BottomBar, mereu vizibil, plus o singură frază: „Ține telefonul în mână și sari. Scorul apare live pe ecranul mare.”\n(2) În pit, ieșirea dintr-un singur tap devine „Ține apăsat ca să ieși”, cu inelul din modul buzunar (700 ms). Lângă degetul mare rămâne o singură țintă.\n(3) Stratul de căldură devine un singur radial static. Opacitatea urmează scorul, iar culoarea se schimbă doar când se schimbă treapta. Fără box-shadow animat de 10 ori pe secundă și fără `.material` peste el.\n(4) Ștampile la urcare, o dată fiecare: 50 „Mosh”, 70 „Val”, 90 „Cutremur” (scale 1.35→1, 220 ms). Pragurile sunt în `TIERS` din `lib/heatGauge.ts` (L2), aceleași ca pe /stage și în story.\n(5) Ecranul final ca un mini-Wrapped: LED-urile se aprind cu o numărătoare de 900 ms → ștampila sau „Record nou” → 3 cifre (minute în pit, cel mai lung mosh, valuri) → miniatura PNG-ului cu „Distribuie” și „Încă o dată”.\n(6) Logică: niciun `navigator.vibrate` cât citim accelerometrul. Vibrația intră în măsurătoare, iar acum `begin()` vibrează exact când începe citirea.",
+  "L2 → L1 (redesign v2 · `app/crew` + `components/crew/*` + `components/CrewBattle.tsx` + `app/battle`):\nCrew:\n- O singură decizie pe ecran: „Creează crew-ul” fixat în BottomBar. „Am un cod” deschide câmpul pe loc.\n- Crew-ul demo devine un card care arată rezultatul: „4h 20m cu Ana” și chip-ul „Date demo”.\n- Pistele cresc o dată (scaleX, 40 ms între ele).\n- Seturile comune: o coloană magenta moale cu margini roz de 1 px, nu capsule conturate.\n- Cifra mare intră doar prin transform, ca să nu mai rămână pe jumătate transparentă.\n- Ieșirea se confirmă pe loc („Ieși și șterge-mi rândul” / „Rămân”), fără `window.confirm`.\nBattle:\n- Energiile netezite (lerp .3, redesenate de 2 ori pe secundă).\n- Bara stă la mijloc pe verticală, cu „VS” de 4vh. Umplerea se face cu scaleX, iar liniuțele de mijloc stau în afara barei tăiate.\n- Tasta R: „3 · 2 · 1 · Sari!”, apoi o rundă de 30 s cu bară de timp, apoi câștigătorul pe tot ecranul, în culoarea lui: „{crew} câștigă runda”.",
+  "L2 → L1 (redesign v2 · `app/globals.css`):\n(1) Adaugă `--ease-snappy`, `--ease-smooth` și `--ease-hero` ca `linear(...)`, cu valorile din spec v2 §3. Fallback `cubic-bezier(.23,1,.32,1)` în `@supports not (transition-timing-function: linear(0, 1))`.\n(2) `.btn`: Inter 600, 17 px, sentence case, 54 px, fără tracking.\n(3) Text secundar white/72, niciodată sub white/50 (white/45 pică AA: 4,47:1).\n(4) Raze 12/24/28/36 plus capsulă.\n(5) `.press:active`: scale .97 în 100 ms, revenire în 430 ms cu `var(--ease-snappy)`. Clasă nouă `.press-row` (fundal white/6 la apăsare) pentru rânduri de listă.\n(6) `.material` solid (`rgb(0 16 48/.94)`, fără blur) pe dispozitive cu cel mult 4 nuclee, printr-o clasă pusă din JS.",
+  "L2 → L1 (opțional, după 01:00 · `lib/types.ts` doar adaugi + `lib/wrapped/story.ts`): `SlideData.photoTimes?: string[]` (HH:MM pentru fiecare poză din colaj, în ordinea din `photos`), completat din `capturedAt`. Fără el, cardul Momentele arată pozele fără oră. Nimic altceva nu depinde de asta."
+ ],
+ "open_questions": [
+  "Ownership: at 16:20, app-wrapped/CLAUDE.md handed the visual layer of the hub, /wrapped, processing, confirm, /mosh, /crew, /battle and globals.css to L2, but the current work split keeps them with L1, so L2 can only request changes. Which applies? Until someone decides, L2 touches none of these files and the l1_requests stand.",
+  "Crowd card: can we put the organizers' 155.000 on users' cards as Saturday 11 July? Our research reads it as the organizers' „ziua 3” (zilesinopti.ro, 12.07.2026), which is app day 4. The card stays off until someone confirms and the attendance entry is added to data/festival.json.",
+  "Pitch script: (a) the sets card no longer shows L1's line „Pe Yeat l-ai pozat cel mai mult. 2h 40m la scena principală.”, because it gives away the quiz. On phone A, „2h 40m la Main Stage” now comes from the „Scena ta” card (64%, P2). Do we update the script? (b) Do we have a juror jump on /mosh before opening /wrapped?demo, so their real score appears as „Măsurat azi” at about 50 s?",
+  "Length: keep MAX_CARDS = 14 (about 76 s of autoplay plus about 9 s of taps), or cut to 12 (about 67 s) after the 23:00 phone rehearsal?",
+  "Naming: keep the on-screen word „Wrapped” (Spotify's term; trademark risk unverified) or move to a festival-owned name read from data/festival.json before the demo?",
+  "Share PNGs: if the FontFace clamping trick for condensed Archivo fails on iPhone Safari, may Victor download the OFL static files Archivo ExtraCondensed Black and Archivo Condensed Black from Google Fonts into public/fonts/? Otherwise the new cards keep the hold-to-screenshot hint instead of a share button."
+ ]
+}

@@ -1,0 +1,22 @@
+diff --git a/app/stage/page.tsx b/app/stage/page.tsx
+index 8c1526e..f33d411 100644
+--- a/app/stage/page.tsx
++++ b/app/stage/page.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useRef, useState } from "react";
+ import { AftrLogo } from "@/components/brand/Logo";
+ import CrewBattle from "@/components/CrewBattle";
++import StageMC from "@/components/StageMC";
+ import Qr from "@/components/Qr";
+ import { CROWD_LIVE_MS, CROWD_ONLINE_MS, crowdStats, hypeStep, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, showcaseOn, showcaseStep, toggleShowcase, type HypeState, type ShowcaseState } from "@/lib/crowd";
+ import { eventCounts } from "@/lib/events";
+@@ -302,6 +303,9 @@ export default function StagePage() {
+         </aside>
+       </div>
+ 
++      {/* F12: crainicul (doar props, fără al doilea abonament); M = panoul lui, Esc = ascunde replica */}
++      <StageMC venue="stage" online={crowd.live} avg={crowd.avg} max={gauge} record={record} hypeAt={hypeAt} leader={leaders[0] ? { id: leaders[0].deviceId, name: leaders[0].nickname, score: leaders[0].best } : null} song={song ? { key: song.startedAt, title: song.title } : null} paused={vitrina || qrFull || battle} className="mt-[1vh]" />
++
+       {/* „SALA FACE MOSH!": flash pe tot ecranul, CSS pur (nu blochează randarea), repornit la fiecare trecere peste 70 */}
+       {hypeAt > 0 && (
+         <div key={hypeAt} className="stage-hype pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
