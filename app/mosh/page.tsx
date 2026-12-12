@@ -625,7 +625,8 @@ export default function MoshPage() {
               vârf {best.peakG.toFixed(1).replace(".", ",")} g
               {best.song && (
                 <span className="block truncate">
-                  la <b className="font-semibold text-white">{best.song.title}</b>, {best.song.artist}
+                  {best.song.atEnd ? "pe final cânta " : "la "}
+                  <b className="font-semibold text-white">{best.song.title}</b>, {best.song.artist}
                 </span>
               )}
             </span>

@@ -8,11 +8,17 @@ import SlideView from "@/components/story/SlideView";
 import StoryPlayer from "@/components/story/StoryPlayer";
 import { deviceId, track } from "@/lib/events";
 import { isLastStoryIndex, storyFileName } from "@/lib/quizFlow";
-import { buildStoryFiles, canShareFiles, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
+import { buildStoryFiles, canShareFiles, isInAppBrowser, SAVE_HINT, type SaveResult, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
 import type { SlideData } from "@/lib/types";
 
-const IN_APP = /Instagram|FBAN|FBAV|TikTok|musical_ly|Snapchat/i;
 const SAVED = "Salvat. Deschide Instagram → Story → alege din galerie.";
+// W2/W7: nota după rezultatul real, nu „Salvat.” orbește (foaie închisă = nimic; browser din aplicație = deschide în Safari/Chrome)
+const SAVE_DONE: Record<SaveResult, string> = {
+  sheet: SAVED,
+  downloaded: SAVE_HINT.download,
+  cancelled: "",
+  unsupported: SAVE_HINT.inapp,
+};
 
 export default function StoryScreen({
   slideData,
@@ -54,7 +60,7 @@ export default function StoryScreen({
         if (!alive) return;
         setFiles(f);
         // bannerul apare doar în browserele din aplicații (Instagram, TikTok, Facebook), unde share-ul nu merge
-        setCanShare(canShareFiles(f.slice(0, 1)) || !IN_APP.test(navigator.userAgent));
+        setCanShare(canShareFiles(f.slice(0, 1)) || !isInAppBrowser());
       })
       .catch(() => {
         if (alive) setFiles([]);
@@ -72,6 +78,13 @@ export default function StoryScreen({
   const fileAt = (i: number) => files.find((f) => f.name === storyFileName(slideData, i));
   const NO_FILE = "N-am putut pregăti imaginea pentru slide-ul ăsta. Fă un screenshot.";
 
+  // sincron din click (sau din fallback-ul share-ului): hint-ul imediat, apoi nota după rezultatul real
+  function save(f: File[]) {
+    const p = saveToPhotos(f);
+    setNote(SAVE_HINT[p.via]);
+    void p.then((r) => setNote(SAVE_DONE[r]));
+  }
+
   function onShare(i: number) {
     const one = fileAt(i);
     if (!one) {
@@ -81,10 +94,7 @@ export default function StoryScreen({
     const f = [one];
     shareFiles(f, `Wrapped-ul meu de la ${festivalName}`).then((r) => {
       if (r === "shared") track("story_shared");
-      if (r === "unsupported") {
-        saveToPhotos(f);
-        setNote(SAVED);
-      }
+      if (r === "unsupported") save(f);
     });
   }
   function onShareAll() {
@@ -94,10 +104,7 @@ export default function StoryScreen({
     }
     shareFiles(files, `Wrapped-ul meu de la ${festivalName}`).then((r) => {
       if (r === "shared") track("story_shared");
-      if (r === "unsupported") {
-        saveToPhotos(files);
-        setNote(SAVED);
-      }
+      if (r === "unsupported") save(files);
     });
   }
   function onSave(i: number) {
@@ -106,18 +113,22 @@ export default function StoryScreen({
       setNote(NO_FILE);
       return;
     }
-    saveToPhotos([one]);
-    setNote(SAVED);
+    save([one]);
   }
   function onInvite() {
-    shareInvite(deviceId(), `Uite-mi Wrapped-ul de la ${festivalName}. Fă-l și pe-al tău:`).then((r) => {
+    const p = shareInvite(deviceId(), `Uite-mi Wrapped-ul de la ${festivalName}. Fă-l și pe-al tău:`);
+    void p.then((r) => {
       if (r === "copied") setNote("Link copiat. Trimite-l pe grup.");
+      // S2: WebView fără share și fără clipboard → linkul pe ecran, să-l copieze de mână
+      if (r === "failed") setNote(`Copiază linkul și trimite-l pe grup: ${p.url}`);
     });
   }
 
   const ready = built;
   const footer = (i: number) => {
         const last = isLastStoryIndex(i, slides.length);
+        // W1: pe „Rezumatul tău” (i = slides.length) se distribuie doar cardul-rezumat, nu tot story-ul
+        const all = last && i < slides.length;
         return (
           <div className="space-y-2">
             {!canShare && (
@@ -130,10 +141,10 @@ export default function StoryScreen({
             <div className="flex gap-2">
               <button
                 disabled={!ready}
-                onClick={() => (last ? onShareAll() : onShare(i))}
+                onClick={() => (all ? onShareAll() : onShare(i))}
                 className="press btn btn-primary min-w-0 flex-1 px-4 whitespace-nowrap"
               >
-                {!ready ? "Pregătesc…" : last ? "Distribuie tot" : "Distribuie"}
+                {!ready ? "Pregătesc…" : all ? "Distribuie tot" : "Distribuie"}
               </button>
               <button disabled={!ready} onClick={() => onSave(i)} className="press btn btn-quiet w-auto shrink-0 px-4">
                 Salvează

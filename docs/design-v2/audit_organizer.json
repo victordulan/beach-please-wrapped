@@ -1,0 +1,163 @@
+{
+ "surface": "Organizer and pitch surfaces: /dashboard (Panou tab), /dashboard → Pentru artiști, /email preview, Open Graph image (lib/ogImage.tsx). Inputs: source code, the three deck PNGs, the live production OG image (copy at /private/tmp/claude-501/s/345596777113/scratchpad/og/og.png), and production pages measured at 375px and 1920×1080.",
+ "summary": "These surfaces are honest and fairly restrained (night canvas, hairlines, tabular numbers, sourced estimates), but they read as a competent admin template, not the festival's own Wrapped that the pitch promises. The dashboard is a static report. It has two competing heroes and shows the same metric up to three times. Its text is 11–15px on the projector it is presented on, and its fixed-px layout leaves the bottom 36% of a 1080p screen empty. Its motion is generic Tailwind (an infinite ping, one scale-pop for every number, a false 'growth' flash on every load) and ignores prefers-reduced-motion. The artists tab has the strongest idea, a Spotify-for-Artists style recap, stuck behind a native select in a landscape card. The email has a great headline but six surface fills, an inverted CTA hierarchy and a stats grid that spoils the reveal, and its stats overflow at 375px (measured). The OG image is the most-shared asset, and it uses the wrong (wide) Archivo, a typed 'AFTR' instead of the logo, WordArt offset shadows and an off-model sun. Most of the fix is subtraction: fold live data into deltas, one label system, no offset shadows, fluid projector type. Add one signature motion language reused from lib/kinetic.ts, plus a 'Prezintă' mode that turns the 45-second dashboard beat into a 5-card Festival Wrapped.",
+ "issues": [
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:197-252 (live row + hero + KPI list)",
+   "problem": "Two competing heroes, and the same metric appears up to three times. The full-width, lime-edged live row repeats 'Wrapped-uri' and 'Story-uri distribuite'. Both reappear right below as 'Wrapped-uri generate 64.727' and 'Story-uri distribuite 28.001', and the live value shows up a third time in the pink hints ('27 sunt din sală, acum', '1 din sală acum'). During the 2:30–3:15 pitch beat the jury reads 'Story-uri distribuite 1' and 'Story-uri distribuite 28.001' on the same projector frame. The hero itself mixes a simulated base with live increments, and nothing on screen explains that. Visually it is a template 4-up stats row stacked on a second stats layout.",
+   "severity": "high",
+   "fix": "Delete the 4-column live row. Replace it with a 40px status strip under the header: '● Live · actualizat acum 3 s' (static 8px lime dot, 15px white/65). Fold live data into the aggregates as a delta chip after each number: '+27 din sală' = inline-flex h-7 items-center gap-1.5 rounded-full bg-[#73F94C]/12 px-2.5 text-[13px] font-bold tabular-nums text-[#73F94C] with a 6px lime dot. The hero then reads '64.700' [Simulat] '+27 din sală' [Live]. Turn 'Au intrat în pit' into a KPI tile: it is the jurors' own footprint. This frees about 170px of height for real spacing."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx (whole page) on the projector, 1280×720 and 1920×1080",
+   "problem": "The page is not built for the projector it is presented on. Labels and hints are 11–15px at white/40–55: the footer is about 3.7:1 contrast, heatmap hours are 12px, top-10 rows are 14px, and the explain lines truncate. Everything is fixed px with no container. Measured at 1920×1080: content ends at y=689, so the bottom 36% is empty, and the 'Reach estimat' label sits 798px from its value, too far for the eye to pair them. The design doc's own projector rule (min 28px, high contrast) is ignored here.",
+   "severity": "high",
+   "fix": "Container: mx-auto w-full max-w-[1440px]. Page: min-h-dvh grid grid-rows-[auto_1fr_auto] gap-[clamp(24px,4vh,56px)], so the bands fill the 16:9 frame. Fluid type: hero text-[clamp(96px,9vw,176px)]; tile numbers clamp(44px,3.8vw,76px); labels clamp(15px,1.15vw,22px) at white/65; hints clamp(13px,.95vw,18px) at white/60, never /40–/45. Replace the KPI rows with a 2×2 hairline grid (dividers, no card fills, which keeps the #26 decision), label above number, gap 24px, so each label sits with its value."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:68-87, 130-135, 201; components/dashboard/ArtistsPanel.tsx (no motion); app/email/page.tsx:75",
+   "problem": "Motion is generic Tailwind, and part of it breaks the rules. The live dot runs an infinite animate-ping, and the design doc bans looping pulses. The skeleton uses animate-pulse. Every number gets the same 'pop' (transition-all duration-300 scale-110 text-[#73F94C]), which also flips the magenta hero to lime. None of this is behind motion-safe, and Tailwind does not gate animate-* on its own, so prefers-reduced-motion is ignored (hard rule). Tab and artist switches are hard cuts, nothing has an entrance, and the email CTA uses a plain transition instead of the app's .press class. None of it matches the story's kinetic numbers.",
+   "severity": "high",
+   "fix": "Use one motion language, built on the lib/kinetic.ts timing: 120ms step, 320ms per character, cubic-bezier(.23,1,.32,1). Move the KINETIC constants into a tiny lib/motion.ts so the dashboard does not pull in Remotion. Build a DOM KineticNumber: each digit is a 1.2em overflow-hidden column whose inner stack translateY-rolls to the new digit. Only changed digits roll, right to left, 40ms stagger. Live dot: static, plus a one-shot ring (scale 1→2.4, opacity .6→0, 600ms) only when a poll brings new events. Prefix every animate-* with motion-safe: and add motion-reduce:transition-none; under reduced motion, numbers cross-fade in 150ms. Email CTA: use the press class."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/email/page.tsx:33-34, 45-52, 61-69, 80, 88-93 at 375px (measured on production)",
+   "problem": "The email breaks on phones, and phones are where an email gets read. At 375px: '04:12' is 79px wide inside a 77px card and spills 14px past the white tile. 'ultima poză' wraps to two lines. The lime 'Vezi biletele' pill breaks onto two lines (47px tall). The H1 leaves 'TĂU' alone on its own line. The subject and the body split the festival name ('Beach, / Please!'). 'cont.' sits alone on the line under the CTA. The page is linked from a slide, so jurors will open it on their phones.",
+   "severity": "high",
+   "fix": "Stats: grid-cols-1 min-[400px]:grid-cols-3 (on small phones a list, number left, label right), or size the numbers with text-[clamp(30px,9vw,48px)]. Pill: shrink-0 whitespace-nowrap. H1: break after the first word, WRAPPED-UL / TĂU E GATA. (lime on 'E GATA.'), at text-[clamp(48px,15vw,68px)]. In running text, render FESTIVAL_BRAND.name with U+00A0 instead of spaces. text-wrap: pretty on paragraphs, balance on the subject and the H1."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/lib/ogImage.tsx:29, 50-55, 59, 64, 70 (production /opengraph-image; copy at /private/tmp/claude-501/s/345596777113/scratchpad/og/og.png)",
+   "problem": "Every shared link preview shows this image, and it looks like a different brand. It is set in Archivo Black, the wide family, instead of the app's condensed Archivo (wdth 62–75), so the headline is wide and clunky. 'AFTR' is typed text, not the logo. Every line has a 6px magenta offset shadow; lime on magenta vibrates, and at a ~300px thumbnail the shadow smears into fuzz. The striped sun is an off-model copy of Horizon: stripes at 0.75 opacity, no horizon hairline, no reflection bars, and the bottom is chopped by a flat 70px band that looks like a render bug. The white pill reads as a fake button. Overall it reads as a template 'synthwave banner'.",
+   "severity": "high",
+   "fix": "Subset a static instance of the same family into assets/fonts: Archivo ExtraCondensed Black (wdth 62) from the Google Fonts static set, or make one with 'fonttools varLib.instancer Archivo[wdth,wght].ttf wdth=62 wght=900' (OFL). Headline on two lines, WRAPPED-UL TĂU / E GATA., 150–160px, lineHeight .86, no shadow, lime on line 2. Inline the AftrLogo SVG paths (satori renders svg). Port Horizon's geometry exactly: sun, three thickening solid night stripes, 1px #FD7FD2 horizon at 50% opacity, three reflection bars. Drop the flat band. SUB as plain Inter 700 32px white/70. Keep the logo and headline inside a centered, roughly 630px-wide safe area, for clients that crop previews to a square."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:211, 224, 255-306; components/dashboard/ArtistsPanel.tsx:37 at 375px (measured on production)",
+   "problem": "There is no mobile layout. At 375px the Panou view lays out about 700px wide and Artiști 781px. Live labels break mid-word ('Wrapped-/uri', 'K-/factor'). Hints truncate to 'Telef…' and 'Câți …'. The KPI column is clipped and the heatmap overflows. In real use an organizer checks numbers on a phone while walking the site, and a juror may open the link.",
+   "severity": "med",
+   "fix": "Mobile-first: the header stacks, the hero goes full width, tiles use grid-cols-2 lg:grid-cols-4. Heatmap in overflow-x-auto snap-x with sticky stage names. Top 10: grid-cols-1 xl:grid-flow-col xl:grid-rows-5. Artists: grid-cols-1 lg:grid-cols-[auto_1fr], with a chip rail instead of the select."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:173, 289; components/dashboard/ArtistsPanel.tsx:54, 81",
+   "problem": "The 'simulat' honesty label gets four different treatments: a header sentence that only appears on the Panou tab, '(simulat)' inside the heatmap caption, a pink pill on Artiști, and the footnote 'Cifrele sunt simulate, cu seed fix'. None of them sits next to the hero. Crop the hero for a slide and the label is gone. Blended numbers (64.727 = 64.700 simulated + 27 live) can't be read at a glance. That is a hard-rule risk in Q&A.",
+   "severity": "med",
+   "fix": "Two chips, used everywhere. SimChip: inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-extrabold uppercase tracking-[.08em] text-white/70 shadow-[inset_0_0_0_1px_rgb(255_255_255/.22)], text 'Simulat', next to every simulated section eyebrow and the hero. LiveChip: lime dot + 'Live'. Blended numbers render as base + delta (see the live-row fix). Put the same chips on the artist card and /stage so the honesty system reads as one design."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:39-44, 212-219",
+   "problem": "An unknown value is drawn as zero. If the first poll fails (venue Wi-Fi, missing keys), 'live.x ?? 0' puts giant '0 / 0 / 0' on the projector. That is an invented value, and it reads as 'the product doesn't work'. K-factor shows '0,00' at 48px from 1 share and 0 invites. 'Oameni în pit' actually counts cumulative unique phones, while /stage separates 'în pit acum' from 'au intrat'.",
+   "severity": "med",
+   "fix": "Before any successful poll, and when !ok: show '—' at white/30 plus 'Fără conexiune · reîncerc la 5 s'. Hide K-factor until story_shared ≥ 5 and show 'apare după 5 share-uri' at 15px white/55 instead. Rename the label to 'Au intrat în pit'. Give every number tile three designed states: loading (static skeleton bar, no pulse), unknown (—), value."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:68-79, 136-138, 227-229",
+   "problem": "A false 'growth' flash plays on every load. The Counter mounts at simulated + 0 (64.700); the first poll moves it to 64.727, so the bump (scale 110% + lime) fires. The same happens on 'Story-uri distribuite' (28.000→28.001) and presale (8.750→8.751). It happens on every reload during the demo and suggests live growth that didn't happen.",
+   "severity": "med",
+   "fix": "Keep the hero and tiles as a static skeleton until 'loaded'. Then play one deliberate intro: digits roll from 0 to the value (KineticNumber, about 900ms, 80ms stagger across tiles in reading order). After that, only real increments roll (value > prev, where prev comes from a loaded state), each with a '+N' chip for 2.5s."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:99, 107, 118-122, 199, 240-245, 257, 295",
+   "problem": "The hierarchy is flat and inconsistent. Section titles (17px/600 white), KPI labels (15px/600 white/80) and live labels (15px/600 white/65) are three nearly identical levels in two label colors. The user's story uses uppercase tracked eyebrows ('TIPUL TĂU', 'TOP SETURI'), so the organizer view doesn't share the product's grammar. Units are set inside the display numerals at full size ('~2,6 mil.', '~12 mii–31 mii €'), and the tilde in the condensed face is a loud squiggle. 'Valoare media, ca interval' reads awkwardly.",
+   "severity": "med",
+   "fix": "Three levels only. (1) Eyebrow: 12px/800 uppercase, tracking .1em, white/55, same as the story ('REACH ESTIMAT', 'HARTA MOSH-ULUI'). (2) Label: 15–17px/600, white/65. (3) Number: display at wdth 62, units split into a smaller span: 2,6 + <span class='ml-1 text-[.34em] font-semibold text-white/65' style='font-family:var(--font-text)'>mil. afișări</span>. Put 'estimat' in the eyebrow instead of '~'. Write '12–31 mii €'. Rename the label to 'Valoare media estimată'."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:156, 162, 198, 224, 255, 312",
+   "problem": "The spacing rhythm is inverted, crammed to fit one 720px screenshot. Sections sit 12px apart (mb-3, mt-3, py-4) while inner gaps are 32px (gap-8), so groups bleed into each other. 'Harta mosh-ului' starts right under the last KPI hairline, and the live panel's inner padding is bigger than the gap below it.",
+   "severity": "med",
+   "fix": "Use an 8-pt scale. Section gaps 48–64px (space-y-12 2xl:space-y-16), 16–24px inside a section. Page padding: px-[clamp(24px,4vw,64px)] py-[clamp(20px,3vh,48px)]. Removing the live row pays for the air. If it still doesn't fit one 16:9 frame, that is what 'Prezintă' mode is for; don't shrink the spacing."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:294-306 ('Cele mai tari 10 moshpit-uri')",
+   "problem": "The most Wrapped-like content on the page is laid out as a cramped text table. Rows are 26px (py-[3px], 14px text). The rank isn't in a fixed-width column, so row 10's title starts about 8px right of rows 6–9 (visible in dashboard.png). #1 differs only by a lime score, and nothing animates in. It doesn't match the story's 'TOP SETURI' list (lime display ranks, uppercase display names).",
+   "severity": "med",
+   "fix": "Make #1 a feature row: rank '1' in display 64px lime, title in display 40px uppercase, artist 17px white/65, score 64px on the right. Rows 2–10: min-h-12; rank w-[2ch] text-right tabular-nums text-white/40; title 17px/600; score 22px display. Entrance: rows 10→2 rise in (translateY 12px→0 + opacity, 420ms brand ease, 40ms stagger), then #1 lands last as its score rolls. Static under reduced motion."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:255-291 ('Harta mosh-ului')",
+   "problem": "The heatmap is a texture, not a story. It uses a single-magenta opacity ramp, although the doc and brand.ts specify the HEAT scale with lime = PEAK. There is no legend and no midnight boundary between 23 and 00. The peak cell (main stage, 05:00 = 100) isn't called out. Detail lives only in hover 'title' attributes, which are useless on a projector or touch screen. 'Cel mai fotografiat set' is buried in a 12px caption. Below about 1100px the table runs into the top-10 column, and on phones it widens the page.",
+   "severity": "med",
+   "fix": "Fill = HEAT[min(6, floor(v/100×7))], with lime only for ≥95. Max cell: 2px lime ring + callout 'Vârful: {scena}, 05:00' (from data). Hairline divider before 00, labeled 'miezul nopții'. Legend strip 0 → 100 under the grid. Wrap in overflow-x-auto with the table at min-w-[640px] and sticky stage names. Give 'Cel mai fotografiat set' its own tile with a Simulat chip. Entrance: columns sweep left to right (opacity + scaleY .6→1 from the bottom, 18ms per column)."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/dashboard/ArtistsPanel.tsx:37-83",
+   "problem": "The best concept on these surfaces, a Spotify-for-Artists style recap, is stuck in an admin layout. The native select (845px wide, 20px bold) reads as a form. The 'Simulat pentru demo' pill wraps alone onto its own row (a flex-wrap bug, on desktop and mobile). Four display-size numbers (79 at 144px plus three at 60px) leave no single hero. At 1280×720 the bottom ~28% of the frame is empty. The voice is mixed ('Ora de vârf a setului' vs 'ți-au fotografiat', 'setul tău'). A landscape card isn't shareable. Switching artists is a hard cut.",
+   "severity": "med",
+   "fix": "Replace the select with an artist rail: h-9 rounded-full px-4 chips, featured artist first, white thumb on the active one, ←/→ keys, and auto-advance every 8s when idle (table mode during the build). Left: a 9:16 artist story card (aspect-[9/16] h-[min(78vh,720px)] rounded-[28px]). It holds the eyebrow 'WRAPPED-UL ARTISTULUI' + Simulat chip, the name at 80–96px with no shadow, '79' rolling in lime, the „{piesa}” line, and a set timeline 21:05 ——●—— 21:45. The peak marker slides (translateX) from set start to peakTime, using only data fields. Right: three 48px tiles in second person: 'Ora ta de vârf', 'Ți-au fotografiat setul', 'Telefoane în pit la setul tău'. Artist change: per-character rise from a mask (KINETIC). Layout: grid-cols-1 lg:grid-cols-[auto_1fr]."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:167; components/dashboard/ArtistsPanel.tsx:59; lib/ogImage.tsx:64",
+   "problem": "The hard offset text shadows (3px or 6px solid magenta) are WordArt, not Apple. On the 30px festival title the letters look misprinted. On the artist name it becomes a sticker effect that fights the lime 79. In the OG image it smears. The story's type is clean, so these surfaces look like a different product.",
+   "severity": "med",
+   "fix": "Remove all offset shadows. Build hierarchy from size, weight and color: the title in white, emphasis on one lime keyword. If a big name needs depth, put a 1px top inner highlight on its card (inset 0 1px rgb(255 255 255/.13)), never on the letters."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/email/page.tsx:20-95 (surfaces + CTAs)",
+   "problem": "Too many fills and an inverted CTA hierarchy. One email has six fills: iOS-gray chrome, a night-to-plum hero, a white body, a mist panel, white tiles and a night presale bar. The jump from the dark hero to the white body glares on the projector. The brightest thing in the lower half is the secondary lime 'Vezi biletele' pill, while the primary 'Vezi-ți Wrapped-ul' is deep pink in sentence case. That is the opposite of the app's rule (one lime primary, 14px/800 uppercase pill). The three identical white KPI tiles look like a SaaS invoice template.",
+   "severity": "med",
+   "fix": "One canvas: night #001030 body, one inner #0B1B45 card with an edge hairline, radius 20. Primary CTA = the app's .btn-primary (lime, 52px, 'VEZI-ȚI WRAPPED-UL'), so the email visually hands off to the app. Presale becomes a quiet row: 'Presale {ediția următoare} →', 17px/600 white/80 with edge-2, no lime. For real inboxes, declare color-scheme: dark."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/email/page.tsx:25-27, 34, 43-44, 50-52, 56-71",
+   "problem": "The copy and branding repeat themselves and give the reveal away. The preheader and the body say the same sentence. The festival name appears four times above the fold, and there are two AFTR logos within 300px. The avatar squeezes the full lockup (mark + wordmark) into a 40px circle at 14px height, where it can't be read. 'Salut 👋' is filler. The stat tiles reveal the results, where Spotify's Wrapped email only teases.",
+   "severity": "med",
+   "fix": "Avatar: AftrMark at size 24. Drop either the header logo or 'Salut'. Preheader: 'Durează 30 de secunde. Fără aplicație, fără cont.' Body: show one stat ('Ai prins 14 seturi.') and two locked tiles, 'Ultima ta poză: ??:??' and 'Tipul tău de festivalier: ???' (lock glyph, white/40, keep the 'Exemplu' chip). The curiosity gap leads into the CTA."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:97, 117, 240, 243, 278, 312-315",
+   "problem": "What the jury will ask about in Q&A is hidden or illegible. Sources and explanations live in hover-only 'title' attributes, which don't show on a projector or a phone. The sources footer is 11px white/40 (about 3.7:1 contrast) with lines of about 200 characters.",
+   "severity": "low",
+   "fix": "Add numbered superscript markers (¹ ² ³) after each estimated number. Footnotes: 13px white/60, max-w-[90ch] columns-2 gap-10. Pressing 'S' enlarges the footnotes to 20px for the 'where does that number come from?' question."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:174-189 (Panou / Pentru artiști)",
+   "problem": "The segmented control only changes color: there is no sliding thumb and the content hard-cuts. It has no tablist semantics and no keyboard shortcut for the presenter (/stage already uses S and V).",
+   "severity": "low",
+   "fix": "An absolutely positioned white thumb that moves with transform: translateX(), 320ms brand ease. role=tablist and aria-selected. Keys 1 and 2. View change: the old view exits in 200ms (opacity + 16px toward its side), the new one enters in 320ms from the other side. Opacity only under reduced motion."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:82, 198, 201, 248, 303",
+   "problem": "Lime carries five meanings here: the live border, the live dot, the presale number, the #1 score and the counter flash. brand.ts reserves lime for 'presale, PEAK, badge-uri', and the design doc says lime only for presale, so the accent stops meaning anything. The presale number, which is mostly simulated, wears the 'realest' color.",
+   "severity": "low",
+   "fix": "Lime = live signal and peak only: status dot, '+N din sală' chips, #1 rank, heatmap peak. The presale number goes white, with lime only on its live delta chip. The hero stays a magenta-to-pink gradient (bg-gradient-to-b from-[#FD7FD2] to-[#EE43DF] bg-clip-text) and never changes color."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/docs/demo-assets/email.png, dashboard.png",
+   "problem": "The deck capture of the email cuts through the stat tiles (1280×720 viewport, labels missing), so the slide shows half an email. The dashboard capture shows the crammed 720px layout.",
+   "severity": "low",
+   "fix": "Recapture /email at 390×844 @3, full page or inside a phone frame. Recapture the dashboard after the redesign at 1920×1080, plus one 'Prezintă' slide."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/email/page.tsx (production feasibility)",
+   "problem": "The preview relies on CSS gradients, variable font-stretch, flex/grid and web fonts, none of which render in Gmail or Outlook. The web-developer juror may ask about it.",
+   "severity": "low",
+   "fix": "Answer in Q&A and back it with a small proof. The hero (headline + Horizon) becomes a PNG rendered by the same ImageResponse engine as lib/ogImage.tsx (an /email/hero route), and the rest is a 600px table layout with alt text. Mention that the same engine can render a personal hero for each ticket holder."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/app/dashboard/page.tsx:89-92; components/dashboard/ArtistsPanel.tsx:9-12; app/email/page.tsx:14",
+   "problem": "The design tokens are drifting. DISPLAY is redefined in three files (fontStretch only, no fontVariationSettings) instead of using display() from lib/brand.ts. Radii are mixed (22/16/12 vs the doc's 20/22/12). The email uses colors that aren't in BRAND (#E5E1EA, #1C1C1E, #2C2C2E).",
+   "severity": "low",
+   "fix": "Import display(size, 62|75) from lib/brand.ts. Radius tokens: card 20, sheet 22, inner 12, chip 999. Add the chrome grays to BRAND (chrome, chrome2), or drop them together with the light body."
+  }
+ ],
+ "strengths": [
+  "The data plumbing is honest and worth building on. Live and simulated data are separate in code. The sources footer has dated citations. compact() formats numbers the Romanian way ('2,6 mil.', '14 mii'). tabular-nums is used everywhere. 'Se încarcă…' is distinct from 'Fără conexiune', and the last good value survives a failed poll (#22).",
+  "The KPI order already follows the pitch sentence (story-uri → afișări → € → presale), and the reach math is pure and tested in lib/dashboard.ts. Keep that order as the backbone of the redesign.",
+  "Hairline-separated rows instead of identical cards (#26), one magenta hero number, and a white-thumb segmented control on a 6% fill with a hairline. That is the right Apple-restrained base.",
+  "Artists tab: the right idea, Spotify-for-Artists in festival form. The copy speaks to the artist ('Cel mai mare mosh al publicului tău la „Deja Vu”') with correct Romanian quotes, and it sets up the closing line of the pitch.",
+  "Email: the mail-client framing (sender, subject, preheader) explains distribution at a glance. The headline 'WRAPPED-UL TĂU / E GATA.' with a lime keyword is strong. Also good: the 'Exemplu' chip, the reassurance line 'Durează 30 de secunde, fără aplicație și fără cont.', the reason-for-receiving footer, and noindex. The helpers are pure and tested, handle plurals, and drop the row when latestShot is missing, which follows the no-invented-numbers rule.",
+  "OG plumbing: the festival name comes only from data/festival.json; fonts are local OFL subsets with Romanian diacritics, so the build never hits the network; lime keyword; correct 1200×630 size and alt text.",
+  "One static background motif (a magenta glow top-right on night) runs across dashboard, email, OG and /stage at no performance cost."
+ ],
+ "opportunities": [
+  "'Prezintă' mode for the 2:30–3:15 beat (key P, → to advance): a 5-card Festival Wrapped timed to Victor's sentence, one number per full-bleed card. (1) '{N} de Wrapped-uri' rolls up. (2) The reach equation builds term by term, [story-uri] × [92 vizualizări] = [2,6 mil. afișări] → [12–31 mii €], each term rising in on a 120ms step. (3) Heatmap time-lapse. (4) Top mosh #1 reveal. (5) 'Click-uri pe presale {ediția următoare}' with the live '+N din sală', ending on the jurors' own 'Au intrat în pit' counter. Simulat/Live chips on every card; transform and opacity only.",
+  "Live room moments: a toast stack bottom-left (material pill, 320ms rise, 4s), fed only by real deltas between polls: 'Un Wrapped nou, acum', '+2 telefoane în pit', 'Un story distribuit'. No nicknames, so no personal data. With the rolling digits, the jury sees its own Mosh Mode join land on the big screen, which is what the pitch promises: 'Wrapped-urile pe care tocmai le-ați făcut apar aici, live'.",
+  "Heatmap time-lapse: a lime playhead sweeps 12:00 → 07:00 in about 4s, cells light up in HEAT colors as it passes, and the peak cell flashes lime with its callout. It doubles as an 'Ora de aur' card in the organizer's Wrapped, built from existing data.",
+  "More Festival Wrapped parts from existing data, labeled Simulat: 'Ora de aur' (busiest heatmap hour), 'Scena care n-a dormit' (latest hour above a threshold), 'Cel mai fotografiat set' as a hero card, 'Momentul festivalului' (max cell: scenă, zi, oră). Plus one real, live card if L1 adds the anonymous rule-based persona to the wrapped_generated event: 'ADN-ul sălii', a live tally of festival types in the room (no personal data, no AI text).",
+  "Artist Wrapped as a real 9:16 story. Reuse StoryPlayer/WrappedComposition (L2-owned) with four artist slides: mosh score, peak moment on the set timeline, photographers, phones in the pit. Add 'Descarcă pentru story' as a PNG through the same pipeline, labeled Simulat. Pitch line for the Global Records juror: this is what the label sends the artist the next morning. Idle auto-play doubles as a table demo while evaluators walk by.",
+  "Personalized link previews: a share URL carrying anonymous stats (/w/{code}) with its own opengraph-image that shows that person's festival type and two stats in the new condensed, Horizon-based layout. Every WhatsApp share becomes a mini Wrapped card, the virality mechanic Spotify relies on. Add the 'text generat cu AI' mark in the image when the type came from the model.",
+  "Email as a scripted pitch beat: /email opens in a phone frame on a lock screen. An iOS-style banner ('{Festival} · Wrapped-ul tău e gata') slides down (translateY, 420ms), and a tap scales it into the open email (transform from the banner's rect). For real inboxes, an APNG/GIF hero (the sun rises, '14' rolls, 3s, no loop) gives motion that still works in Apple Mail and Gmail.",
+  "Idle showcase for the dashboard, like /stage's vitrina: after 20s without input it cycles Festival → heatmap replay → artist card every 8s with the same KINETIC transitions. Evaluators passing the table during the build always see motion instead of a static report."
+ ]
+}

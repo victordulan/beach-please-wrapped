@@ -1,0 +1,173 @@
+{
+ "surface": "Story scenes part A (IntroScene, QuizScene, SetsScene, NightScene, Sunset) + motion primitives (Rise/Pop/Drop/Flip/KineticNumber/Letters/Footer/Bg) + transitions/timeline (WrappedComposition, slideTheme, kinetic, brand)",
+ "summary": "The raw material is strong but the finish is wrong. The cards already have Spotify's skeleton: a duotone color field per card, one giant condensed numeral, tap/hold story mechanics and a real quiz. The surface, though, reads as a sticker-pack template rather than Apple-premium: hard offset shadows, Kahoot-style quiz pills, a sampler of 9 stock transitions (3 of them linear), 8+ easing curves, a glyph collision on the Night hero, sun stripes that cut across the whole sky, and labels that render at 6–10pt on real phones because the 9:16 canvas is fitted by height between two chrome bars. Engagement is well below Spotify. Intro, Sets and Night (and Mosh/Wristband after them) all run the same recipe: the title rises, then a giant number bounces and rolls. The hero lands about 1s in, everything finishes by 2–3s, and the rest of each card is a static hold. The quiz, the only interactive peak, pays off with a small text line, and Sets shows 14 times with no context instead of a Top 5. Highest-leverage fixes before the freeze: (1) full-bleed canvas with overlaid chrome and a minimum text size; (2) one signature AFTR-sun transition, with each scene's choreography starting after the transition and instant cuts on tap; (3) a distinct reveal mechanic plus a setup→payoff beat on every card; (4) the quiz as a poll-bar climax using real minutes; (5) 4–6 new cards built from data the app already computes but never shows (golden hour, stage split, top 5, first/last shot, clips, days). All file paths are under /Users/mtv/Downloads/HackStage/app-wrapped. Scenes were just split into components/story/remotion/scenes/*.tsx and the line numbers below refer to that split. Motion claims were checked against frames sampled from docs/demo-assets/story.webm.",
+ "issues": [
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/RemotionStory.tsx:128-141,210-212 (player frame stacked between progress bar and action bar)",
+   "problem": "The 9:16 canvas is fitted by HEIGHT inside a flex column between the progress bar (~20pt) and the 3-button bar (~76pt). On real phones with browser toolbars (iPhone Safari ≈390×660 visible) the canvas shrinks to ≈310–330pt wide. It is letterboxed with night bars on both sides at scale ≈0.29, so the 22–26px labels (AI label, axis, pills, footer) render at 6–8pt and body text 42px at ≈12pt. The 390×844 deck screenshots are the best case, and even there the sides are cropped by ~40px, leaving gutters of ≈12pt. Spotify/IG stories are edge-to-edge.",
+   "severity": "high",
+   "fix": "Make the canvas full-bleed. Fit it by WIDTH (w-full, aspect 9/16, centered vertically, overflow hidden) and keep all critical content inside y 200–1720 so a top/bottom crop is harmless. Overlay the progress bars (absolute top, 96px scrim from night to transparent) and the action bar (absolute bottom, material only behind the buttons) instead of stacking them. At 390pt this gives scale 0.36 and 26pt gutters with PAD 72. Then set minimum text sizes on the 1080 canvas: meta ≥36px (≈13pt), body ≥46px (≈17pt), nothing under 32px."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Intro.tsx:18-53, Sets.tsx:14-58, Night.tsx:21-98 (entrance choreography); docs/demo-assets/story.webm",
+   "problem": "Every stat card uses the same recipe: a display title rises 90px at y=270, then a giant number Pops from 1.6 with overshoot plus the digit roulette, then a few small Rises, then the Footer fades in. Five giant-number cards in a row (Intro, Sets, Night, then Mosh, Wristband) read as one template. Choreography is front-loaded: the hero lands at ~1.0s, the last element at 2.4s (Intro), 3.1s (Sets) and 3.7s (Night). The rest of each ~5s card is a static hold of 1.3–2.6s, which the video confirms. There is no build-up and no second beat.",
+   "severity": "high",
+   "fix": "Give each card its own mechanic: Intro = count-up, Sets = Top-5 list stagger, Night = timeline scrub, Quiz = poll bars. Use a Spotify-style setup→payoff within one card. The setup line shows alone for 1.2s (Inter 56, white 80%), then shrinks into the eyebrow (translate+scale, 420ms) as the hero lands. Add a late beat at ~3s (secondary stat or caption). Fill the hold with a one-shot slow push on the content group (scale 1→1.03 to the end, transform only). Copy: „Vara asta n-ai lăsat telefonul jos.” → „287 de poze.”; „Ai alergat între scene.” → „14 seturi.”; „Una dintre zile n-a vrut să se termine.” → „11,5 ore.”"
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/WrappedComposition.tsx:52-69; RemotionStory.tsx:107-118 (go)",
+   "problem": "The transitions are a PowerPoint-style sampler of 9 stock presets: slide from 4 directions, wipe, pushCut with a white flash, flip, iris and clockWipe. Three use linearTiming (mechanical) and they last 12–20 frames (400–667ms). The entering scene's choreography starts at its own frame 0, so it plays under the transition: the video shows the „AI PRINS” title rising and the roulette starting while the panel is still pushing in. go() seeks to tl[k].start, which is the transition start, so every tap replays up to 667ms of transition before any content. This feels laggy next to Spotify/IG instant taps.",
+   "severity": "high",
+   "fix": "Use one signature transition built from the brand: the AFTR sun as a color field. A 400px circle div in the next card's background color rises from the bottom-centre and scales to cover (scale 0→10, transform only, 9 frames ≈300ms, ease cubic-bezier(.23,1,.32,1)). Allow at most one chapter variant before the persona: the three sea stripes sweep across with translateX. Delete flip, iris, clockWipe and the pushCut flash. Start each scene's choreography after the cover by wrapping its content in <Sequence from={enterFrames}>. On manual taps, seek to tl[k].start + enterFrames (a hard cut) and keep the transition for auto-advance only. Reduced motion keeps the current fade fallback."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Quiz.tsx:32-72 (reveal); docs/demo-assets/story-02-quiz-raspuns.png",
+   "problem": "The only interactive moment has the smallest payoff. The verdict is a 64–84px line in deep pink, the correct option gets a 6% sine bump, wrong ones fade to 45%, and then the card sits still for ~2s. There is no feedback at the tap itself, no haptic and no new information, even though the per-artist minutes behind the question already exist.",
+   "severity": "high",
+   "fix": "Make it the climax. On tap, the picked capsule presses (scale .97, 120ms). Then every option becomes a result bar filled to the REAL minutes at that artist, with the minutes counting up inside the bar in tabular figures. This needs L1 to add quiz.minutes?: number[] (add-only in lib/types.ts); the values are already computed by setsQuiz `mins` in lib/slides.ts. The correct bar finishes last, in lime, with an SVG check. A wrong pick shakes 3× (translateX ±10px, 280ms) and turns magenta. The verdict becomes a 2-line display headline: „Ai ghicit.” or „Aproape.” plus „Ai stat cel mai mult la {artist}: 4h 12m.” On Android, add navigator.vibrate([12,40,12]) for correct and 60 for wrong."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Night.tsx:35-46 („ORE”); docs/demo-assets/story-04.png",
+   "problem": "The unit is absolutely positioned by string length (x = 740 or 820), so the lime „ORE” overlaps the top of the „5” in „11,5”. The collision sits on the hero of the card and is visible in both the deck screenshot and the video.",
+   "severity": "high",
+   "fix": "Render number and unit in one flex row (display:flex; alignItems:flex-start; gap:24) so the unit follows the real glyph widths. Alternatively, stack the unit under the number as the eyebrow „ORE ÎN PICIOARE”. Never use an absolute x for text whose width depends on glyphs."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Sets.tsx:31-43 (14 time pills); docs/demo-assets/story-03.png",
+   "problem": "The pills are 14 first-photo times sorted across 5 days, with no day or artist („22:25 19:39 23:23 20:27 …”). They read as random noise, and the last pill is filled night for no reason. The card that matters, WHO you saw, is missing, yet Spotify's Top Artists list is its most-shared card.",
+   "severity": "high",
+   "fix": "Replace the pills with „SETURILE TALE DE TOP”: 5 ranked rows, each with the rank (display 72, ink 40%), the artist (display 76, from data), the minutes (Inter 40, tabular, right-aligned) and a 6px bar with scaleX = minutes/max. Reveal as a countdown from #5 to #1, staggered 90ms, with #1 landing last and taking the single accent. The data exists: summary.topSets plus per-artist minutes from sets[]."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/primitives.tsx:161-171 (AI label inside Footer); scenes/Intro.tsx:47-53",
+   "problem": "The Art. 9.2 disclosure is the least legible text in the story: 22px Inter at 75% opacity, ≈8pt at full width and ≈6.5pt in Safari. It sits in a 2px outline pill at y=1560, which on the Intro lands on the sunset horizon and reflection bars, far from the AI caption it qualifies. That caption sits at y≈1250 over the pink sun (white on pink ≈2.3:1), readable only thanks to a blurred shadow.",
+   "severity": "high",
+   "fix": "Put the label directly under the AI text it marks: 34–36px Inter 600, 100% opacity, a 28px spark icon, no outline. Place AI captions on a flat area (never over the sun or a photo) at ≥4.5:1 contrast. Make it a dedicated <AiLabel/> primitive, not a Footer flag."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/RemotionStory.tsx:161-178 (quiz overlay buttons); docs/demo-assets/story-02-quiz.png",
+   "problem": "Option A has autoFocus plus focus-visible:ring-4 ring-[#EE43DF] rounded-[3%]. This draws a near-rectangular magenta ring (3% elliptical radius) around a 48px-radius pill and its hard-shadow zone. Magenta is also the wrong-answer color, so the deck screenshot looks pre-answered or broken, and so does any auto-advanced quiz on Chrome.",
+   "severity": "med",
+   "fix": "Drop autoFocus. Draw the options as true capsules (radius = h/2 = 85) and make the overlay rounded-full so the shapes always match. Show the focus ring only for keyboard focus: 3px white/night with a 6px offset, never the magenta used for wrong answers."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Intro.tsx:11-12,35; /Users/mtv/Downloads/HackStage/app-wrapped/lib/storyExtras.ts:52",
+   "problem": "Romanian grammar: a number whose last two digits are 00 or ≥20 needs „de” („287 de poze”, „20 de seturi”), but the Intro hard-codes „POZE.” and the recap pill says „287 poze”. The scene also parses localized copy. If L1 fixes lib/slides.ts to „287 de poze”, /(\\d+)\\s+poze/ fails and the whole sentence renders at 520–640px. „1 poză” already fails that regex today.",
+   "severity": "med",
+   "fix": "Add a helper deRo(n) = n % 100 === 0 || n % 100 >= 20 ? 'de ' : '' and use it in the Intro unit and the recap. Ask L1 for structured numbers on SlideData (add-only stats?: { days?: number; photos?: number }) and keep regex parsing only as a fallback."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Night.tsx:17,67-73 (photo dots)",
+   "problem": "The 9 „photo” dots are seeded-random positions, not the user's photos. They show photos at times that may not exist, which goes against the no-invented-data rule, and they appear with a binary scale(0/1) and no easing. (StoryExtras.photoTimes is never filled anywhere either.)",
+   "severity": "med",
+   "fix": "Plot the real shot times of that day. Ask L1 to pass day.shots?: number[] (hours) from the media list in lib/wrapped/flow.ts (add-only), and give each dot a 120ms eased pop as the sweep passes it. If the data is missing, show only the first and last markers."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Night.tsx:26-33,47-51; docs/demo-assets/story-04.png",
+   "problem": "The sentence that explains the number sits ~350px below it, starts lowercase („în picioare, de la prima la ultima poză.”) as if it continued „11,5 ORE”, and is magenta on plum (4.5:1, colors that vibrate). Dead space separates the hero from its meaning. „Ziua 3” in an outlined lime chip is generic and adds another accent.",
+   "severity": "med",
+   "fix": "Put the sentence directly under the hero (32px gap), Inter 46/600, white at 72%, with the real range when available: „De la 16:42 la 04:12, în picioare.” Replace the chip with a real-date eyebrow computed from data (e.g. „VINERI, 10 IULIE”), 34px Inter 800, uppercase, +0.1em tracking."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Intro.tsx:28,38-46; Sets.tsx:21; Night.tsx:92-98; Quiz.tsx:40-57",
+   "problem": "The scenes use a sticker/neo-brutalist vocabulary: 14–16px hard offset text shadows on the hero numerals (magenta on Intro, white on Sets), 8–10px hard box shadows on stickers and quiz pills, 6px inset outlines, A/B/C letter circles (Kahoot) and rotated lime stickers („ULTIMA: 04:12”). It reads like a Canva template, the opposite of Apple restraint, and KineticNumber's masks clip the shadows.",
+   "severity": "med",
+   "fix": "Use flat type and get depth only from scale contrast, color and motion. Quiz options: capsules on mist with inset 0 0 0 2px rgb(0 16 48 / .14), display 88, no letters; the selected one fills night. „Ultima poză: 04:12” becomes a quiet meta line (Inter 40/600, white 72%). For one impact moment, use a one-shot extrusion that collapses from 14px to 0 as the number lands, in one scene only."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/primitives.tsx:206-245 (KineticNumber); /Users/mtv/Downloads/HackStage/app-wrapped/lib/brand.ts:26-35 (display)",
+   "problem": "Per-glyph inline-block spans kill kerning and display() sets no tracking, leaving ≈60px holes in „1 4” and „11 ,5”. Every digit's roulette column runs the same +7,+8,+9,+0 sequence, so it flashes plausible wrong values („0”, „11”, „10” are visible in story.webm), which looks like a glitch in a data story. Stacked on Pop(1.6, overshoot), it is double motion.",
+   "severity": "med",
+   "fix": "In display(), for sizes ≥200: letterSpacing -0.04em, fontVariantNumeric 'lining-nums proportional-nums'. For titles: textWrap 'balance' (this also fixes the orphan „MULT?”). Kern after the digit 1 manually (marginRight -0.08em). Keep the roll on ONE card only and give it odometer variance (the rightmost digit spins 2 extra rows). Elsewhere use a count-up or a pure mask-rise, and never combine it with Pop overshoot."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/primitives.tsx:31-33,50,68,84,104,150; scenes/Night.tsx:11; scenes/shared.tsx:33; scenes/Quiz.tsx:18",
+   "problem": "There are 8+ easing curves: springs with damping 10/11/12/14, back(2), and beziers .16/1/.3/1, .4/0/.2/1, .23/1/.32/1 and out-cubic. Rise is an underdamped spring over 90px, so plain text bounces. docs/design-direction.md mandates a single ease, and the inconsistency is what makes the motion feel cheap.",
+   "severity": "med",
+   "fix": "Define motion tokens in lib/kinetic.ts. EASE = bezier(.23,1,.32,1) for all text: Rise 40px over 420ms, fade 240ms. CRIT = {damping: 200} for layout moves. One PLAY = {damping: 12, stiffness: 180}, allowed on exactly one hero per card. Only three durations: 120/320/420ms."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/shared.tsx:30-59 (Sunset); docs/demo-assets/story-01.png",
+   "problem": "The 3 sun stripes are full-width night@60% rects clipped only to the sky, so they slice the whole background as dark scan lines (three bands across story-01), not just the sun. The stripes wobble (±3px sine) and the reflections breathe (±6% sine) forever. That is looping background motion, which the design doc bans; it repaints the full 1080×1920 SVG every frame and ignores reduced motion. The reflections also crowd the logo row.",
+   "severity": "med",
+   "fix": "Clip the stripes to the sun path and fill them with the sky color, so they are true cut-outs like the logo. Freeze the stripes and reflections. Render the sun as an HTML div moved with translate (compositor only). Make it one-shot and meaningful: in the Intro the sun sets slowly behind „287” (the night begins), and in the Outro it rises (next year)."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Sets.tsx:44-58,65-69 (white info card + BobDot)",
+   "problem": "A generic white info card holds an abstract arcs icon (it reads as Wi-Fi) with a dot that bobs forever, and it mixes two facts („Pe Yeat l-ai pozat cel mai mult. 10h 52m la scena principală.”). This is template UI inside a poster.",
+   "severity": "med",
+   "fix": "Drop the card, the icon and BobDot. Use a typographic pair instead: the eyebrow „CEL MAI POZAT” with the artist in display, then a meta line „10h 52m la scena principală”. Or move these facts into the Top-5 rows and a separate „Scena ta” card."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/lib/slideTheme.ts:36-43; scenes/Sets.tsx:60 (white Footer on magenta)",
+   "problem": "Each duotone card gets third accents on top (magenta text on plum, a white shadow on magenta, lime chips and stickers on plum), which reads as candy rather than premium. The white 26px footer and meta text on magenta is 3.2:1 and fails AA. A full-bleed lime background (wristband) breaks the „lime = the one action color” rule and clashes with the lime DISTRIBUIE button.",
+   "severity": "med",
+   "fix": "Strict duotone per card: background + ink, plus at most one accent element. Pairs: magenta/night, plum/white, night/pink, mist/night, pink/night, deep/white. On magenta, the footer and meta text go night. Lime is reserved for a single hero element, never a background."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/primitives.tsx:161-180 (Footer) + empty band y 1684–1920 + StoryScreen action bar",
+   "problem": "The bottom has three layers of chrome: a per-card logo plus a 2px-outlined festival pill, an empty 236px band, then the app's 3-button bar. The in-app canvas reserves Instagram safe zones it doesn't need, because the share PNGs are drawn separately by lib/share.ts.",
+   "severity": "med",
+   "fix": "In-app, drop the per-card Footer. Put a small AFTR mark top-left at 50% under the progress bar, and use the festival name (from data) as the eyebrow of the first and last cards. Reclaim the bottom band for content, or overlay the action bar there. Keep the full footer only in the exported PNGs."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/WrappedComposition.tsx:60 (pushCut flashColor #FFFFFF)",
+   "problem": "This is a full-white flash on a night UI, and Mosh and Persona add two more white flashes. That is harsh outdoors at night and a photosensitivity concern.",
+   "severity": "low",
+   "fix": "Remove the white flashes. Cut through the next card's color, or dip to night for 2 frames."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/primitives.tsx:182-191 (Bg breathing)",
+   "problem": "A 1→1.04 scale runs on a full-screen layer every frame. It is invisible on the 7 solid-color cards, and without will-change it can re-raster a full-screen layer on every frame on a mid-range Android phone.",
+   "severity": "low",
+   "fix": "Drop it for solid backgrounds and move the slow push to the content group, where it is visible and earns the hold. Add willChange 'transform' if you keep it on gradients."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Night.tsx:11,55-66 (day bar fill)",
+   "problem": "Each frame animates width (layout) and the boxShadow blur radius (paint), against the transform/opacity-only rule. The fill also ignores prefers-reduced-motion.",
+   "severity": "low",
+   "fix": "Use a full-width fill element with transformOrigin 'left' and scale `${fill} 1`. Make the glow a static, pre-blurred layer and animate only its opacity. Under reduced motion, render the final state."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/WrappedComposition.tsx:36-47 (scene durations)",
+   "problem": "Every card lasts 5–7s whatever its content, so there is no rhythm. Spotify alternates fast statement cards (≈2.5–3s) with long reveals (7–9s).",
+   "severity": "low",
+   "fix": "Set durations by card type: statement 90f, hero 150f, list 210f, reveal/quiz 240f. Open with two fast cards before the first long one."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/scenes/Quiz.tsx:22-26,54-55",
+   "problem": "The eyebrow „Întrebare rapidă” is sentence-case Inter 38 in deep pink (4.2:1 on mist), unlike the system eyebrow (uppercase 800, +0.1em). The „✓” is a Unicode glyph that Archivo may not ship, so it falls back to another font.",
+   "severity": "low",
+   "fix": "Create one <Eyebrow/> primitive (34px Inter 800, uppercase, +0.1em, ink at 64%) with the copy „ÎNTREBARE RAPIDĂ”. Use an SVG check icon."
+  },
+  {
+   "where": "/Users/mtv/Downloads/HackStage/app-wrapped/components/story/remotion/primitives.tsx:142-159 (Letters); scenes/Intro.tsx:21 (CountText on „5 ZILE.”)",
+   "problem": "Letters rises each letter 90px with back(2) overshoot, which looks like bouncy WordArt and doesn't match KineticNumber's mask language. CountText on a single digit (0→5 in 20 frames) is an imperceptible flicker.",
+   "severity": "low",
+   "fix": "Use a mask-rise per line (overflow:hidden line box, 0.9em travel, EASE, ≤300ms total stagger), the same grammar as the numbers. Show single-digit values static."
+  }
+ ],
+ "strengths": [
+  "Real-data discipline is built into the scenes. Rows render only when data exists (moshMoreRows, setTimes ≥3, conditional days), demo data is labeled „simulate în demo” and AI labels are wired to slide.aiNote. Keep this contract in the redesign.",
+  "One hero numeral per card in Archivo 900 at wdth 62 is strong poster typography and the right raw material for both Apple restraint and Spotify punch.",
+  "The duotone color field per card (lib/slideTheme.ts), shared by the DOM scenes and the canvas export, is exactly Spotify's pacing device. Keep the system and tighten the pairs.",
+  "lib/kinetic.ts already holds testable motion tokens (120ms stagger, 320ms, one ease), and KineticNumber's mask-rise is the right base for a single typographic motion language.",
+  "The quiz is a real interaction: accessible buttons over the canvas, keyboard support, and the player holds at QUIZ_HOLD. That is rare in Wrapped clones and the obvious place for the emotional peak.",
+  "Reduced motion is handled centrally: a useSyncExternalStore hook, a 200ms ReducedFade, and transitions that fall back to a fade on the same timeline. Performance was measured at a median of 59fps under 6× CPU throttle on an emulated Moto G Power.",
+  "The deterministic Remotion timeline drives the progress bars, 30/70 tap zones and hold-to-pause, so the Instagram/Spotify interaction model is already right.",
+  "The AFTR sunset/sea motif bookends the intro and outro, and the night wipe („se lasă noaptea”) is motion with meaning. Promote it to the signature transition.",
+  "The new per-scene file split plus the /qa/story contact sheets (scripts/shot-story.mjs --sheet) let parallel agents redesign scenes and review motion frame by frame."
+ ],
+ "opportunities": [
+  "Full-bleed story with chrome over the canvas, like Spotify/IG: progress bars and a share/mute control overlaid, a small AFTR mark top-left, the canvas fitted by width. It instantly reads as a real story product and fixes legibility on the jury's iPhones in Safari.",
+  "A signature transition from the brand: the AFTR sun becomes the next card's color field, rising from the horizon and scaling to cover (transform only, ~300ms). The chapter break before the persona is the three sea stripes sweeping across, and the story ends with the sun setting into night.",
+  "Setup → payoff on every stat card, in two beats with no extra tap: the setup line alone for 1.2s, then it shrinks into the eyebrow as the hero lands, plus a third beat at ~3s. Example: „Vara asta n-ai lăsat telefonul jos.” → „287 de poze.” → „Ultima poză: 04:12.”",
+  "Three distinct numeral mechanics instead of one roulette. Count-up for photos. An odometer for sets. A time scrub for the longest day: a marker sweeps from 16:42 to 04:12 while the readout ticks, three static sky gradients crossfade dusk→night→dawn (opacity only), and the sun peeks in at the right edge at 04:12.",
+  "Quiz as live poll bars filled with the real minutes per artist, a verdict headline and Android haptics. Add a second quiz later: „La ce oră crezi că ai făcut ultima poză?” (a time slider, revealed with the scrub).",
+  "New cards from data the app already computes but never shows; each appears only if its data exists. „Ora de aur” (goldenHourCount): „7 poze la apus. Ai prins ora de aur.”, with the sun setting behind the number. „Scena ta” (minutes per stageId, stage names from data): „Casa ta a fost Main Stage. 10h 52m.” „Seturile tale de top”: countdown from #5 to #1 with minutes. „Prima și ultima” (earliestShot/latestShot): „Prima poză: 16:42. Ultima: 04:12.” „Clipurile tale” (videoCount): „41 de clipuri. Ai filmat ce n-ai vrut să uiți.” „Zilele tale” (sets per day): „Vineri a fost ziua ta: 4 seturi.”",
+  "Two more cards that need small data requests to L1. „Piesele tale live (estimat)”: songAt on the first photo of each top set, always labeled „estimat”. „Ceasul tău”: a 24h radial of photos per hour, „Ora ta de vârf: 23:00”, which needs an hour histogram. Also replace the pulsing „E...” persona suspense with „Există 8 tipuri de festivalieri. Tu ești…”: all 8 badges dimmed in a grid, then one lights up.",
+  "Sound and haptics without copyright issues. Procedural WebAudio: ticks on count-ups, a low thump when a hero lands, a soft whoosh on the sun transition. Add a mute toggle top-right and Android vibration on ticks and the quiz. If Global Records approves a track, play it ducked under the story for Spotify parity.",
+  "Pace by card type and front-load the fast cards. Aim for 14–16 cards in ~70s, alternating statement cards (3s), heroes (5s), lists (7s) and reveals (8s).",
+  "Export parity: each new or redesigned card needs a matching share PNG. lib/share.ts is L1 logic, so send the layout specs as a request, or move the drawing to L2 now that L2 owns the visuals."
+ ]
+}

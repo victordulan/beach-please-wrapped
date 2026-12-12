@@ -1,6 +1,7 @@
 // Quiz-ul Wrapped (#22): „La ce concert ai stat cel mai mult?”, ca slide separat înaintea seturilor.
 // Datele vin de la laptopul 1 (`quiz` pe slide-ul `sets`); aici doar ordinea, oprirea și verdictul.
 import type { SlideData } from "@/lib/types";
+import type { StoryExtras } from "@/components/story/remotion/scenes";
 
 /** Cadrul (din scena quiz) la care player-ul se oprește și așteaptă tap-ul: variantele au intrat toate. */
 export const QUIZ_HOLD = 40;
@@ -51,3 +52,50 @@ export function storyFileName(slides: SlideData[], i: number): string | null {
 
 /** „Ultimul” ecran (Distribuie tot, Presale): outro-ul sau rezumatul de după el. */
 export const isLastStoryIndex = (i: number, count: number) => i >= count - 1;
+
+// ── design-v2 (docs/design-v2.md) ──
+
+/** Ordinea canonică a cardurilor. Cardurile virtuale (fără slide de la L1) apar doar când au date în StoryExtras. */
+export const ORDER = [
+  "intro",
+  "minutes",
+  "quiz",
+  "sets",
+  "top5",
+  "ontime",
+  "firstlast",
+  "golden",
+  "night",
+  "clock",
+  "mosh",
+  "wristband",
+  "moments",
+  "persona",
+  "summary",
+  "outro",
+] as const;
+
+/** Actele poveștii (barele de progres au goluri mai mari între acte). Cheile necunoscute țin de actul cardului dinainte. */
+export const ACT_OF: Record<string, 1 | 2 | 3 | 4> = {
+  intro: 1, minutes: 1, quiz: 1, sets: 1, top5: 1, ontime: 1,
+  firstlast: 2, golden: 2, night: 2, clock: 2,
+  mosh: 3, wristband: 3, moments: 3,
+  persona: 4, summary: 4, outro: 4,
+};
+
+/** Opririle: la cadrul `at` al cardului (-1 = ultimul cadru), până la tap sau după `autoMs` (null = doar tap). */
+export const HOLDS: Record<string, { at: number; autoMs: number | null }> = {
+  quiz: { at: QUIZ_HOLD, autoMs: 10000 },
+  persona: { at: 84, autoMs: 4000 },
+  summary: { at: -1, autoMs: null },
+};
+
+/**
+ * design-v2: expandWithQuiz + cardurile virtuale noi (minutes, top5, ontime, firstlast, golden, clock), după ORDER.
+ * `orig[k]` = indexul slide-ului L1 (Salvează/Distribuie); cardurile virtuale noi au `orig` = -1 (fără PNG de la L1).
+ * CONTRACT (implementarea vine în fundație): deocamdată doar quiz + summary.
+ */
+export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>): { slides: SlideData[]; orig: number[] } {
+  void extras;
+  return expandWithQuiz(slides);
+}

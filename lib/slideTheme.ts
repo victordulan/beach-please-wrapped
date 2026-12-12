@@ -14,10 +14,17 @@ export type SlideColors = {
   accent: string;
   /** culoarea „A"-ului din logo pe acest fundal */
   mark: string;
+  /** design-v2: culorile cu care se vopsește ecranul în jurul cardului (sus/jos), ca să nu apară benzi */
+  edgeTop: string;
+  edgeBottom: string;
+  /** design-v2: cerneala chrome-ului (bare, butoane) pe acest card: night pe fundaluri deschise */
+  chromeInk: string;
 };
 
 
-const solid = (bg: string, ink: string, accent: string, mark: string): Omit<SlideColors, "from" | "to"> => ({
+type Raw = Omit<SlideColors, "from" | "to" | "edgeTop" | "edgeBottom" | "chromeInk"> & Partial<Pick<SlideColors, "edgeTop" | "edgeBottom" | "chromeInk">>;
+
+const solid = (bg: string, ink: string, accent: string, mark: string): Raw => ({
   css: bg,
   stops: [[0, bg], [1, bg]],
   ink,
@@ -25,7 +32,7 @@ const solid = (bg: string, ink: string, accent: string, mark: string): Omit<Slid
   mark,
 });
 
-const RAW: Record<string, Omit<SlideColors, "from" | "to">> = {
+const RAW: Record<string, Raw> = {
   intro: {
     css: `linear-gradient(180deg, ${B.night} 0%, ${B.plum} 45%, ${B.deep} 82%, ${B.magenta} 100%)`,
     stops: [[0, B.night], [0.45, B.plum], [0.82, B.deep], [1, B.magenta]],
@@ -53,7 +60,11 @@ const RAW: Record<string, Omit<SlideColors, "from" | "to">> = {
 RAW.summary = RAW.outro;
 
 export const SLIDE_THEME: Record<string, SlideColors> = Object.fromEntries(
-  Object.entries(RAW).map(([k, v]) => [k, { ...v, from: v.stops[0][1], to: v.stops[v.stops.length - 1][1] }]),
+  Object.entries(RAW).map(([k, v]) => {
+    const from = v.stops[0][1];
+    const to = v.stops[v.stops.length - 1][1];
+    return [k, { ...v, from, to, edgeTop: v.edgeTop ?? from, edgeBottom: v.edgeBottom ?? to, chromeInk: v.chromeInk ?? v.ink }];
+  }),
 );
 const FALLBACK = SLIDE_THEME.night;
 

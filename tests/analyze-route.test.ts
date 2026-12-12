@@ -301,5 +301,34 @@ describe("POST /api/analyze", () => {
       vi.setSystemTime(Date.now() + 61_000);
       expect((await post(text("g-later"), freshIp())).status).toBe(200);
     });
+
+    it("plafon orar pe instanță: peste 300 de apeluri AI într-o oră → 429, chiar dacă fiecare minut e sub 100; apoi se reface", async () => {
+      vi.setSystemTime((clock += 61 * 60_000)); // ora glisantă pornește goală: și testele de dinainte au apelat AI-ul
+      for (let m = 0; m < 4; m++) {
+        for (let i = 0; i < 75; i++) expect((await post(text(`h${m}-${i}`), freshIp())).status).toBe(200);
+        vi.setSystemTime(Date.now() + 61_000); // minut nou: bugetul pe minut se reface, cel pe oră nu
+      }
+      const res = await post(text("h-over"), freshIp());
+      await expectJsonError(res, 429, "rate_limited");
+      expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(60); // se reface pe oră, nu pe minut
+      expect(create).toHaveBeenCalledTimes(300);
+      vi.setSystemTime(Date.now() + 60 * 60_000);
+      expect((await post(text("h-later"), freshIp())).status).toBe(200);
+      clock = Date.now() + 61 * 60_000; // testele de după pornesc cu ora glisantă goală
+    });
+
+    it("o cerere refuzată pe minut nu consumă din plafonul orar", async () => {
+      vi.setSystemTime((clock += 61 * 60_000));
+      for (let i = 0; i < 150; i++) await post(text(`f-${i}`), freshIp()); // 100 trec, 50 primesc 429 pe minut
+      expect(create).toHaveBeenCalledTimes(100);
+      for (let m = 0; m < 2; m++) {
+        vi.setSystemTime(Date.now() + 61_000);
+        for (let i = 0; i < 100; i++) expect((await post(text(`f${m}-${i}`), freshIp())).status).toBe(200);
+      }
+      expect(create).toHaveBeenCalledTimes(300); // cele 50 refuzate n-au mâncat din cele 300 pe oră
+      vi.setSystemTime(Date.now() + 61_000);
+      await expectJsonError(await post(text("f-over"), freshIp()), 429, "rate_limited");
+      clock = Date.now() + 61 * 60_000;
+    });
   });
 });
