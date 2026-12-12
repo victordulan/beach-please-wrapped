@@ -10,6 +10,7 @@ import { wipe } from "@remotion/transitions/wipe";
 import { Fragment, type ComponentType } from "react";
 import { AbsoluteFill } from "remotion";
 import { slideTheme } from "@/lib/slideTheme";
+import { QUIZ_FRAMES } from "@/lib/quizFlow";
 import type { SlideData } from "@/lib/types";
 import {
   IntroScene,
@@ -18,6 +19,7 @@ import {
   NightScene,
   OutroScene,
   PersonaScene,
+  QuizScene,
   type SceneProps,
   SetsScene,
   type StoryExtras,
@@ -30,6 +32,7 @@ export const STORY_H = 1920;
 
 const SCENES: Record<string, { C: ComponentType<SceneProps>; frames: number }> = {
   intro: { C: IntroScene, frames: 165 },
+  quiz: { C: QuizScene, frames: QUIZ_FRAMES },
   sets: { C: SetsScene, frames: 165 },
   night: { C: NightScene, frames: 165 },
   mosh: { C: MoshScene, frames: 180 },
@@ -47,6 +50,7 @@ type Enter = { presentation: TransitionPresentation<Record<string, unknown>>; ti
 const soft = springTiming({ config: { damping: 200 }, durationInFrames: T });
 const p = (x: unknown) => x as TransitionPresentation<Record<string, unknown>>;
 const ENTER: Record<string, Enter> = {
+  quiz: { presentation: p(slide({ direction: "from-bottom" })), timing: soft },
   sets: { presentation: p(slide({ direction: "from-right" })), timing: soft },
   night: { presentation: p(wipe({ direction: "from-top" })), timing: soft }, // se lasă noaptea
   mosh: { presentation: p(pushCut({ flashColor: "#FFFFFF" })), timing: linearTiming({ durationInFrames: 12 }) }, // impact

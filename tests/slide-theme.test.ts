@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BRAND as B } from "@/lib/brand";
 import { slideTheme } from "@/lib/slideTheme";
 
-const KEYS = ["sets", "night", "mosh", "wristband", "moments", "persona"];
+const KEYS = ["quiz", "sets", "night", "mosh", "wristband", "moments", "persona"];
 
 describe("#22.1 culoare plină diferită pe fiecare slide", () => {
   it("fiecare slide din mijloc are un fundal plin (o singură culoare)", () => {
