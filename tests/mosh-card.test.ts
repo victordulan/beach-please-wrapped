@@ -26,3 +26,15 @@ describe("moshCardSlide", () => {
     expect(moshCardSlide({ score: 94, peakG: 4.8, song: null }, { ...opts, room: { above: 0, total: 3 } }).badge).toBeUndefined();
   });
 });
+
+describe("moshCardSlide: melodia de la finalul sesiunii (D4)", () => {
+  it("marcată „Pe final cânta”, ca să nu pretindă că era la vârf", () => {
+    const s = moshCardSlide({ score: 68, peakG: 2.5, song: { artist: "Artist X", title: "Piesa Y", atEnd: true } }, opts);
+    expect(s.sub).toBe("Pe final cânta „Piesa Y” – Artist X");
+  });
+  it("melodia de la vârf rămâne „La …”", () => {
+    expect(moshCardSlide({ score: 68, peakG: 2.5, song: { artist: "Artist X", title: "Piesa Y" } }, opts).sub).toBe(
+      "La „Piesa Y” – Artist X",
+    );
+  });
+});

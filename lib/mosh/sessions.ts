@@ -6,8 +6,11 @@ import type { MoshPeak, SongGuess } from "@/lib/types";
 export const MOSH_PEAKS_KEY = "bpw.moshPeaks";
 const MAX_PEAKS = 50;
 
-/** Vârful + (opțional, doar la cele noi din /mosh) statisticile sesiunii. Cititorii vechi văd un MoshPeak obișnuit. */
-export type SavedMoshPeak = MoshPeak & { session?: MoshSessionStats };
+/**
+ * Vârful + (opțional, doar la cele noi din /mosh) statisticile sesiunii. Cititorii vechi văd un MoshPeak obișnuit.
+ * `songAtEnd`: melodia a ajuns după vârf (cea de la finalul sesiunii, D4), deci e și `estimated`.
+ */
+export type SavedMoshPeak = MoshPeak & { session?: MoshSessionStats; songAtEnd?: true };
 
 type StoredPeak = Omit<SavedMoshPeak, "at"> & { at: string };
 
@@ -46,6 +49,7 @@ function readPeak(x: unknown): SavedMoshPeak | null {
   if (typeof mediaId === "string") p.mediaId = mediaId;
   const session = x.session === undefined ? null : cleanStats(x.session);
   if (session) p.session = session;
+  if (x.songAtEnd === true && song) p.songAtEnd = true;
   return p;
 }
 
@@ -66,14 +70,33 @@ export function bestMoshPeak(): SavedMoshPeak | null {
   return loadMoshPeaks().reduce<SavedMoshPeak | null>((b, p) => (!b || p.score > b.score ? p : b), null);
 }
 
-export function saveMoshPeak(p: SavedMoshPeak): void {
-  const s = storage();
-  if (!s) return;
-  const all = [...loadMoshPeaks(), p].slice(-MAX_PEAKS);
+function writePeaks(s: Storage, all: SavedMoshPeak[]): void {
   const out: StoredPeak[] = all.map((x) => ({ ...x, at: x.at.toISOString() }));
   try {
     s.setItem(MOSH_PEAKS_KEY, JSON.stringify(out));
   } catch {
     // stocare plină sau mod privat: vârful se pierde, Mosh Mode merge mai departe
   }
+}
+
+export function saveMoshPeak(p: SavedMoshPeak): void {
+  const s = storage();
+  if (!s) return;
+  writePeaks(s, [...loadMoshPeaks(), p].slice(-MAX_PEAKS));
+}
+
+/**
+ * D4: melodia ajunsă imediat după ieșirea din pit se pune pe vârful live salvat (identificat după `at`) care n-are
+ * melodie; marcată `estimated` și `songAtEnd`. O melodie deja știută nu se suprascrie. true = s-a atașat.
+ */
+export function attachMoshSong(at: Date, song: { artist: string; title: string }): boolean {
+  const s = storage();
+  if (!s || !song.title) return false;
+  const all = loadMoshPeaks();
+  const t = at.getTime();
+  const i = all.findLastIndex((p) => p.source === "live" && p.at.getTime() === t);
+  if (i < 0 || all[i].song) return false;
+  all[i] = { ...all[i], song: { artist: song.artist, title: song.title, estimated: true }, songAtEnd: true };
+  writePeaks(s, all);
+  return true;
 }
