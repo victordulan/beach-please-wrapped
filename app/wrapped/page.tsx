@@ -1,192 +1,200 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import SlideView from "@/components/story/SlideView";
-import StoryPlayer from "@/components/story/StoryPlayer";
-import { fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
+// Fluxul Wrapped: selecție → procesare pe telefon → „Am ghicit bine?” → generare (AI cu fallback) → story.
+import { useEffect, useRef, useState } from "react";
+import ConfirmScreen from "@/components/wrapped/ConfirmScreen";
+import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
+import StoryScreen from "@/components/wrapped/StoryScreen";
+import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
-import type { WrappedAI } from "@/lib/ai/schema";
 import { DEMO } from "@/lib/demo";
 import { deviceId, track } from "@/lib/events";
+import { FESTIVAL } from "@/lib/festival";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
-import { buildStoryFiles, canShareFiles, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
 import { buildSlides } from "@/lib/slides";
-import type { WrappedStats } from "@/lib/types";
+import type { SetSlot, SlideData } from "@/lib/types";
+import { realDeps } from "@/lib/wrapped/deps";
+import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
+import { generateStory, META } from "@/lib/wrapped/story";
 
-type Phase = "pick" | "loading" | "story";
+type Phase = "pick" | "processing" | "confirm" | "generating" | "story";
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
-const AI_WAIT_MS = 9000; // după atât pornim story-ul cu textele locale
+const MONTHS = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
+
+/** „8–12 iulie 2026”, din fereastra festivalului (ultima zi = ziua de dinaintea dimineții de final). */
+function windowLabel(): string {
+  const off = 3 * 3600 * 1000;
+  const a = new Date(new Date(FESTIVAL.windowStart).getTime() + off);
+  const b = new Date(new Date(FESTIVAL.windowEnd).getTime() + off - 12 * 3600 * 1000);
+  return `${a.getUTCDate()}–${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+}
 
 export default function WrappedPage() {
   const [phase, setPhase] = useState<Phase>("pick");
-  const [stats, setStats] = useState<WrappedStats | null>(null);
-  const [ai, setAi] = useState<WrappedAI | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [status, setStatus] = useState("");
+  const [result, setResult] = useState<PipelineResult | null>(null);
+  const [slides, setSlides] = useState<SlideData[]>([]);
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
 
   async function showDemo() {
-    // Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
+    // Date fictive (data/demo-wrapped.json). Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
     const live = loadMoshPeaks().sort((a, b) => b.score - a.score)[0];
     const st = { ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh };
-    setPhase("loading");
-    track("wrapped_generated");
-    // La AI pleacă doar statistici anonime. Dacă nu răspunde la timp, mergem cu textele locale.
-    const req = toAnalyzeStats(st, personaFromStats(st, NO_FACES), NO_FACES);
-    const res = await Promise.race([
-      fetchWrappedAI(req),
-      new Promise<null>((r) => setTimeout(() => r(null), AI_WAIT_MS)),
+    setPhase("generating");
+    setStatus("Îți scriem Wrapped-ul…");
+    track("wrapped_generated", "demo");
+    const local = personaFromStats(st, NO_FACES);
+    const ai = await Promise.race([
+      fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
+      new Promise<null>((r) => setTimeout(() => r(null), 9000)),
     ]);
-    setAi(res);
-    setStats(st);
+    setSlides(
+      buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
+        festivalName: DEMO.festivalName,
+        nextEdition: DEMO.nextEdition,
+        badges: DEMO.badges,
+      }),
+    );
     setPhase("story");
   }
 
-  const slideData = useMemo(() => {
-    if (!stats) return [];
-    const persona = ai?.persona ?? personaFromStats(stats, NO_FACES);
-    const text = ai ? { personaLine: ai.personaLine, captions: ai.captions } : null;
-    return buildSlides(stats, persona, text, {
-      festivalName: DEMO.festivalName,
-      nextEdition: DEMO.nextEdition,
-      badges: DEMO.badges,
-    });
-  }, [stats, ai]);
-  const slides = useMemo(() => slideData.map((s) => ({ key: s.key, node: <SlideView slide={s} /> })), [slideData]);
-
-  // PNG-urile se pregătesc înainte să apară butonul (share-ul trebuie să plece sincron din click).
-  const [files, setFiles] = useState<File[]>([]);
-  const [note, setNote] = useState("");
-  const [canShare, setCanShare] = useState(true);
   useEffect(() => {
-    if (!slideData.length) return;
-    let alive = true;
-    buildStoryFiles(slideData, `Wrapped · ${DEMO.festivalName}`).then((f) => {
-      if (!alive) return;
-      setFiles(f);
-      // bannerul apare doar în browserele din aplicații (Instagram, TikTok, Facebook), unde share-ul nu merge
-      setCanShare(canShareFiles(f.slice(0, 1)) || !/Instagram|FBAN|FBAV|TikTok|musical_ly|Snapchat/i.test(navigator.userAgent));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [slideData]);
-
-  function onShare(i: number) {
-    const f = files[i] ? [files[i]] : [];
-    shareFiles(f, `Wrapped-ul meu de la ${DEMO.festivalName}`).then((r) => {
-      if (r === "shared") track("story_shared");
-      if (r === "unsupported") {
-        saveToPhotos(f);
-        setNote("Salvat. Deschide Instagram → Story → alege din galerie.");
-      }
-    });
-  }
-  // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune (K-factor pentru dashboard).
-  useEffect(() => {
-    const ref = new URLSearchParams(location.search).get("ref");
+    const p = new URLSearchParams(location.search);
+    // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
+    const ref = p.get("ref");
     if (ref && ref !== deviceId() && !sessionStorage.getItem("bpw.invited")) {
       sessionStorage.setItem("bpw.invited", "1");
       track("invite_click", ref);
     }
+    // /wrapped?demo → direct demo-ul (pentru pitch)
+    if (p.has("demo")) void showDemo(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
 
-  function onInvite() {
-    shareInvite(deviceId(), `Uite-mi Wrapped-ul de la ${DEMO.festivalName}. Fă-l și pe-al tău:`).then((r) => {
-      if (r === "copied") setNote("Link copiat. Trimite-l pe grup.");
-    });
+  async function onFiles(list: FileList | null) {
+    const files = list ? [...list] : [];
+    if (input.current) input.current.value = "";
+    if (!files.length) return;
+    setError("");
+    setProgress(null);
+    setPhase("processing");
+    try {
+      const r = await runPipeline(files, realDeps, loadMoshPeaks(), setProgress);
+      setResult(r);
+      setPhase("confirm");
+    } catch {
+      setError("Ceva n-a mers la citirea pozelor. Încearcă cu mai puține poze odată.");
+      setPhase("pick");
+    }
   }
 
-  function onSave(i: number) {
-    if (!files[i]) return;
-    saveToPhotos([files[i]]);
-    setNote("Salvat. Deschide Instagram → Story → alege din galerie.");
+  function lineupOnly() {
+    setResult({
+      media: [],
+      inWindowMedia: [],
+      matches: [],
+      signals: [],
+      videoPeaks: [],
+      stats: realDeps.buildWrappedStats([], [], []),
+    });
+    setPhase("confirm");
+  }
+
+  async function onConfirm(removed: Set<string>, added: SetSlot[], consent: boolean) {
+    if (!result) return;
+    setPhase("generating");
+    setStatus("Îți scriem Wrapped-ul…");
+    const matches = applyEdits(result.matches, removed, added);
+    const peaks = [...loadMoshPeaks(), ...result.videoPeaks].sort((a, b) => b.score - a.score);
+    try {
+      const out = await generateStory({
+        media: result.media,
+        inWindowMedia: result.inWindowMedia,
+        matches,
+        signals: result.signals,
+        peaks,
+        buildWrappedStats: realDeps.buildWrappedStats,
+        consentImages: consent,
+        onStatus: setStatus,
+      });
+      setSlides(out.slides);
+      track("wrapped_generated");
+      setPhase("story");
+    } catch {
+      setError("N-am reușit să generăm Wrapped-ul. Mai încearcă o dată.");
+      setPhase("confirm");
+    }
   }
 
   if (phase === "story" && slides.length) {
-    const ready = files.length === slides.length;
     return (
-      <StoryPlayer
-        slides={slides}
-        onIndexChange={() => setNote("")}
-        footer={(i) => (
-          <div className="space-y-2">
-            {!canShare && (
-              <p className="rounded-xl bg-yellow-400 p-3 text-sm font-semibold text-black">
-                Pentru share direct, deschide în Safari/Chrome (⋯ → Open in browser).
-              </p>
-            )}
-            {note && <p className="text-center text-sm text-white/90">{note}</p>}
-            {i === slides.length - 1 && (
-              <a
-                href={DEMO.presaleUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => track("presale_click")}
-                className="block rounded-2xl bg-white p-4 text-center text-lg font-black text-black"
-              >
-                Presale {DEMO.nextEdition}
-              </a>
-            )}
-            {i === slides.length - 1 && (
-              <button
-                onClick={onInvite}
-                className="block w-full rounded-2xl border-2 border-white p-4 text-center text-lg font-black"
-              >
-                Trimite-l gașcii
-              </button>
-            )}
-            <div className="flex gap-2">
-              <button
-                disabled={!ready}
-                onClick={() => onShare(i)}
-                className="flex-1 rounded-2xl bg-white/90 p-4 text-lg font-black text-black disabled:opacity-40"
-              >
-                {ready ? "Distribuie" : "Pregătesc…"}
-              </button>
-              <button
-                disabled={!ready}
-                onClick={() => onSave(i)}
-                className="rounded-2xl bg-white/15 p-4 font-bold disabled:opacity-40"
-              >
-                Salvează
-              </button>
-              <button onClick={() => setPhase("pick")} className="rounded-2xl bg-white/15 p-4 font-bold">
-                ✕
-              </button>
-            </div>
-          </div>
-        )}
+      <StoryScreen
+        slideData={slides}
+        festivalName={META.festivalName}
+        nextEdition={META.nextEdition}
+        presaleUrl={META.presaleUrl}
+        onClose={() => setPhase("pick")}
       />
     );
   }
 
-  if (phase === "loading") {
+  if (phase === "processing") return <ProcessingScreen progress={progress} />;
+  if (phase === "generating") return <ProcessingScreen progress={{ phase: "done", done: 1, total: 1 }} label={status} />;
+
+  if (phase === "confirm" && result) {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-black p-6 text-center text-white">
-        <div className="h-14 w-14 animate-spin rounded-full border-4 border-white/20 border-t-fuchsia-500" />
-        <p className="text-2xl font-black">Îți scriem Wrapped-ul…</p>
-        <p className="text-sm text-zinc-400">Textele sunt generate cu AI, doar din statistici. Fără poze.</p>
-      </main>
+      <ConfirmScreen
+        matches={result.matches}
+        inWindowCount={result.inWindowMedia.length}
+        totalCount={result.media.length}
+        windowLabel={windowLabel()}
+        showConsent={AI_IMAGES_ENABLED}
+        onDone={onConfirm}
+        onBack={() => setPhase("pick")}
+      />
     );
   }
 
   return (
     <main className="flex min-h-dvh flex-col justify-center gap-5 bg-black p-6 text-white">
-      <h1 className="text-5xl font-black leading-none">
-        Wrapped-ul
+      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-fuchsia-400">{META.festivalName} · Wrapped</p>
+      <h1 className="text-6xl font-black leading-[0.9]">
+        Vara ta,
         <br />
-        tău
+        în cifre.
       </h1>
       <p className="text-lg text-zinc-300">
-        Alege pozele și clipurile de la festival. Le citim doar ora, pe telefonul tău. Nicio poză nu pleacă de aici.
+        Alege pozele și clipurile de la festival. Le citim ora pe telefonul tău și aflăm la ce concerte ai fost.{" "}
+        <b className="text-white">Nicio poză nu pleacă de aici.</b>
       </p>
-      <button disabled className="rounded-2xl bg-zinc-800 p-6 text-2xl font-black text-zinc-500">
-        Alege pozele (în curând)
-      </button>
+      {error && <p className="rounded-xl bg-red-950 p-3 text-red-200">{error}</p>}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        className="hidden"
+        onChange={(e) => onFiles(e.target.files)}
+      />
       <button
-        onClick={showDemo}
+        onClick={() => input.current?.click()}
         className="rounded-2xl bg-gradient-to-r from-fuchsia-600 to-orange-500 p-6 text-2xl font-black"
       >
-        Vezi un Wrapped demo
+        Alege pozele de la festival
       </button>
+      <p className="text-xs text-zinc-500">
+        Pe iPhone, alegerea multor poze durează puțin: stai pe ecran. Sfat: în selector, Opțiuni → „Actual”, ca să
+        păstrezi ora clipurilor.
+      </p>
+      <div className="flex gap-2">
+        <button onClick={showDemo} className="flex-1 rounded-2xl bg-zinc-900 p-4 font-bold">
+          Vezi un demo
+        </button>
+        <button onClick={lineupOnly} className="flex-1 rounded-2xl bg-zinc-900 p-4 font-bold">
+          N-am poze, aleg din lineup
+        </button>
+      </div>
     </main>
   );
 }

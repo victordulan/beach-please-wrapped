@@ -1,0 +1,90 @@
+// Din rezultatul procesării → slide-urile story-ului: persona, textele AI (cu fallback local), colaj, badge-uri.
+import badgesData from "@/data/badges.json";
+import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
+import { personaFromStats } from "@/lib/ai/personas";
+import type { WrappedAI } from "@/lib/ai/schema";
+import { DEMO } from "@/lib/demo";
+import { downscaleToJpegBase64 } from "@/lib/media/downscale";
+import { pickCollage, summarizeSignals } from "@/lib/media/signalsPure";
+import { buildSlides } from "@/lib/slides";
+import type { CapturedMedia, MoshPeak, PersonaId, PhotoSignals, SetMatch, SlideData, WrappedStats } from "@/lib/types";
+import { type Badge, badgesFor, sample } from "@/lib/wrapped/flow";
+
+const BADGES = badgesData as Badge[];
+const AI_WAIT_TEXT_MS = 9000;
+const AI_WAIT_IMAGES_MS = 15000;
+const MAX_AI_IMAGES = 24;
+
+export const META = { festivalName: DEMO.festivalName, nextEdition: DEMO.nextEdition, presaleUrl: DEMO.presaleUrl };
+
+export type StoryInput = {
+  media: CapturedMedia[];
+  inWindowMedia: CapturedMedia[];
+  matches: SetMatch[];
+  signals: PhotoSignals[];
+  peaks: MoshPeak[];
+  buildWrappedStats: (media: CapturedMedia[], matches: SetMatch[], peaks: MoshPeak[]) => WrappedStats;
+  consentImages: boolean;
+  onStatus?: (s: string) => void;
+};
+
+export type StoryOutput = { slides: SlideData[]; stats: WrappedStats; persona: PersonaId; ai: WrappedAI | null };
+
+const timeout = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
+/** Treapta 2: poze micșorate, cu fețele blurate. Dacă una nu poate fi blurată, nu trimitem niciuna. */
+async function imagesForAI(candidates: CapturedMedia[], onStatus?: (s: string) => void): Promise<{ ids: string[]; b64: string[] } | null> {
+  const ids: string[] = [];
+  const b64: string[] = [];
+  for (const [i, m] of candidates.entries()) {
+    onStatus?.(`Micșorăm și blurăm fețele (${i + 1}/${candidates.length})…`);
+    try {
+      b64.push(await downscaleToJpegBase64(m.file));
+      ids.push(m.id);
+    } catch {
+      return null;
+    }
+  }
+  return { ids, b64 };
+}
+
+export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
+  const stats = inp.buildWrappedStats(inp.media, inp.matches, inp.peaks);
+  const sig = summarizeSignals(inp.signals);
+  const localPersona = personaFromStats(stats, sig);
+  const photos = inp.inWindowMedia.filter((m) => m.kind === "photo");
+  let collageIds = pickCollage(inp.inWindowMedia, inp.signals, inp.matches);
+
+  // Treapta 2 doar cu flag + bifă: întâi pozele din colaj, apoi un eșantion din restul.
+  let sent: { ids: string[]; b64: string[] } | null = null;
+  if (AI_IMAGES_ENABLED && inp.consentImages && photos.length) {
+    const rest = sample(
+      photos.filter((m) => !collageIds.includes(m.id)),
+      MAX_AI_IMAGES - collageIds.length,
+    );
+    const byId = new Map(photos.map((m) => [m.id, m]));
+    const cands = [...collageIds.map((id) => byId.get(id)!).filter(Boolean), ...rest].slice(0, MAX_AI_IMAGES);
+    sent = await imagesForAI(cands, inp.onStatus);
+  }
+
+  inp.onStatus?.("Îți scriem Wrapped-ul…");
+  const req = toAnalyzeStats(stats, localPersona, sig);
+  const ai = await timeout(fetchWrappedAI(req, sent?.b64), sent ? AI_WAIT_IMAGES_MS : AI_WAIT_TEXT_MS);
+
+  if (sent && ai?.highlightIndexes?.length) {
+    const picked = ai.highlightIndexes.map((k) => sent.ids[k]).filter((x): x is string => !!x);
+    if (picked.length >= 3) collageIds = [...new Set(picked)].slice(0, 6);
+  }
+  const byId = new Map(inp.media.map((m) => [m.id, m]));
+  const collage = collageIds.map((id) => byId.get(id)?.file).filter((f): f is File => !!f);
+
+  const persona = ai?.persona ?? localPersona;
+  const slides = buildSlides(stats, persona, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
+    festivalName: META.festivalName,
+    nextEdition: META.nextEdition,
+    badges: badgesFor(inp.inWindowMedia, BADGES),
+    collage,
+  });
+  return { slides, stats, persona, ai };
+}

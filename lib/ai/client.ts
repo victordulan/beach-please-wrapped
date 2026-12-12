@@ -23,19 +23,32 @@ export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalS
   };
 }
 
-/** null la orice eroare sau după 20 s: Wrapped-ul merge mai departe cu textele locale. */
-export async function fetchWrappedAI(stats: AnalyzeRequest["stats"]): Promise<WrappedAI | null> {
+async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
   try {
     const r = await fetch("/api/analyze", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: "text", stats }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(20000),
     });
-    if (!r.ok) return null;
-    const j = (await r.json()) as WrappedAI & { error?: string };
-    return j.error || !j.persona ? null : j;
+    const j = (await r.json().catch(() => ({}))) as WrappedAI & { error?: string };
+    return !r.ok || j.error || !j.persona ? null : j;
   } catch {
     return null;
   }
 }
+
+/**
+ * null la orice eroare sau după 20 s: Wrapped-ul merge mai departe cu textele locale.
+ * `images` (treapta 2) doar cu acordul omului: max 24, micșorate, cu fețele blurate. Dacă serverul
+ * le refuză, cădem pe treapta 1 (doar text).
+ */
+export async function fetchWrappedAI(stats: AnalyzeRequest["stats"], images?: string[]): Promise<WrappedAI | null> {
+  if (images?.length) {
+    const r = await call({ mode: "images", stats, images: images.slice(0, 24) });
+    if (r) return r;
+  }
+  return call({ mode: "text", stats });
+}
+
+export const AI_IMAGES_ENABLED = process.env.NEXT_PUBLIC_AI_IMAGES === "on";

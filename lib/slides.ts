@@ -26,8 +26,19 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
   out.push({
     key: "intro",
     title: "Wrapped-ul tău",
-    big: days ? `${plural(days, "zi", "zile")}. ${s.inWindowCount} poze.` : `${s.inWindowCount} poze.`,
-    sub: cap?.intro ?? (s.latestShot ? `Ultima: ${s.latestShot.label}.` : "Hai să vedem ce-ai trăit."),
+    big:
+      s.inWindowCount === 0 && s.sets.length
+        ? `${plural(s.sets.length, "set", "seturi")}.`
+        : days
+          ? `${plural(days, "zi", "zile")}. ${plural(s.inWindowCount, "poză", "poze")}.`
+          : `${plural(s.inWindowCount, "poză", "poze")}.`,
+    sub:
+      cap?.intro ??
+      (s.latestShot
+        ? `Ultima: ${s.latestShot.label}.`
+        : s.inWindowCount === 0 && s.sets.length
+          ? "Din lineup-ul ales de tine."
+          : "Hai să vedem ce-ai trăit."),
     ...aiMark(cap?.intro),
   });
 
