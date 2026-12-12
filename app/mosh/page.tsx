@@ -5,6 +5,7 @@ import Qr from "@/components/Qr";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
 import { saveMoshPeak } from "@/lib/mosh/sessions";
+import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { onNowPlaying, publishScore, realtimeAvailable } from "@/lib/realtime";
 import type { NowPlaying, Vec3 } from "@/lib/types";
 
@@ -13,7 +14,6 @@ type ErrorKind = "denied" | "no-sensor" | null;
 
 const WINDOW_MS = 1000;
 const UI_MS = 100; // 10 Hz pe ecran
-const SEND_MS = 500; // 2 Hz spre /stage
 
 
 const toVec = (a: DeviceMotionEventAcceleration | null): Vec3 | null =>
@@ -31,6 +31,8 @@ export default function MoshPage() {
   const samples = useRef<{ t: number; m: number }[]>([]);
   const gravity = useRef<Vec3>({ x: 0, y: 0, z: 9.81 });
   const shown = useRef(0);
+  const lastSent = useRef<number | null>(null);
+  const lastSentAt = useRef(0);
   const songRef = useRef<NowPlaying | null>(null);
   const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
   const gotEvent = useRef(false);
@@ -75,6 +77,7 @@ export default function MoshPage() {
   function startLoops() {
     const id = deviceId();
     track("mosh_join", id);
+    lastSent.current = null;
     const nick = nickname.trim().slice(0, 16) || "Anonim";
     timers.current.push(
       window.setInterval(() => {
@@ -91,12 +94,17 @@ export default function MoshPage() {
         }
       }, UI_MS),
       window.setInterval(() => {
+        const sc = Math.round(shown.current);
+        const now = Date.now();
+        if (!shouldSend(sc, lastSent.current, now - lastSentAt.current)) return;
+        lastSent.current = sc;
+        lastSentAt.current = now;
         publishScore({
           deviceId: id,
           nickname: nick,
-          score: Math.round(shown.current),
+          score: sc,
           peakG: peakG(samples.current.map((x) => x.m)),
-          at: Date.now(),
+          at: now,
         });
       }, SEND_MS),
     );
