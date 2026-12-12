@@ -1,0 +1,36 @@
+# app-wrapped: reguli pentru cele două sesiuni Claude
+
+Contextul complet e în `../CLAUDE.md`, `../docs/2026-12-11-festival-wrapped-plan.md` (planul, task cu task) și `../docs/2026-12-11-festival-wrapped-design.md` (spec-ul). Citește-le înainte de orice.
+
+## Două laptopuri, un repo
+
+Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. Vercel face deploy la fiecare push.
+
+| | Laptopul 1 (Victor) | Laptopul 2 |
+|---|---|---|
+| Task-uri | 0, 1, 4, 5, 7, 8, 10, 11 | 2, 3, 6, 9 |
+| Fișiere proprii | `app/mosh`, `app/stage`, `app/wrapped`, `app/api`, `app/page.tsx`, `app/layout.tsx`, `app/probe`, `components/` (fără `components/dashboard`), `lib/mosh/score.ts`, `lib/mosh/sessions.ts`, `lib/realtime.ts`, `lib/media/signals.ts`, `lib/media/downscale.ts`, `lib/media/videoMosh.ts`, `lib/ai/`, `lib/share.ts`, `lib/events.ts` | `lib/festival.ts`, `lib/timetable.ts`, `lib/stats.ts`, `lib/media/readTime.ts`, `lib/mosh/song.ts`, `scripts/`, `data/`, `app/dashboard`, `components/dashboard/` |
+| Teste | `tests/mosh-*.test.ts`, `tests/personas.test.ts`, `tests/signals.test.ts`, `tests/video-mosh.test.ts` | `tests/timetable.test.ts`, `tests/stats.test.ts`, `tests/song.test.ts` |
+
+**Fișiere comune** (`lib/types.ts`, `package.json`, `CLAUDE.md`, `README.md`):
+- Doar adaugi, nu ștergi și nu redenumești ce există.
+- Commit separat, mic, cu `git pull --rebase` imediat înainte de push.
+
+## Reguli de git
+
+- Înainte de fiecare task și înainte de fiecare push: `git pull --rebase`.
+- Commit-uri mici, după fiecare pas verde. Push des: celălalt laptop are nevoie de cod.
+- Nu modifici fișierele celuilalt laptop. Dacă ai nevoie de o schimbare acolo, o scrii în secțiunea „Cereri" de mai jos și faci push.
+- Fără `git push --force`, fără `git reset --hard` pe ce e deja pe GitHub.
+- După `npm install <pachet>`: commit separat pentru `package.json` + `package-lock.json`. La conflict pe lock: `git checkout --theirs package-lock.json && npm install`.
+
+## Reguli de cod
+
+- Pentru logica din `lib/`: întâi testele Vitest descrise în plan, le vezi picând, apoi codul. `npx vitest run`.
+- `npx tsc --noEmit` trebuie să treacă înainte de push (altfel pică deploy-ul pe Vercel pentru amândoi).
+- Fără nume de festival sau artiști scrise în componente: doar în `data/` (Art. 9.1).
+- Nu citi, nu afișa, nu copia chei API sau `.env.local`.
+
+## Cereri între laptopuri
+
+(scrie aici: „L1 → L2: ..." sau „L2 → L1: ...", cu ora)
