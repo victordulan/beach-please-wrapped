@@ -1,0 +1,194 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Qr from "@/components/Qr";
+import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
+import type { MoshBroadcast, NowPlaying } from "@/lib/types";
+
+const LIVE_MS = 2000; // gauge = maximul din ultimele 2 s
+const REBROADCAST_MS = 5000; // telefoanele care intră târziu află melodia
+
+type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
+
+function Gauge({ value }: { value: number }) {
+  // semicerc: 0 → stânga, 100 → dreapta
+  const r = 180;
+  const len = Math.PI * r;
+  const hue = 280 - value * 2.8;
+  return (
+    <svg viewBox="0 0 400 220" className="w-full max-w-[56vw]">
+      <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#27272a" strokeWidth="28" strokeLinecap="round" />
+      <path
+        d="M 20 200 A 180 180 0 0 1 380 200"
+        fill="none"
+        stroke={`hsl(${hue} 100% 58%)`}
+        strokeWidth="28"
+        strokeLinecap="round"
+        strokeDasharray={len}
+        strokeDashoffset={len * (1 - value / 100)}
+        style={{ transition: "stroke-dashoffset 120ms linear, stroke 120ms linear" }}
+      />
+      <text x="200" y="190" textAnchor="middle" fill="white" fontSize="110" fontWeight="900">
+        {value}
+      </text>
+    </svg>
+  );
+}
+
+export default function StagePage() {
+  const [gauge, setGauge] = useState(0);
+  const [leaders, setLeaders] = useState<Leader[]>([]);
+  const [online, setOnline] = useState(0);
+  const [song, setSong] = useState<NowPlaying | null>(null);
+  const [operator, setOperator] = useState(false);
+  const [artist, setArtist] = useState("");
+  const [title, setTitle] = useState("");
+
+  const recent = useRef<Map<string, MoshBroadcast>>(new Map());
+  const board = useRef<Map<string, Leader>>(new Map());
+  const songRef = useRef<NowPlaying | null>(null);
+
+  useEffect(() => {
+    const off = onScores((p) => {
+      recent.current.set(p.deviceId, p);
+      const prev = board.current.get(p.deviceId);
+      if (!prev || p.score > prev.best) {
+        board.current.set(p.deviceId, { deviceId: p.deviceId, nickname: p.nickname, best: p.score, song: songRef.current });
+      } else if (prev.nickname !== p.nickname) {
+        prev.nickname = p.nickname;
+      }
+    });
+    const tick = window.setInterval(() => {
+      const now = Date.now();
+      let max = 0;
+      let n = 0;
+      for (const [id, p] of recent.current) {
+        if (now - p.at > LIVE_MS) {
+          recent.current.delete(id);
+          continue;
+        }
+        n++;
+        max = Math.max(max, p.score);
+      }
+      setGauge(max);
+      setOnline(n);
+      setLeaders([...board.current.values()].sort((a, b) => b.best - a.best).slice(0, 5));
+    }, 150);
+    const rebroadcast = window.setInterval(() => {
+      if (songRef.current) publishNowPlaying(songRef.current);
+    }, REBROADCAST_MS);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === "o" || e.key === "O") setOperator((v) => !v);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      off();
+      clearInterval(tick);
+      clearInterval(rebroadcast);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  function setNowPlaying(p: NowPlaying | null) {
+    songRef.current = p;
+    setSong(p);
+    if (p) publishNowPlaying(p);
+  }
+
+  function resetBoard() {
+    board.current.clear();
+    recent.current.clear();
+    setLeaders([]);
+  }
+
+  const mosh = gauge >= 90;
+
+  return (
+    <main className="relative flex min-h-dvh flex-col bg-black p-8 text-white">
+      <header className="flex items-baseline justify-between">
+        <h1 className="text-4xl font-black uppercase tracking-widest">Moshpit Meter</h1>
+        <p className="text-zinc-400">{online} în pit acum</p>
+      </header>
+
+      <div className="grid flex-1 grid-cols-[1fr_auto] items-center gap-10">
+        <div className="flex flex-col items-center">
+          <Gauge value={gauge} />
+          <div className={`mt-4 h-24 text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
+            <p className="animate-pulse text-7xl font-black text-orange-400">MOSH!</p>
+          </div>
+          <p className="mt-2 text-3xl">
+            {song ? (
+              <>
+                ♪ {song.title} <span className="text-zinc-400">· {song.artist}</span>
+              </>
+            ) : (
+              <span className="text-zinc-600">—</span>
+            )}
+          </p>
+        </div>
+
+        <aside className="flex w-[26rem] flex-col gap-8">
+          <div>
+            <h2 className="mb-3 text-xl uppercase tracking-widest text-zinc-400">Top mosh</h2>
+            <ol className="space-y-2">
+              {leaders.length === 0 && <li className="text-zinc-600">Încă nimeni în pit.</li>}
+              {leaders.map((l, i) => (
+                <li key={l.deviceId} className="flex items-baseline justify-between rounded-xl bg-zinc-900 px-4 py-3">
+                  <span className="text-2xl font-bold">
+                    {i + 1}. {l.nickname}
+                  </span>
+                  <span className="text-3xl font-black tabular-nums">{l.best}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="flex items-center gap-4">
+            <Qr path="/mosh" size={160} />
+            <p className="text-2xl font-bold leading-tight">
+              Scanează și
+              <br />
+              intră în pit
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      {!realtimeAvailable() && (
+        <p className="absolute bottom-3 left-8 text-sm text-yellow-400">Lipsesc cheile Supabase: ecranul nu primește scoruri.</p>
+      )}
+
+      {operator && (
+        <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
+          <p className="font-bold">Operator (tasta O)</p>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Melodia"
+            className="w-full rounded bg-zinc-800 p-2"
+          />
+          <input
+            value={artist}
+            onChange={(e) => setArtist(e.target.value)}
+            placeholder="Artistul"
+            className="w-full rounded bg-zinc-800 p-2"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => setNowPlaying({ artist: artist.trim(), title: title.trim(), startedAt: Date.now() })}
+              className="flex-1 rounded bg-fuchsia-600 p-2 font-bold"
+            >
+              Acum cântă
+            </button>
+            <button onClick={() => setNowPlaying(null)} className="rounded bg-zinc-700 p-2">
+              Oprește
+            </button>
+            <button onClick={resetBoard} className="rounded bg-zinc-700 p-2">
+              Reset top
+            </button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
