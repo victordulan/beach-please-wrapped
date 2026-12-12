@@ -43,3 +43,32 @@ export function hypeStep(state: HypeState, avg: number, now: number): { state: H
   if (!state.armed && avg < HYPE_REARM_BELOW) return { state: { ...state, armed: true }, fire: false };
   return { state, fire: false };
 }
+
+/** Mod vitrină (#20): după 20 s fără niciun telefon online, /stage arată QR-ul mare + topul zilei. */
+export const SHOWCASE_AFTER_MS = 20_000;
+
+/**
+ * quietSince = de când nu e niciun telefon online; manual = tasta V (null = automat);
+ * hadPhones = la pasul anterior era cel puțin un telefon; at = ultimul moment văzut.
+ */
+export type ShowcaseState = { quietSince: number | null; manual: boolean | null; hadPhones: boolean; at: number };
+export const INITIAL_SHOWCASE: ShowcaseState = { quietSince: null, manual: null, hadPhones: false, at: 0 };
+
+export function showcaseStep(s: ShowcaseState, online: number, now: number): ShowcaseState {
+  if (online > 0) {
+    // primul telefon care intră după liniște: înapoi la normal, chiar dacă vitrina era pornită cu V
+    const manual = s.hadPhones ? s.manual : null;
+    return { quietSince: null, manual, hadPhones: true, at: now };
+  }
+  return { ...s, quietSince: s.quietSince ?? now, hadPhones: false, at: now };
+}
+
+export const showcaseOn = (s: ShowcaseState): boolean =>
+  s.manual ?? (s.quietSince !== null && s.at - s.quietSince >= SHOWCASE_AFTER_MS);
+
+/** Tasta V: inversează ce se vede acum. Oprită manual, vitrina revine singură doar după alte 20 s de liniște. */
+export function toggleShowcase(s: ShowcaseState, now: number): ShowcaseState {
+  const cur = { ...s, at: now };
+  if (showcaseOn(cur)) return { ...cur, manual: null, quietSince: s.hadPhones ? null : now };
+  return { ...cur, manual: true };
+}
