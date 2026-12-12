@@ -1,0 +1,20 @@
+diff --git a/components/wrapped/StoryScreen.tsx b/components/wrapped/StoryScreen.tsx
+index f092b29..02f9ad9 100644
+--- a/components/wrapped/StoryScreen.tsx
++++ b/components/wrapped/StoryScreen.tsx
+@@ -2,6 +2,7 @@
+ 
+ // Story-ul final: player + Distribuie / Salvează / Presale / Trimite-l gașcii (Task 4 + Task 8).
+ import { useEffect, useMemo, useState } from "react";
++import { PrivacyLedgerLink } from "@/components/PrivacyLedger";
+ import RemotionStory from "@/components/story/RemotionStory";
+ import type { StoryExtras } from "@/components/story/remotion/scenes";
+ import SlideView from "@/components/story/SlideView";
+@@ -158,6 +159,7 @@ export default function StoryScreen({
+                 </button>
+               </div>
+             )}
++            {last && <PrivacyLedgerLink />}
+           </div>
+         );
+   };

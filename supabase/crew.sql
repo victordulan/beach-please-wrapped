@@ -1,5 +1,7 @@
 -- Crew: prieteni și grupuri fără cont (lib/crew.ts, lib/crewApi.ts, /crew).
 -- Se rulează o dată în Supabase → SQL Editor (proiectul „hackstage-wrapped”). Idempotent: se poate rula din nou.
+-- După el: hardening.sql (PASUL 1) pune limite pe IP la crew_create/crew_info și șterge crew-ul rămas fără membri
+-- la crew_leave. Dacă rulezi din nou fișierul ăsta, rulează după el și PASUL 1 (altfel revin funcțiile de aici).
 --
 -- Art. 9.5, păstrăm minimul:
 --   - un membru = o poreclă + payload-ul de statistici: seturi {slotId, minutes}, scor mosh, zile, ora ultimei

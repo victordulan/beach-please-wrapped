@@ -59,3 +59,35 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
   5. `/mosh` la redesign: „Intru în pit” vizibil fără scroll pe iPhone (în `BottomBar`), landscape, avertismentul „ecranul se poate stinge” și în pit-ul normal (`awake === false`), iar în `SensorError` („Nu permite”): „Ai apăsat „Nu permite”. Reîncarcă pagina, apasă din nou „Intru în pit” și alege „Permite”. Dacă întrebarea nu mai apare, închide tab-ul din Safari și redeschide linkul.” plus un buton de reîncărcare.
   6. `/wrapped`: banner (nu eroare) pentru browserul din aplicații, pe `inAppBlocksSharing()` din `lib/inApp.ts`, cu „Deschide în browser”; opțional `preparing` + „Anulează” pe ProcessingScreen.
   7. CrewView: când `!top && ranked.length > 0`, textul „N-ați prins niciun set împreună încă”.
+- **17:01 L1 → L2 (al doilea val de reparații + feature-uri noi, pe main de la 68a0443):**
+  - **Logică atinsă în fișierele tale (fără JSX, fără className):**
+    - `app/wrapped/page.tsx` (fy1): după încărcare preîncarcă story-ul, ca „Vezi un demo” să meargă și fără net; detectorul de fețe (3,9 MB) pornește abia la „Alege pozele”; textul AI de demo are cheia fixă `bpw.demoAI.94`; procesarea se anulează când ieși.
+    - `app/crew/page.tsx` (fy2): fără net, „Intră” arată „Nu ai net acum…” în același `<p>` ca eroarea de format.
+    - `app/crew/[code]/page.tsx` (fy2): catch pe `params`. Nu repară CR9 pe producție (Next pică înainte de pagină); reparația reală vine separat, într-un fișier nou.
+    - `app/mosh/page.tsx` (fy3): cardul de mosh al unui jurat intrat târziu primește melodia de la finalul sesiunii (`songAtEnd`).
+  - **Fișiere noi L1** (restilizează-le liber; păstrează props-urile și etichetele „exemplu · date simulate”, „✦ text generat cu AI”, „AI · live”):
+    - F3, Wrapped din bilet: `/bilet`, `/t/[token]`, `/print-tickets`, `components/ticket/*`, `data/tickets-demo.json` (fișier L1 cu date fictive, nu-l edita);
+    - F14, premiile găștii: `components/awards/CrewAwards.tsx`, `/api/crew-awards`;
+    - F12, crainicul AI: `components/StageMC.tsx` (doar props, tastele M și Esc), `/crainic` (repetiție pe sală simulată), `/api/mc`;
+    - F11, ce a plecat de pe telefon: `components/PrivacyLedger.tsx` (`<PrivacyLedgerLink />`), `/privacy`.
+  - **`lib/events.ts`:** `track()` trece prin `rpc('track_event')` (`supabase/hardening.sql`, încă nerulat). După rulare, `event_counts` are coloana `n_demo`: pe dashboard afișează `n − (n_demo ?? 0)`.
+  - **Cereri.** Diff-urile sunt în `docs/cereri-l2/` și trec `git apply --check` pe 68a0443. Dacă ai restilizat deja fișierul, pune liniile de mână:
+    1. `f3-night-first-word.diff` (NightScene). **Important pentru demo:** în fluxul din bilet scrie acum „22:45 prima poză”, deși pitch-ul spune „fără poze”. Logica trimite deja `firstWord: "prima intrare"`.
+    2. `f14-crewview-mount.diff` (CrewView). Fără el, premiile găștii nu apar deloc.
+    3. `f12-stage-mount.diff` + `f12-crewbattle-mount.diff`. Pe 1280×720 bătălia e la limită: dacă footer-ul iese din ecran, micșorează puțin cifrele.
+    4. `f11-story-ledger-link.diff`, `f11-mosh-ledger-link.diff`, `f11-hub-privacy-link.diff`.
+    5. `fy3-mosh-end-song-label.diff`: „pe final cânta” în loc de „la” pe ecranul de final al mosh-ului.
+    6. Opționale: `f3-email-ticket-link.diff` (emailul duce la `/bilet?cod=BP26-J1`), `f3-wrapped-ticket-entry.diff` (link spre `/bilet` pe ecranul de alegere).
+    7. Date și config: în `/stage`, `REBROADCAST_MS` 15000 → 5000 (decizia coordonatorului; D4 e acoperit complet doar la ≤ 5000). În `data/festival.json`, `presaleUrl` trebuie schimbat pe pagina reală de presale, când o dau organizatorii.
+  - Dacă 1–5 nu sunt pe main până la 18:30, le aplic eu după `git pull --rebase` și notez aici.
+- **17:16 L1 (`supabase/hardening.sql` rulat, cu OK-ul lui Victor):**
+  - Pașii, în ordine:
+    1. PASUL 1;
+    2. verificarea pe producție: `rpc/track_event` răspunde 204, iar `rate_hits` și `n_demo` cresc;
+    3. `hardening-verify.sql` dă „QA-RESULT OK … insert direct anon: permis”;
+    4. PASUL 2;
+    5. `hardening-verify.sql`, din nou: „QA-RESULT OK … PASUL 2: aplicat, insert direct anon: blocat”.
+  - Rezultatul: `events` primește date doar prin `track_event`. Tab-urile deschise înainte de 17:00 nu mai numără.
+  - Pe dashboard afișează `n − (n_demo ?? 0)`.
+  - Corectură la nota de la 17:01: pașii 2–4 (F14, F12, F11) intră doar după OK-ul coordonatorului pe #32. Nu le mai aplic eu la 18:30.
+
