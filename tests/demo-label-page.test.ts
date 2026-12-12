@@ -77,6 +77,20 @@ describe("app/wrapped/page.tsx duce eticheta demo-ului până la StoryScreen", (
       expect(f && callsTo(f, setter).length, `${name} pune slide-uri fără ${setter}(…)`).toBeGreaterThan(0);
     }
   });
+
+  it("capsula „Demo · date fictive” (design v2, fără footer în scene) vine din același steag, nu din ?demo", () => {
+    const onStory = (name: string) =>
+      all(sf, ts.isJsxAttribute).filter(
+        (a) => src(a.name) === name && ts.isJsxOpeningLikeElement(a.parent.parent) && src(a.parent.parent.tagName) === "StoryScreen",
+      );
+    const expr = (a: ts.JsxAttribute | undefined) =>
+      a?.initializer && ts.isJsxExpression(a.initializer) ? a.initializer.expression : undefined;
+    const demo = onStory("demo");
+    expect(demo, "<StoryScreen demo={steag}>").toHaveLength(1);
+    const festival = expr(onStory("festivalName")[0]);
+    expect(festival && ts.isConditionalExpression(festival)).toBe(true);
+    expect(src(expr(demo[0]))).toBe(src((festival as ts.ConditionalExpression).condition));
+  });
 });
 
 describe("app/qa/story/page.tsx (capturile de QA arată demo-ul ca juriul)", () => {

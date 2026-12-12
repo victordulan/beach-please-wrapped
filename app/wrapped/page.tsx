@@ -267,6 +267,7 @@ export default function WrappedPage() {
       <StoryScreen
         slideData={slides}
         festivalName={demoStory ? DEMO_FESTIVAL_LABEL : META.festivalName}
+        demo={demoStory}
         nextEdition={META.nextEdition}
         presaleUrl={META.presaleUrl}
         extras={extras}
