@@ -17,6 +17,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tt = JSON.parse(readFileSync(resolve(root, "data/bp2026-timetable.json"), "utf8"));
 const outPath = resolve(root, "data/demo-wrapped.json");
 const prev = JSON.parse(readFileSync(outPath, "utf8"));
+const brand = JSON.parse(readFileSync(resolve(root, "data/festival.json"), "utf8")); // numele: un singur loc
 
 // mulberry32: PRNG mic, determinist
 function rng(seed) {
@@ -81,9 +82,9 @@ const mainStageMinutes = sets.filter((s) => s.stageId === "main").reduce((a, s) 
 const demo = {
   _note:
     "Wrapped demo (date fictive) generat de scripts/gen-demo.mjs din programul real: 14 seturi diferite pe 5 zile. Numele stau doar în data/ (Art. 9.1).",
-  festivalName: prev.festivalName,
-  nextEdition: prev.nextEdition,
-  presaleUrl: prev.presaleUrl,
+  festivalName: brand.name,
+  nextEdition: brand.nextEdition,
+  presaleUrl: brand.presaleUrl,
   badges: ["5 din 5 zile"],
   stats: {
     photoCount: 312,

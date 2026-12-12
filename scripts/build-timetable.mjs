@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const csvPath = resolve(process.argv[2] ?? resolve(root, "../research/bp2026-program.csv"));
 const setlistSrc = JSON.parse(readFileSync(resolve(root, "scripts/setlists-src.json"), "utf8"));
+// numele festivalului vine dintr-un singur loc: data/festival.json
+const brand = JSON.parse(readFileSync(resolve(root, "data/festival.json"), "utf8"));
 
 const OFFSET = "+03:00";
 const STAGES = [
@@ -92,7 +94,7 @@ for (const s of setlistSrc) {
 
 const festival = {
   id: "bp2026",
-  name: "Beach, Please! 2026",
+  name: `${brand.name} ${brand.edition}`,
   windowStart: "2026-07-08T12:00:00+03:00",
   windowEnd: "2026-07-13T08:00:00+03:00",
   timezoneOffset: OFFSET,

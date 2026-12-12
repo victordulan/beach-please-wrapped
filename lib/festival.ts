@@ -1,9 +1,13 @@
 // Configul festivalului. Numele vin doar din data/ (Art. 9.1): pentru „Demo Fest” se schimbă JSON-ul.
 
+import brand from "@/data/festival.json";
 import timetable from "@/data/bp2026-timetable.json";
 import type { FestivalConfig, Stage } from "@/lib/types";
 
-export const FESTIVAL = timetable.festival as FestivalConfig;
+/** Numele, ediția, presale-ul: un singur loc, data/festival.json. */
+export const FESTIVAL_BRAND = { name: brand.name, edition: brand.edition, nextEdition: brand.nextEdition, presaleUrl: brand.presaleUrl };
+
+export const FESTIVAL = { ...(timetable.festival as FestivalConfig), name: `${brand.name} ${brand.edition}` };
 
 export const OFFSET_MS = 3 * 60 * 60 * 1000; // Europe/Bucharest în iulie = UTC+03:00
 

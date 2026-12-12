@@ -1,0 +1,7 @@
+{
+  "_note": "Singurul loc cu numele festivalului (Art. 9.1). Pentru „Demo Fest”: schimbi aici, apoi rulezi scripts/build-timetable.mjs și scripts/gen-demo.mjs.",
+  "name": "Beach, Please!",
+  "edition": "2026",
+  "nextEdition": "2027",
+  "presaleUrl": "https://beach-please.ro"
+}
