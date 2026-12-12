@@ -8,6 +8,7 @@ import {
   briefInput,
   confidenceOf,
   createPoller,
+  currentSet,
   fillSongRefs,
   loadSongHeat,
   parseAggRows,
@@ -267,6 +268,17 @@ describe("agregatele din view (song_heat_agg)", () => {
     const copy = JSON.stringify(order);
     expect(rankSongs(order).map((s) => s.idx)).toEqual([2, 3, 1]);
     expect(JSON.stringify(order)).toBe(copy);
+  });
+
+  it("currentSet: piesele artistului care a început ultima piesă (raportul e pe un singur set)", () => {
+    const a = agg(1, { key: "artist unu|p1", artist: "Artist Unu" });
+    const b = agg(2, { key: "artist doi|p2", artist: "Artist Doi" });
+    const c = agg(3, { key: "artist unu|p3", artist: "Artist Unu" });
+    expect(currentSet([c, b, a]).map((s) => s.key)).toEqual(["artist unu|p3", "artist unu|p1"]);
+    expect(currentSet([a, b]).map((s) => s.key)).toEqual(["artist doi|p2"]);
+    const noArtist = [agg(4, { key: "|p4", artist: "" }), agg(5, { key: "|p5", artist: "" })];
+    expect(currentSet(noArtist)).toHaveLength(2);
+    expect(currentSet([])).toEqual([]);
   });
 
   it("confidenceOf și realEnough (cardurile simulate apar sub 3 piese cu ≥ 2 telefoane)", () => {

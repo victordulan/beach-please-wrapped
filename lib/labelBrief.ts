@@ -153,6 +153,19 @@ export function playOrder(rows: readonly SongHeatAgg[]): OrderedSong[] {
     .map((s, i) => ({ ...s, idx: i + 1 }));
 }
 
+const artistPart = (key: string) => key.slice(0, Math.max(0, key.indexOf("|")));
+
+/**
+ * Raportul e pe un singur set („mută #2 spre final” n-are sens între artiști): piesele artistului care a început
+ * ultima piesă, după partea de artist din cheie (normalizată pe telefon). Ordinea din listă rămâne.
+ */
+export function currentSet(rows: readonly SongHeatAgg[]): SongHeatAgg[] {
+  if (!rows.length) return [];
+  const latest = rows.reduce((a, b) => (b.firstAt > a.firstAt ? b : a));
+  const who = artistPart(latest.key);
+  return rows.filter((r) => artistPart(r.key) === who);
+}
+
 /** Clasamentul: media, apoi câte telefoane, apoi ordinea din set. Nu modifică lista primită. */
 export function rankSongs(order: readonly OrderedSong[]): OrderedSong[] {
   return [...order].sort((a, b) => b.avg - a.avg || b.phones - a.phones || a.idx - b.idx);
