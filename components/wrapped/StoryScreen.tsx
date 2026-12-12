@@ -42,7 +42,14 @@ export default function StoryScreen({
   useEffect(() => {
     let alive = true;
     setBuilt(false); // eslint-disable-line react-hooks/set-state-in-effect
-    buildStoryFiles(slideData, `Wrapped · ${festivalName}`)
+    // #24: PNG-urile (canvas) se desenează după ce intră primul slide, nu peste animația lui:
+    // pe un Android mediu, desenul ținea firul principal ocupat 150–300 ms exact la intro.
+    const idle = (cb: () => void) => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout: 2500 });
+      else setTimeout(cb, 300); // Safari: fără requestIdleCallback
+    };
+    new Promise<void>((r) => window.setTimeout(() => idle(() => r()), 1200))
+      .then(() => (alive ? buildStoryFiles(slideData, `Wrapped · ${festivalName}`) : []))
       .then((f) => {
         if (!alive) return;
         setFiles(f);
