@@ -30,9 +30,23 @@ export function preloadFaceDetector(): void {
   void loadFaceDetector();
 }
 
-/** Ca loadFaceDetector, dar nu așteaptă mai mult de `ms`: dacă nu e gata, fluxul merge fără fețe. */
-export function faceDetectorWithin(ms = LOAD_TIMEOUT_MS): Promise<FaceDetector | null> {
-  return Promise.race([loadFaceDetector(), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+let loaded: FaceDetector | null | undefined; // undefined = încă se încarcă
+let gaveUpAt = 0; // după un timeout, nu mai așteptăm la fiecare poză (doar verificăm dacă între timp a venit)
+
+/**
+ * Ca loadFaceDetector, dar așteaptă cel mult `ms`, și o singură dată: după un timeout, următoarele
+ * apeluri întorc imediat (null sau detectorul, dacă a apucat să se încarce). Fluxul nu se blochează.
+ */
+export async function faceDetectorWithin(ms = LOAD_TIMEOUT_MS): Promise<FaceDetector | null> {
+  const p = loadFaceDetector();
+  if (loaded !== undefined) return loaded;
+  if (gaveUpAt) return null;
+  const r = await Promise.race([p, new Promise<"timeout">((res) => setTimeout(() => res("timeout"), ms))]);
+  if (r === "timeout") {
+    gaveUpAt = Date.now();
+    return null;
+  }
+  return r;
 }
 
 /** Detectorul se încarcă o singură dată. null = nu merge pe telefonul ăsta (fețele rămân `null`). */
@@ -42,14 +56,15 @@ export function loadFaceDetector(): Promise<FaceDetector | null> {
       try {
         const { FilesetResolver, FaceDetector } = await import("@mediapipe/tasks-vision");
         const vision = await FilesetResolver.forVisionTasks(WASM);
-        return await FaceDetector.createFromOptions(vision, {
+        loaded = await FaceDetector.createFromOptions(vision, {
           baseOptions: { modelAssetPath: MODEL, delegate: "CPU" },
           runningMode: "IMAGE",
           minDetectionConfidence: 0.3,
         });
       } catch {
-        return null;
+        loaded = null;
       }
+      return loaded;
     })();
   }
   return detectorP;
