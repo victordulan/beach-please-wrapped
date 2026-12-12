@@ -1,0 +1,432 @@
+// F12, crainicul de pe proiector: o replică scurtă când se întâmplă ceva în sală (record, hype, lider nou,
+// melodie nouă, depășire, egalitate, invitație, pauză de respirat).
+//
+// Pur: fără React, fără Date.now, fără fetch (ceasul se injectează), ca să fie testat complet.
+//
+// Cum nu așteaptă niciodată după Claude: AI-ul scrie ȘABLOANE dinainte (un „deck” local), iar la eveniment ecranul
+// ia unul pe loc. Dacă deck-ul e gol, ia o replică scrisă de oameni (FALLBACK_LINES).
+// Cum nu inventează nimic: un șablon cu orice cifră e respins; cifrele și numele vin doar din locurile libere
+// ({online}, {avg}, {lider}...), completate local din datele reale. Numele nu pleacă niciodată la AI (Art. 9.5).
+import { cleanNickname } from "@/lib/nickname";
+
+export type MCVenue = "stage" | "battle";
+export type MCKind = "hype" | "record" | "leader" | "overtake" | "close" | "song" | "cta" | "care";
+/** „care” (siguranța publicului) nu e aici: îl scriu mereu oameni. */
+export const AI_KINDS = ["hype", "record", "leader", "overtake", "close", "song", "cta"] as const;
+export type AIKind = (typeof AI_KINDS)[number];
+export const MOODS = ["hype", "funny", "calm"] as const;
+export type MCMood = (typeof MOODS)[number];
+export type MCMode = "auto" | "regie" | "off";
+export const PLACEHOLDERS = ["online", "avg", "max", "record", "scor", "gap", "lider", "melodia"] as const;
+export const VENUE_KINDS: Record<MCVenue, AIKind[]> = {
+  stage: ["hype", "record", "leader", "song", "cta"],
+  battle: ["overtake", "close", "record", "leader", "cta"],
+};
+export const PRIORITY: Record<MCKind, number> = { care: 5, record: 4, hype: 4, overtake: 3, leader: 3, song: 2, close: 2, cta: 1 };
+const ORDER: MCKind[] = ["care", "record", "hype", "overtake", "leader", "song", "close", "cta"];
+
+export const MIN_GAP_MS = 6000;
+export const COOLDOWN_MS = 25_000;
+export const SHOW_MS = 9000;
+export const RECORD_MIN = 40;
+export const RECORD_STEP = 5;
+export const RECORD_SETTLE_MS = 1500;
+export const LEADER_MIN = 50;
+export const CLOSE_MIN = 30;
+export const CLOSE_MAX_GAP = 3;
+export const CARE_AVG = 70;
+export const CARE_AFTER_MS = 45_000;
+export const CARE_EVERY_MS = 120_000;
+export const CTA_QUIET_MS = 30_000;
+export const CTA_MAX_ONLINE = 3;
+export const MAX_LINE = 72;
+/** Un apel la /api/mc cel mult o dată la 30 s pe proiector (~2/min), plus butonul din panou. */
+export const FETCH_EVERY_MS = 30_000;
+export const FETCH_FAIL_MS = 60_000;
+export const MAX_FETCHES = 120;
+export const DECK_MAX = 40;
+export const DECK_LOW = 2;
+export const RECENT_N = 3;
+const NAME_MAX = 20;
+const SONG_MAX = 24;
+
+export type MCPerson = { id: string; name: string; score: number };
+export type MCInput = {
+  venue: MCVenue;
+  online: number;
+  avg: number;
+  max: number;
+  record: number;
+  hypeAt: number;
+  leader: MCPerson | null;
+  runnerUp: MCPerson | null;
+  song: { key: number; title: string } | null;
+  crews: number;
+};
+
+export type MCClock = {
+  lastSpokeAt: number;
+  lastAnnouncedRecord: number;
+  recordSeen: number;
+  recordAt: number;
+  leaderId: string | null;
+  songKey: number | null;
+  hypeAt: number;
+  hotSince: number | null;
+  lastCareAt: number;
+  closeArmed: boolean;
+};
+export const INITIAL_CLOCK: MCClock = {
+  lastSpokeAt: -Infinity,
+  lastAnnouncedRecord: 0,
+  recordSeen: 0,
+  recordAt: 0,
+  leaderId: null,
+  songKey: null,
+  hypeAt: 0,
+  hotSince: null,
+  lastCareAt: -Infinity,
+  closeArmed: true,
+};
+
+/** Actualizează urmăritorii la fiecare tick și întoarce evenimentul cu prioritatea cea mai mare. */
+export function detectEvent(c: MCClock, i: MCInput, now: number): { clock: MCClock; event: MCKind | null } {
+  const next: MCClock = { ...c };
+  const fired = new Set<MCKind>();
+
+  if (i.hypeAt > c.hypeAt) {
+    next.hypeAt = i.hypeAt;
+    fired.add("hype");
+  }
+
+  // recordul doar crește; dacă scade, operatorul a dat reset (O pe /stage): o luăm de la capăt
+  if (i.record < c.recordSeen) {
+    next.recordSeen = i.record;
+    next.recordAt = now;
+    next.lastAnnouncedRecord = 0;
+  } else if (i.record > c.recordSeen) {
+    next.recordSeen = i.record;
+    next.recordAt = now;
+  }
+  if (next.recordSeen >= RECORD_MIN && next.recordSeen >= c.lastAnnouncedRecord + RECORD_STEP && now - next.recordAt >= RECORD_SETTLE_MS) {
+    fired.add("record");
+  }
+
+  if (i.leader && i.leader.id !== c.leaderId) {
+    next.leaderId = i.leader.id;
+    if (i.leader.score >= LEADER_MIN) fired.add(i.runnerUp && c.leaderId !== null ? "overtake" : "leader");
+  }
+
+  const songKey = i.song?.key ?? null;
+  if (songKey !== c.songKey) {
+    next.songKey = songKey;
+    if (songKey !== null) fired.add("song");
+  }
+
+  if (i.leader && i.runnerUp) {
+    const gap = Math.abs(i.leader.score - i.runnerUp.score);
+    if (gap > CLOSE_MAX_GAP) next.closeArmed = true;
+    else if (next.closeArmed && gap >= 1 && Math.min(i.leader.score, i.runnerUp.score) >= CLOSE_MIN) {
+      next.closeArmed = false;
+      fired.add("close");
+    }
+  }
+
+  if (i.avg >= CARE_AVG) next.hotSince = c.hotSince ?? now;
+  else next.hotSince = null;
+  if (next.hotSince !== null && now - next.hotSince >= CARE_AFTER_MS && now - c.lastCareAt >= CARE_EVERY_MS) fired.add("care");
+
+  if (i.online <= CTA_MAX_ONLINE && now - c.lastSpokeAt >= CTA_QUIET_MS) fired.add("cta");
+
+  return { clock: next, event: ORDER.find((k) => fired.has(k)) ?? null };
+}
+
+/** 6 s între replici, mereu; evenimentele mari (record, hype, care) sar peste pauza de 25 s. */
+export function shouldSpeak(c: MCClock, kind: MCKind, now: number): boolean {
+  const since = now - c.lastSpokeAt;
+  if (since < MIN_GAP_MS) return false;
+  return PRIORITY[kind] >= 4 || since >= COOLDOWN_MS;
+}
+
+export function markSpoke(c: MCClock, kind: MCKind, i: MCInput, now: number): MCClock {
+  return {
+    ...c,
+    lastSpokeAt: now,
+    ...(kind === "record" ? { lastAnnouncedRecord: Math.max(i.record, c.recordSeen) } : {}),
+    ...(kind === "care" ? { lastCareAt: now } : {}),
+  };
+}
+
+export type FillValues = {
+  online: number;
+  avg: number;
+  max: number;
+  record: number;
+  scor: number | null;
+  gap: number | null;
+  lider: string | null;
+  melodia: string | null;
+};
+
+export function valuesFrom(i: MCInput): FillValues {
+  return {
+    online: i.online,
+    avg: i.avg,
+    max: i.max,
+    record: i.record,
+    scor: i.leader?.score ?? null,
+    gap: i.leader && i.runnerUp ? Math.abs(i.leader.score - i.runnerUp.score) : null,
+    lider: i.leader?.name ?? null,
+    melodia: i.song?.title ?? null,
+  };
+}
+
+/** „de” de la 20 în sus, când ultimele două cifre fac 0 sau ≥ 20 (ca pe /stage). */
+export function phonesPhrase(n: number): string {
+  if (n === 1) return "1 telefon";
+  const r = n % 100;
+  return `${n} ${n >= 20 && (r === 0 || r >= 20) ? "de " : ""}telefoane`;
+}
+
+const PH = /\{([^{}]*)\}/g;
+
+/** Completează locurile libere din datele reale. null dacă unul nu se poate completa cinstit. */
+export function fillTemplate(tpl: string, v: FillValues): string | null {
+  let failed = false;
+  const out = tpl.replace(PH, (_, raw: string) => {
+    const k = raw.toLowerCase();
+    const num = (n: number | null) => (n !== null && Number.isFinite(n) && Math.round(n) >= 1 ? String(Math.round(n)) : null);
+    let s: string | null = null;
+    if (k === "online") s = v.online >= 2 ? phonesPhrase(Math.round(v.online)) : null;
+    else if (k === "avg" || k === "max" || k === "record" || k === "scor" || k === "gap") s = num(v[k]);
+    else if (k === "lider") {
+      const name = v.lider?.trim() ?? "";
+      const clean = name ? cleanNickname(name, NAME_MAX) : "Anonim";
+      s = clean === "Anonim" || name === "Crew fără nume" ? null : clean;
+    } else if (k === "melodia") {
+      const t = v.melodia?.trim() ?? "";
+      s = t ? (t.length > SONG_MAX ? t.slice(0, SONG_MAX) + "…" : t) : null;
+    }
+    if (s === null) failed = true;
+    return s ?? "";
+  });
+  return failed ? null : out;
+}
+
+/** Regula de ton a echipei: fără „!”. „Hai!!” → „Hai.”, „Record!,” → „Record,”. */
+export function tidyTemplate(tpl: string): string {
+  return tpl
+    .replace(/!+(?=\s*[,.;:?])/g, "")
+    .replace(/!+/g, ".")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type Invalid = "length" | "digits" | "placeholder" | "link" | "topic" | "vulgar" | "name";
+
+export function normalizeText(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9{}]+/g, " ")
+    .trim();
+}
+
+// Rădăcini căutate la început de cuvânt (normalizat): „bere” prinde „berea”, nu „libere”.
+// Cele cu spațiu sunt expresii întregi („bate l” = „bate-l”).
+const TOPIC_BANNED = [
+  "alcool", "bere", "vodc", "tequila", "shot", "beat", "beti", "bautur", "drog", "iarba", "joint", "tigar", "vape",
+  "sange", "mort", "moarte", "omor", "sinucid", "imping", "impins", "calca", "lovi", "bataie", "bate l", "rani",
+  "accident", "ambulant", "sex", "nud", "politic", "religi", "umeri", "urcati pe scena",
+];
+
+const SAFE_WORDS = new Set(["pornit", "pornim", "pornita", "pornite"]);
+
+const WORST: Record<(typeof PLACEHOLDERS)[number], string> = {
+  online: "999 de telefoane",
+  avg: "100",
+  max: "100",
+  record: "100",
+  scor: "100",
+  gap: "100",
+  lider: "x".repeat(NAME_MAX),
+  melodia: "x".repeat(SONG_MAX + 1),
+};
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Filtrul comun server + client. În ordine: locuri libere, lungime, cifre, link-uri, teme, vulgar, nume. */
+export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[] = []): { ok: true } | { ok: false; reason: Invalid } {
+  const bad = (reason: Invalid) => ({ ok: false as const, reason });
+  const t = tpl.trim();
+
+  for (const [, k] of t.matchAll(PH)) {
+    if (!(PLACEHOLDERS as readonly string[]).includes(k)) return bad("placeholder");
+    if (k === "melodia" && kind !== "song") return bad("placeholder");
+  }
+  const bare = t.replace(PH, " ");
+  if (/[{}]/.test(bare)) return bad("placeholder");
+
+  const worst = t.replace(PH, (_, k: (typeof PLACEHOLDERS)[number]) => WORST[k]);
+  if (t.length < 8 || worst.length > MAX_LINE) return bad("length");
+
+  if (/[0-9]/.test(bare)) return bad("digits");
+
+  const low = bare.toLowerCase();
+  if (low.includes("@") || low.includes("#") || low.includes("http") || low.includes("www.")) return bad("link");
+
+  const norm = ` ${normalizeText(bare)} `;
+  if (TOPIC_BANNED.some((r) => (r.includes(" ") ? norm.includes(` ${r} `) : norm.includes(` ${r}`)))) return bad("topic");
+
+  // filtrul de nickname-uri e făcut pentru nume scurte: „pornit” (porn + 2 litere) ar ieși vulgar
+  const forVulgar = bare.split(/\s+/).filter((w) => !SAFE_WORDS.has(normalizeText(w))).join(" ");
+  if (cleanNickname(forVulgar, 200) === "Anonim") return bad("vulgar");
+
+  for (const n of bannedNames) {
+    const nn = normalizeText(n);
+    if (nn.length >= 3 && new RegExp(`(^| )${escapeRe(nn)}( |$)`).test(norm.trim())) return bad("name");
+  }
+  return { ok: true };
+}
+
+/** Scrise de oameni. Acoperă orice moment: fără cheie API, la timeout sau refuz, crainicul tot vorbește. */
+export const FALLBACK_LINES: Record<MCKind, string[]> = {
+  hype: ["Toată sala sare. Media e {avg}.", "Asta da energie: {online} în pit.", "Pământul se mișcă. Media sălii: {avg}.", "Nu vă opriți acum. {avg} și urcă."],
+  record: ["Record nou al serii: {record}.", "Recordul a căzut. Acum e {record}.", "{record}. Cine îl mai bate în seara asta?", "Istorie: sala a urcat la {record}."],
+  leader: ["{lider} e pe primul loc, cu {scor}.", "Avem un nou lider: {lider}, {scor}.", "{lider} conduce pit-ul. Cine vine după?"],
+  overtake: ["{lider} trece în față.", "Răsturnare: {lider} preia conducerea.", "Schimbare la vârf: {lider} conduce."],
+  close: ["Diferență de {gap}. Totul se joacă acum.", "Doar {gap} puncte între primele două crew-uri.", "Umăr la umăr. Diferența e {gap}."],
+  song: ["{melodia} a pornit. Arătați-ne ce puteți.", "La {melodia} se sare, nu se stă.", "{melodia}: test de energie pentru toată sala."],
+  cta: ["Scanează codul QR și intră în pit.", "{online} în pit. Mai e loc. Scanează codul QR.", "Telefonul în buzunar, codul QR pe ecran. Hai.", "Fă-ți crew-ul și adu-ți gașca în pit."],
+  care: ["Pauză de respirat. Verificați-vă vecinii.", "Apă, aer, un pas înapoi. Apoi continuăm.", "Dacă cineva cade, îl ridicăm. Așa e în pit."],
+};
+
+export type DeckStatus = "pending" | "ok" | "used" | "rejected";
+export type DeckLine = { id: string; kind: AIKind; tpl: string; mood: MCMood; status: DeckStatus; at: number; approved?: boolean };
+
+export function addAILines(deck: DeckLine[], lines: { kind: AIKind; tpl: string; mood: MCMood }[], mode: MCMode, now: number): DeckLine[] {
+  const seen = new Set(deck.map((d) => normalizeText(d.tpl)));
+  const added: DeckLine[] = [];
+  lines.forEach((l, k) => {
+    const key = normalizeText(l.tpl);
+    if (seen.has(key)) return;
+    seen.add(key);
+    added.push({ id: `${now}-${k}`, kind: l.kind, tpl: l.tpl.trim(), mood: l.mood, status: mode === "regie" ? "pending" : "ok", at: now });
+  });
+  let out = [...deck, ...added];
+  while (out.length > DECK_MAX) {
+    const spent = out.findIndex((d) => d.status === "used" || d.status === "rejected");
+    out = out.filter((_, j) => j !== (spent >= 0 ? spent : 0));
+  }
+  return out;
+}
+
+export function setStatus(deck: DeckLine[], id: string, s: "ok" | "rejected"): DeckLine[] {
+  return deck.map((d) => (d.id === id ? { ...d, status: s, approved: s === "ok" } : d));
+}
+
+export function needKinds(deck: DeckLine[], venue: MCVenue): AIKind[] {
+  return VENUE_KINDS[venue].filter((k) => deck.filter((d) => d.kind === k && d.status === "ok").length < DECK_LOW);
+}
+
+export type Spoken = { text: string; tpl: string; kind: MCKind; source: "ai" | "local"; approved: boolean; at: number };
+
+/** Prima replică locală care nu s-a spus de curând; dacă toate s-au spus, cea spusă cel mai demult. */
+export function pickLocal(kind: MCKind, v: FillValues, recentTpls: string[]): { text: string; tpl: string } | null {
+  const fillable = FALLBACK_LINES[kind].map((tpl) => ({ tpl, text: fillTemplate(tpl, v) })).filter((x): x is { tpl: string; text: string } => x.text !== null);
+  if (!fillable.length) return null;
+  const fresh = fillable.find((x) => !recentTpls.includes(x.tpl));
+  if (fresh) return fresh;
+  return [...fillable].sort((a, b) => recentTpls.lastIndexOf(a.tpl) - recentTpls.lastIndexOf(b.tpl))[0];
+}
+
+export function pickLine(
+  deck: DeckLine[],
+  kind: MCKind,
+  v: FillValues,
+  recentTpls: string[],
+  mode: MCMode,
+  now: number,
+): { deck: DeckLine[]; spoken: Spoken } | null {
+  if (kind !== "care") {
+    for (const d of [...deck].sort((a, b) => a.at - b.at)) {
+      if (d.kind !== kind || d.status !== "ok" || recentTpls.includes(d.tpl)) continue;
+      if (mode === "regie" && !d.approved) continue; // în regie, pe ecran ajung doar replicile aprobate de om
+      const text = fillTemplate(d.tpl, v);
+      if (text === null) continue;
+      return {
+        deck: deck.map((x) => (x.id === d.id ? { ...x, status: "used" } : x)),
+        spoken: { text, tpl: d.tpl, kind, source: "ai", approved: mode === "regie", at: now },
+      };
+    }
+  }
+  const local = pickLocal(kind, v, recentTpls);
+  return local ? { deck, spoken: { ...local, kind, source: "local", approved: false, at: now } } : null;
+}
+
+/** Ce pleacă la AI: doar cifre întregi, plafonate. Fără nume, id-uri sau titluri (Art. 9.5 / 9.1). */
+export type MCSnapshot = { online: number; avg: number; max: number; record: number; trend: number; leaderScore: number | null; hasSong: boolean; crews: number; gap: number | null };
+
+const clampInt = (n: number, lo: number, hi: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : lo);
+
+export function toSnapshot(i: MCInput, trend: number): MCSnapshot {
+  return {
+    online: clampInt(i.online, 0, 10_000),
+    avg: clampInt(i.avg, 0, 100),
+    max: clampInt(i.max, 0, 100),
+    record: clampInt(i.record, 0, 100),
+    trend: clampInt(trend, -100, 100),
+    leaderScore: i.leader ? clampInt(i.leader.score, 0, 100) : null,
+    hasSong: i.song !== null,
+    crews: clampInt(i.crews, 0, 100),
+    gap: i.leader && i.runnerUp ? clampInt(Math.abs(i.leader.score - i.runnerUp.score), 0, 100) : null,
+  };
+}
+
+/** Corpul exact al cererii către /api/mc: venue, cifre, tipuri, runda. Nimic altceva. */
+export function buildRequest(i: MCInput, trend: number, kinds: AIKind[], round: number) {
+  return { venue: i.venue, snapshot: toSnapshot(i, trend), kinds: kinds.slice(0, 5), round: clampInt(round, 0, 100_000) };
+}
+
+export type Sample = { t: number; v: number };
+export function pushSample(buf: Sample[], t: number, v: number, keepMs = 12_000): Sample[] {
+  return [...buf.filter((s) => s.t >= t - keepMs), { t, v }];
+}
+
+export function trendOf(buf: Sample[], now: number, windowMs = 10_000): number {
+  if (buf.length < 2) return 0;
+  const first = buf.find((s) => s.t >= now - windowMs);
+  const last = buf[buf.length - 1];
+  return first ? Math.round(last.v - first.v) : 0;
+}
+
+export type FetchState = { lastAt: number; blockedUntil: number; count: number; inFlight: boolean; round: number };
+export const INITIAL_FETCH: FetchState = { lastAt: -Infinity, blockedUntil: 0, count: 0, inFlight: false, round: 0 };
+
+export function shouldFetch(
+  s: FetchState,
+  ctx: { mode: MCMode; active: boolean; visible: boolean; need: AIKind[]; force?: boolean },
+  now: number,
+): boolean {
+  if (ctx.mode === "off" || !ctx.visible || s.inFlight || s.count >= MAX_FETCHES || now < s.blockedUntil) return false;
+  if (ctx.force) return true;
+  return ctx.active && ctx.need.length > 0 && now - s.lastAt >= FETCH_EVERY_MS;
+}
+
+export function afterFetch(s: FetchState, r: { ok: true } | { ok: false; retryAfterMs?: number }, now: number): FetchState {
+  return {
+    lastAt: now,
+    blockedUntil: r.ok ? s.blockedUntil : now + Math.max(r.retryAfterMs ?? 0, FETCH_FAIL_MS),
+    count: s.count + 1,
+    inFlight: false,
+    round: s.round + 1,
+  };
+}
+
+const MODES: MCMode[] = ["auto", "regie", "off"];
+export function readMode(search: string, stored: string | null): MCMode {
+  const q = new URLSearchParams(search).get("mc");
+  if (q && (MODES as string[]).includes(q)) return q as MCMode;
+  return stored && (MODES as string[]).includes(stored) ? (stored as MCMode) : "auto";
+}
