@@ -390,7 +390,7 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
         <Eyebrow>Membri · {data.members.length}</Eyebrow>
         <Card>
           {members.map((m, i) => (
-            <Row key={`${m.nickname}-${i}`} title={who(m)} badge={m.isMe ? "tu" : undefined}>
+            <Row key={`${m.nickname}-${i}`} title={m.nickname} badge={m.isMe && m.nickname !== "Tu" ? "tu" : undefined}>
               {m.payload
                 ? [m.payload.persona && PERSONAS[m.payload.persona].name, plural(m.payload.daysPresent, "zi", "zile")]
                     .filter(Boolean)
