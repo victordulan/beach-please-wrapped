@@ -56,7 +56,7 @@ export default function LineupPicker({
                   key={s.id}
                   onClick={() => onToggle(s)}
                   aria-pressed={on}
-                  className="press flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left active:bg-white/[0.04]"
+                  className="press flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left [contain-intrinsic-size:auto_60px] [content-visibility:auto] active:bg-white/[0.04]"
                 >
                   <span
                     className={`w-[52px] shrink-0 text-[22px] leading-none font-black tabular-nums ${on ? "text-[#FD7FD2]" : "text-white/48"}`}
