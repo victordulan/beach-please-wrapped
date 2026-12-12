@@ -8,7 +8,7 @@ import { downscaleToJpegBase64 } from "@/lib/media/downscale";
 import { pickCollage, summarizeSignals } from "@/lib/media/signalsPure";
 import { buildSlides } from "@/lib/slides";
 import type { CapturedMedia, MoshPeak, PersonaId, PhotoSignals, SetMatch, SlideData, WrappedStats } from "@/lib/types";
-import { type Badge, badgesFor, sample } from "@/lib/wrapped/flow";
+import { type Badge, badgesFor, sample, withDayRange } from "@/lib/wrapped/flow";
 
 const BADGES = badgesData as Badge[];
 const AI_WAIT_TEXT_MS = 9000;
@@ -50,7 +50,7 @@ async function imagesForAI(candidates: CapturedMedia[], onStatus?: (s: string) =
 }
 
 export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
-  const stats = inp.buildWrappedStats(inp.media, inp.matches, inp.peaks);
+  const stats = withDayRange(inp.buildWrappedStats(inp.media, inp.matches, inp.peaks), inp.inWindowMedia);
   const sig = summarizeSignals(inp.signals);
   const localPersona = personaFromStats(stats, sig);
   const photos = inp.inWindowMedia.filter((m) => m.kind === "photo");

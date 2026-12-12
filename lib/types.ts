@@ -76,7 +76,7 @@ export type WrappedStats = {
   latestShot: ShotLabel | null;
   earliestShot: ShotLabel | null;
   goldenHourCount: number;
-  longestDay: { day: number; hours: number } | null;
+  longestDay: { day: number; hours: number; firstAt?: Date; lastAt?: Date } | null; // firstAt/lastAt: L1, opționale (bara zilei din story)
   topMosh: MoshPeak | null;
 };
 

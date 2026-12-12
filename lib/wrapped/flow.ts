@@ -1,6 +1,7 @@
 // Orchestratorul fluxului Wrapped (Task 4 + legarea Task 5 și 7).
 // Primește funcțiile ca parametri: citirea orei și statisticile vin de la laptopul 2 (Task 3),
 // semnalele și mosh-ul din clipuri de la laptopul 1. Totul rulează pe telefon, fișier cu fișier.
+import { festivalDay } from "@/lib/festival";
 import type { CapturedMedia, MoshPeak, PhotoSignals, SetMatch, SetSlot, WrappedStats } from "@/lib/types";
 
 export type PipelineDeps = {
@@ -137,4 +138,15 @@ export function badgesFor(media: CapturedMedia[], badges: Badge[]): string[] {
       return media.some((m) => m.capturedAt && m.capturedAt.getTime() >= s && m.capturedAt.getTime() <= e);
     })
     .map((b) => b.title);
+}
+
+/** Prima și ultima poză din cea mai lungă zi (pentru bara zilei). Nu amestecă zilele între ele. */
+export function withDayRange(stats: WrappedStats, media: CapturedMedia[]): WrappedStats {
+  const d = stats.longestDay;
+  if (!d) return stats;
+  const ts = media
+    .filter((m) => m.capturedAt && festivalDay(m.capturedAt) === d.day)
+    .map((m) => m.capturedAt!.getTime());
+  if (!ts.length) return stats;
+  return { ...stats, longestDay: { ...d, firstAt: new Date(Math.min(...ts)), lastAt: new Date(Math.max(...ts)) } };
 }

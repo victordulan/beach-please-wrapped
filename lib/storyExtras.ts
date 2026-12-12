@@ -20,9 +20,10 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     .slice(0, 14);
 
   let day: StoryExtras["day"];
-  if (s.longestDay && s.latestShot) {
-    const lastH = hours(new Date(s.latestShot.at));
-    const firstH = (festSort(lastH) - s.longestDay.hours + 24) % 24;
+  if (s.longestDay && (s.longestDay.lastAt || s.latestShot)) {
+    // cu firstAt/lastAt (fluxul real): orele exacte ale celei mai lungi zile; altfel (demo) estimăm din ultima poză
+    const lastH = hours(new Date(s.longestDay.lastAt ?? s.latestShot!.at));
+    const firstH = s.longestDay.firstAt ? hours(new Date(s.longestDay.firstAt)) : (festSort(lastH) - s.longestDay.hours + 24) % 24;
     const lab = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
     day = { label: `Ziua ${s.longestDay.day}`, firstH, lastH, first: lab(firstH), last: lab(lastH) };
   }

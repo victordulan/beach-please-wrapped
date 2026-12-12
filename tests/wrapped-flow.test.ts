@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdits, badgesFor, matchFromSlot, runPipeline, type PipelineDeps } from "@/lib/wrapped/flow";
+import { applyEdits, badgesFor, matchFromSlot, runPipeline, withDayRange, type PipelineDeps } from "@/lib/wrapped/flow";
 import type { CapturedMedia, SetMatch, SetSlot, WrappedStats } from "@/lib/types";
 
 const slot = (id: string, start: string, end: string, artist = id): SetSlot => ({
@@ -80,5 +80,27 @@ describe("runPipeline", () => {
     const bad = { ...deps, readCapturedAt: async (f: File) => (f.name === "b.jpg" ? Promise.reject(new Error("x")) : deps.readCapturedAt(f)) };
     const r = await runPipeline(files, bad, [], () => {});
     expect(r.media).toHaveLength(3);
+  });
+});
+
+describe("withDayRange", () => {
+  // Ziua 2 = 9 iul 12:00 → 10 iul 12:00 (+03:00); Ziua 3 începe pe 10 iul 12:00.
+  const base = { longestDay: { day: 2, hours: 5.1 } } as unknown as WrappedStats;
+  const ms = [
+    media("a", "2026-07-09T20:40:00+03:00"),
+    media("b", "2026-07-10T01:45:00+03:00"),
+    media("c", "2026-07-11T05:00:00+03:00"), // Ziua 3, mai târzie: NU intră în bara Zilei 2
+  ];
+
+  it("ia prima și ultima poză doar din cea mai lungă zi", () => {
+    const s = withDayRange(base, ms);
+    expect(s.longestDay?.firstAt?.toISOString()).toBe(new Date("2026-07-09T20:40:00+03:00").toISOString());
+    expect(s.longestDay?.lastAt?.toISOString()).toBe(new Date("2026-07-10T01:45:00+03:00").toISOString());
+  });
+
+  it("fără longestDay sau fără poze în ziua aia, lasă statisticile cum sunt", () => {
+    const none = { longestDay: null } as unknown as WrappedStats;
+    expect(withDayRange(none, ms)).toBe(none);
+    expect(withDayRange(base, [ms[2]]).longestDay?.firstAt).toBeUndefined();
   });
 });
