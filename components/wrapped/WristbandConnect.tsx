@@ -103,12 +103,12 @@ export default function WristbandConnect({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="go"
-              placeholder="Codul de pe brățară"
+              placeholder="Cod brățară"
               aria-invalid={error}
               aria-describedby="wb-hint"
               className="field min-w-0 flex-1 bg-[#001030]/60 font-semibold tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case"
             />
-            <button type="submit" disabled={!code.trim()} className="press btn btn-quiet h-14 w-auto shrink-0 rounded-xl px-4">
+            <button type="submit" disabled={!code.trim()} className="press btn btn-quiet h-14 w-auto shrink-0 rounded-xl px-3.5">
               Conectează
             </button>
           </div>
