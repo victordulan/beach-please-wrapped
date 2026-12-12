@@ -1,0 +1,26 @@
+diff --git a/components/story/remotion/scenes/Night.tsx b/components/story/remotion/scenes/Night.tsx
+index 9631778..7a70a4f 100644
+--- a/components/story/remotion/scenes/Night.tsx
++++ b/components/story/remotion/scenes/Night.tsx
+@@ -82,7 +82,7 @@ export function NightScene({ slide, c, x }: SceneProps) {
+           {d && (
+             <Rise delay={70} y={30}>
+               <div style={{ display: "flex", justifyContent: "space-between", paddingLeft: `${a * 100 - 1}%` }}>
+-                <span style={{ ...text(26, 700) }}>{d.first} prima poză</span>
++                <span style={{ ...text(26, 700) }}>{d.first} {d.firstWord ?? "prima poză"}</span>
+                 <span style={{ ...text(26, 700, B.lime) }}>{d.last} ultima</span>
+               </div>
+             </Rise>
+diff --git a/components/story/remotion/scenes/shared.tsx b/components/story/remotion/scenes/shared.tsx
+index ec30268..f28e7d6 100644
+--- a/components/story/remotion/scenes/shared.tsx
++++ b/components/story/remotion/scenes/shared.tsx
+@@ -12,7 +12,7 @@ export type StoryExtras = {
+   persona: PersonaId;
+   lastShot?: string; // „04:12"
+   setTimes?: string[]; // orele seturilor, „17:30"
+-  day?: { label: string; firstH: number; lastH: number; first: string; last: string };
++  day?: { label: string; firstH: number; lastH: number; first: string; last: string; firstWord?: string };
+   moshMeta?: string; // „vârf 4,8 g · 01:22"
+   recap?: string[]; // pastilele de pe outro
+   photoTimes?: string[];

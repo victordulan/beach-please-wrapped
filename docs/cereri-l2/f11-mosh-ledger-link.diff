@@ -1,0 +1,20 @@
+diff --git a/app/mosh/page.tsx b/app/mosh/page.tsx
+index 500796f..f3ea7ae 100644
+--- a/app/mosh/page.tsx
++++ b/app/mosh/page.tsx
+@@ -4,6 +4,7 @@ import Link from "next/link";
+ import { useEffect, useRef, useState } from "react";
+ import { AftrLogo } from "@/components/brand/Logo";
+ import { CrewPicker } from "@/components/mosh/CrewPicker";
++import { PrivacyLedgerLink } from "@/components/PrivacyLedger";
+ import { HeatGauge, heatStep, scoreInk } from "@/components/mosh/HeatGauge";
+ import { SensorError, type SensorErrorKind } from "@/components/mosh/SensorError";
+ import { displayFont, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
+@@ -676,6 +677,7 @@ export default function MoshPage() {
+             {crews.length ? "Schimbă numele sau crew-ul" : "Schimbă numele"}
+           </button>
+           {hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
++          <PrivacyLedgerLink />
+         </div>
+       </Screen>
+     );

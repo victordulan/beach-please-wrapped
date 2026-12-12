@@ -18,6 +18,7 @@ import {
   Title,
 } from "@/components/wrapped/ui";
 import WristbandConnect from "@/components/wrapped/WristbandConnect";
+import { plural } from "@/lib/crew";
 import { localHHMM, stageById } from "@/lib/festival";
 import type { SetMatch, SetSlot } from "@/lib/types";
 import type { Wristband } from "@/lib/wristband";
@@ -25,8 +26,6 @@ import type { Wristband } from "@/lib/wristband";
 /** Ce a ales omul pe ecranul ăsta. Îl ține pagina, ca o eroare la generare să nu șteargă alegerile. */
 export type ConfirmDraft = { removed: string[]; added: SetSlot[]; consent: boolean; wristband: Wristband | null };
 export const EMPTY_DRAFT: ConfirmDraft = { removed: [], added: [], consent: false, wristband: null };
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function ConfirmScreen({
   matches,
@@ -112,8 +111,8 @@ export default function ConfirmScreen({
             <Title>Am ghicit bine?</Title>
             <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
               {matches.length
-                ? `Din ${inWindowCount} poze și clipuri de la festival, te-am văzut la ${plural(matches.length, "set", "seturi")}. Atinge ce nu e corect.`
-                : `Am găsit ${inWindowCount} poze de la festival, dar între seturi. Adaugă din lineup la ce concerte ai fost.`}
+                ? `Din ${plural(inWindowCount, "poză sau clip", "poze și clipuri")} de la festival, te-am văzut la ${plural(matches.length, "set", "seturi")}. Atinge ce nu e corect.`
+                : `Am găsit ${plural(inWindowCount, "poză", "poze")} de la festival, dar între seturi. Adaugă din lineup la ce concerte ai fost.`}
             </p>
           </div>
         )}

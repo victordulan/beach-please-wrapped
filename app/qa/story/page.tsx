@@ -2,16 +2,18 @@
 
 // QA pentru povestea Wrapped: randează orice scenă, la orice cadru, cu datele demo (capturi deterministe pentru review).
 //   /qa/story?slide=mosh&frame=90            o scenă, pe tot ecranul (9:16)
+//   /qa/story?slide=top5&frame=120           un card nou din design-v2 (apare doar cu datele lui în StoryExtras)
 //   /qa/story?slide=quiz&frame=80&answer=2   quiz-ul după tap pe varianta 3
-//   /qa/story?sheet&frames=12,45,140         toate scenele, pe rânduri, la cadrele date
+//   /qa/story?sheet&frames=12,45,140         toate cardurile, în ordinea din story (expandStory), la cadrele date
 //   &persona=sunset_chaser                   alt tip de festivalier (aura, badge, texte)
+//   &demo=0                                  fără marcajul „Demo · date fictive” (x.demo)
 import { Thumbnail } from "@remotion/player";
 import { useEffect, useState } from "react";
 import { FPS, STORY_H, STORY_W, timeline, WrappedComposition } from "@/components/story/remotion/WrappedComposition";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO } from "@/lib/demo";
-import { expandWithQuiz } from "@/lib/quizFlow";
+import { DEMO, DEMO_FESTIVAL_LABEL } from "@/lib/demo";
+import { expandStory } from "@/lib/quizFlow";
 import { buildSlides } from "@/lib/slides";
 import { buildStoryExtras } from "@/lib/storyExtras";
 import type { PersonaId, SlideData } from "@/lib/types";
@@ -19,7 +21,7 @@ import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
 
-function useDemoStory(persona?: string | null) {
+function useDemoStory(persona?: string | null, demo = true) {
   const st = DEMO.stats;
   const p = (persona as PersonaId | null) ?? personaFromStats(st, NO_FACES);
   const slides = buildSlides(st, p, null, {
@@ -28,8 +30,11 @@ function useDemoStory(persona?: string | null) {
     badges: DEMO.badges,
     wristband: lookupWristband(DEMO_WRISTBAND_CODE),
   });
-  const extras: StoryExtras = buildStoryExtras(st, p, DEMO.festivalName);
-  return { slides: expandWithQuiz(slides).slides, extras };
+  // datele demo sunt fictive: x.demo aprinde „Demo · date fictive”, ca în story-ul demo din aplicație;
+  // c1: pastila și footer-ul PNG-urilor poartă și ele „exemplu · date simulate”
+  const extras: StoryExtras = { ...buildStoryExtras(st, p, DEMO_FESTIVAL_LABEL), demo };
+  // aceeași ordine ca în story: quiz, rezumat și cardurile v2 care au date (orig = -1 pentru cele noi)
+  return { slides: expandStory(slides, extras).slides, extras };
 }
 
 function Still({ slide, extras, frame, answer, width }: { slide: SlideData; extras: StoryExtras; frame: number; answer: number | null; width: number }) {
@@ -58,7 +63,7 @@ export default function QaStory() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const story = useDemoStory(q?.get("persona"));
+  const story = useDemoStory(q?.get("persona"), q?.get("demo") !== "0");
   if (!q) return null;
   const answer = q.has("answer") ? Number(q.get("answer")) : null;
 
@@ -74,7 +79,9 @@ export default function QaStory() {
               {story.slides.map((s, k) => (
                 <figure key={`${s.key}-${k}`} className="m-0">
                   <Still slide={s} extras={story.extras} frame={f} answer={answer} width={cell} />
-                  <figcaption className="mt-1 text-xs text-white/60">{s.key}</figcaption>
+                  <figcaption className="mt-1 text-xs text-white/60">
+                    {s.key} ({timeline([s])[0].frames} cadre)
+                  </figcaption>
                 </figure>
               ))}
             </div>

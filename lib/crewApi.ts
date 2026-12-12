@@ -16,6 +16,7 @@ import {
   parseCrewPayload,
   rememberCrew,
 } from "@/lib/crew";
+import { ledgerCrew } from "@/lib/ledger";
 import { cleanNickname } from "@/lib/nickname";
 import { supabase } from "@/lib/supabase";
 import type { PersonaId, WrappedStats } from "@/lib/types";
@@ -49,6 +50,7 @@ const TIMEOUT = Symbol("timeout");
 export function makeCrewApi(client: RpcClient | null, device: () => string, timeoutMs = 10_000) {
   async function call(fn: string, args: Record<string, unknown>): Promise<{ ok: true; data: unknown } | { ok: false; fail: CrewFail }> {
     if (!client) return { ok: false, fail: "not_ready" };
+    ledgerCrew(fn, args); // F11: lista locală «Ce a plecat», mascată; nu aruncă
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const r = await Promise.race([

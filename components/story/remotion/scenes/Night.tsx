@@ -82,7 +82,7 @@ export function NightScene({ slide, c, x }: SceneProps) {
           {d && (
             <Rise delay={70} y={30}>
               <div style={{ display: "flex", justifyContent: "space-between", paddingLeft: `${a * 100 - 1}%` }}>
-                <span style={{ ...text(26, 700) }}>{d.first} prima poză</span>
+                <span style={{ ...text(26, 700) }}>{d.first} {d.firstWord ?? "prima poză"}</span>
                 <span style={{ ...text(26, 700, B.lime) }}>{d.last} ultima</span>
               </div>
             </Rise>

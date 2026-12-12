@@ -1,0 +1,23 @@
+diff --git a/app/crew/_ui/CrewView.tsx b/app/crew/_ui/CrewView.tsx
+index 861a706..7266134 100644
+--- a/app/crew/_ui/CrewView.tsx
++++ b/app/crew/_ui/CrewView.tsx
+@@ -9,6 +9,7 @@ import Link from "next/link";
+ import { useRouter } from "next/navigation";
+ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import Qr from "@/components/Qr";
++import { CrewAwards } from "@/components/awards/CrewAwards";
+ import { OverlapNight } from "@/components/crew/OverlapNight";
+ import { BottomBar, Check, displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
+ import { PERSONAS } from "@/lib/ai/personas";
+@@ -475,6 +476,10 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean;
+         </section>
+       )}
+ 
++      {h.compared >= 2 && (
++        <CrewAwards code={data.code} crewName={crewTitle(data)} crewSetLine={h.topSet ? topSetLine(h.topSet) : null} members={members} onInvite={invite} />
++      )}
++
+       <section className="space-y-3">
+         <Eyebrow>{membersLabel(data.members.length)}</Eyebrow>
+         <ul className={hairlines}>

@@ -1,0 +1,122 @@
+{
+ "scores": [
+  {
+   "direction": "Spotlight Keynote: one light, one fact",
+   "apple_premium": 9,
+   "engagement": 8,
+   "spotify_feel": 8,
+   "brand_fit": 8,
+   "feasibility_tonight": 6,
+   "rules_safety": 9,
+   "total": 79.5,
+   "best_ideas": [
+    "Every card uses the same grammar: a calm sentence alone on stage, a Magic Move that turns it into the eyebrow, one signature reveal, a kicker, then at least 2 s of stillness. Because the card ends still, a screenshot matches the share PNG.",
+    "A wash-and-ink table with measured contrast. Each card gets one accent, each colour has one meaning (lime means achieved or act), and HEAT appears only on the mosh card.",
+    "Apple duration/bounce springs converted to Remotion, with exactly one overshoot per card and one sheen and one celebrate spring per story. Reduced motion keeps the same timeline and turns each beat into a 200 ms fade.",
+    "Careful Romanian type: a deRo() plural helper („287 de poze”, „14 seturi”), „…” quotes, ș/ț with comma-below, poster leading so Ă/Â/Î clear the line above, fixed digit slots, a manual kern after '1' and a 38 px floor.",
+    "The new cards only appear when their data supports them, and each is framed honestly. Minutes are labelled „Estimat”. Top 5 counts down to #1 and pays off the quiz. On-time uses only high-confidence slots (I re-derived 11 din 13 from the demo data). Stage is gated at ≤90%. Golden hour prints its time window. The crowd card waits for a verified date. Echo filters titles through a blocklist. I re-derived the demo values (clock peak 23:00 with 150 min, 42% after midnight, week 40/92/216/178/166) and they hold.",
+    "The persona reveal uses a follow-spot over 8 dim badges with tap-to-reveal. The mosh LEDs reuse the 42-LED geometry from /mosh and /stage, so one instrument appears everywhere. The receipt prints with a „Simulat” stamp. The outro year odometer rolls 2026 to 2027.",
+    "The engineering is sound. Series replaces TransitionSeries, progress fills are written through refs (removing today's setFrame re-render 30 times a second), chrome fades out on hold, progress bars are grouped by act, and P0–P3 build and cut orders come with Vitest tests for ORDER, gates and holds."
+   ],
+   "weaknesses": [
+    "Scope: 9 new scenes, 10 rebuilt scenes, new chrome, the Series refactor and the handed-over screens, all in about 13 h. Only P0+P1 (about 12 cards) is realistic, so the build order has to be followed strictly.",
+    "16–17 cards is about 91 s of autoplay plus holds, which is long for a juror's phone.",
+    "The quiz's poll-fill reveals the answer, and Top 5 reveals it again. The double payoff weakens PEAK 1.",
+    "The intro is a sunrise and the outro a sky with the sun's crown, so a story about a festival night starts at dawn. That arc is weaker than a sunset-to-sunrise bookend.",
+    "The peaks stay very calm (a dark breath plus a spot), so PEAK 1 may not deliver Spotify-level energy.",
+    "Live peaks outside the festival window aren't handled. /wrapped?demo swaps in the phone's own Mosh Mode peak (app/wrapped/page.tsx, buildDemo), so a juror's score from today would be framed as a festival moment, with an undated „vârf … · HH:MM”.",
+    "The crowd card waits for a 'verified date', but /Users/mtv/Downloads/HackStage/research/pitch-cifre.md already pins 155.000 to the organizers' 'ziua 3', which is Saturday 11 July (app day 4).",
+    "Magic Move runs on five cards and risks becoming a tic. The cut from persona to summary has no shared element to carry continuity."
+   ]
+  },
+  {
+   "direction": "Wrapped Kinetic — Ștafeta (Shape Relay)",
+   "apple_premium": 6,
+   "engagement": 9,
+   "spotify_feel": 9,
+   "brand_fit": 7,
+   "feasibility_tonight": 4,
+   "rules_safety": 6,
+   "total": 67.5,
+   "best_ideas": [
+    "„Măsurat azi”: when a juror jumps in Mosh Mode at the table, their own score shows up in their demo story, dated honestly and never mapped to a festival set.",
+    "An interactive beat every 3–4 cards. Top 5 counts down with a dark beat before #1. The quiz turns into poll bars with a „Minute estimate din orele pozelor.” meta line.",
+    "An AFTR-owned shape family (sun, horizon stripes, capsule, insignia, ticket) used as the brand's motion vocabulary.",
+    "Persona 'why' chips appear only for rules that are actually true for this user, because Claude may override the persona.",
+    "The persona badge flies into the summary card as a shared element.",
+    "Share PNGs use a static Archivo ExtraCondensed instance, because canvas can't reliably set the wdth axis. Today share.ts draws slides in system-ui and only the summary in Archivo, and that one is condensed only where ctx.fontStretch exists.",
+    "The nickname appears on the opener for instant personalization."
+   ],
+   "weaknesses": [
+    "A wrong fact on the demo path: „Vineri ați fost 155.000 de oameni acolo” ties the figure to Friday. The organizers' 'ziua 3' is Saturday (research/pitch-cifre.md: „155.000 (ziua 3, sâmbătă)”).",
+    "A Relay Flood plus an Exit Lift on every card. Each scene depends on the previous card's exit point and colour, the motion budget doubles, and the device becomes a tic by about card 5. A half-built relay breaks every transition.",
+    "Uppercase tracked eyebrows and all-caps statements on every card undo the team's sentence-case decision (#26.3). This is the least Apple of the three.",
+    "Lime as a full field breaks lime's role as the rare accent and forces the chrome to invert.",
+    "It has the most new interactions (ticket tear, an arc drag over the Player, pack fan and flip), so it carries the most iOS QA work and the lowest feasibility.",
+    "A 'playlist' of estimated songs plus „Peste 100 de piese (estimat)” invites a visible error in front of the label jurors.",
+    "Three slams with 8% overshoot, a rotating star flood scaled ×14 and stamps tilted −8°: energetic, but not premium."
+   ]
+  },
+  {
+   "direction": "AFTR HOURS: Noaptea ta, de la apus la răsărit (Festival Night Premium)",
+   "apple_premium": 7.5,
+   "engagement": 8.5,
+   "spotify_feel": 8,
+   "brand_fit": 9,
+   "feasibility_tonight": 5,
+   "rules_safety": 7,
+   "total": 73.25,
+   "best_ideas": [
+    "One festival night as the spine. The processing screen is late afternoon, the intro is a sunset (the sun keeps descending into the first card), and the outro is dawn with a lime first-light line. It matches the AFTR sun-over-sea mark, and the name 'AFTR HOURS' is the brand itself.",
+    "The quiz locks in your answer without revealing it. The Top-5 #1 spotlight flood is the payoff, which makes it a real PEAK 1.",
+    "A last-photo guess with three real photo times from that night (04:12 / 02:12 / 00:30 in the demo).",
+    "Concrete OKLab aura palettes with an ink decision for each persona, and lime removed (pink next to lime mixes to khaki).",
+    "A brand line at y≈1770 that shows only when holding hides the chrome, so screenshots are clean but branded.",
+    "„de cadre” as the honest word for photos plus clips. The same light grammar carries over to /stage and /dashboard."
+   ],
+   "weaknesses": [
+    "„Aceeași piesă” scrolls whole fan-entered setlists with no title blocklist. Directions 1 and 2 both flag profanity and slurs in those setlists.",
+    "„Scena ta” has no gate, so the demo announces Main Stage at 94%, which mostly reflects the matcher's Main-Stage tie-break.",
+    "Beams, lasers, glow sprites, vignettes and parallax camera pushes on 6 cards. That is a performance risk on a mid-range Android and a risk of looking like a club flyer.",
+    "The 2400 px camera-tracked spine, with a guess and sky crossfades, is the hardest single scene in any of the three plans.",
+    "An uppercase tracked timecode on every card and a moving mini-sun in the chrome add template tells and extra motion.",
+    "17 cards is about 89 s plus 4 holds, which is long. The acts are a metaphor rather than real chronology (the quiz and Top 5 sit in 'Noaptea')."
+   ]
+  }
+ ],
+ "winner": "Spotlight Keynote: one light, one fact",
+ "graft": [
+  "(From D3, P0, narrative) Bookend the story from sunset to sunrise instead of D1's sunrise intro. The processing screen becomes late afternoon: the striped sun descends as progress grows and touches the sea at 100%. ProcessingScreen/Horizon visuals were handed to L2 at 16:20; confirm before editing. The intro continues the same shot, with the sun sinking behind the count (D1's SunDisc with translateY reversed, slow spring). The outro becomes sunrise: the crown rises out of the sea, a 2 px lime first-light line appears at the horizon, and „S-a făcut dimineață.” replaces „Încă un lucru.” before D1's 2026→2027 odometer. Same primitives, no new components, and the cards become one festival night under the AFTR sun-over-sea mark.",
+  "(From D3, P0, interaction) The quiz locks in and Top 5 reveals. On tap, the chosen capsule fills night from the left (scaleX 0→1, 9 f), the others recede (scale .96, opacity .35), and the hint swaps to „Ținem minte. Afli imediat.” The quiz card shows no bars and no verdict, which cuts it from 150 f to 90 f. The verdict chip lands with the Top-5 #1: „Ai ghicit.” or „Ai zis {ales}. Era {corect}.” Keep D1's poll-fill only as the fallback when Top 5 is gated off (<3 artists).",
+  "(From D3, P1, peak) One colour flood per story, at the Top-5 #1. After D1's dark breath (rows dim to .56), a Ø480 magenta disc grows from the #1 slot and covers the card in 12 f, reusing the act sun-cue primitive. The #1 name then lands in night ink (5.8:1) with the hero spring, plus an Android haptic of [12,40,18] if the quiz was right or 8 ms if wrong. Never lime. Add the flood to D1's budget line: one flood, one sheen, one celebrate spring.",
+  "(From D2, P0, honesty and jury hook) A „Măsurat azi” mosh variant. Live peaks aren't filtered to the festival window, and /wrapped?demo swaps in the phone's own best peak (app/wrapped/page.tsx, buildDemo). In buildStoryExtras, when !inWindow(topMosh.at) from lib/festival.ts, drop the set and estimated-song beat. Keep only an exact /stage operator song, labelled „piesa de pe ecranul mare”, and otherwise open with „Cel mai mare mosh al tău.” The meta line becomes „Măsurat azi, la {HH:MM}, în Mosh Mode.” Pitch choreography: a juror jumps on /mosh, opens the demo, and sees their own score at about 65 s.",
+  "(From D3, P2, second interactive beat) Add a last-photo guess to D1's night card, before the time scrub. Ask „La ce oră ai făcut ultima poză?” with three capsules: the real last photo plus the lastAt of the two latest earlier photo-backed sets that night (demo: 04:12 / 02:12 / 00:30). Shuffle deterministically, and skip the guess when there are fewer than 2 distractors. Reuse the quiz overlay buttons through a generalized HOLDS map and auto-continue after 10 s. Show the verdict after the scrub: „Ai ghicit.” or „Ai zis 02:12.” Keep D1's fixed-track scrub rather than D3's camera track.",
+  "(From D2, P1, continuity) A shared-element badge from persona to summary. In summary f0–14 the badge flies from the persona's final pose (540, 700, 440 px) into the card slot (112 px, snappy) while the card rises. Both poses are constants, so this works across D1's hard cut and extends its Magic Move grammar.",
+  "(From D3, P1, aura) Put D3's per-persona aura table into lib/aura.ts. Remove lime from AURA_PALETTE (pink next to lime mixes to khaki in OKLab) and use analogous OKLab palettes with a fixed ink. Light auras take night ink: mosh_pit_menace, front_row_warrior, squad_captain, sunset_chaser, beach_bum. Dark auras take white ink: night_shift, headliner_hunter, main_character. Update tests/aura.test.ts.",
+  "(From D2, P1, honesty) Label estimates wherever minutes appear outside the minutes card: the quiz fallback bars, Top 5 and the summary's „La concerte”. Add „Minute estimate din orele pozelor.” at the 38 px floor. Recompute the persona reason line from rule checks on the stats (mosh ≥85, last photo 03–08, golden hour ≥5, sets ≥10), never from the persona id, because Claude can override the persona. Omit the line when no rule is true.",
+  "(From D3, P2, screenshots) Branded clean screenshots. On every card, put a static „Wrapped · {festival} {ediție}” line (Inter 600 36, ink/60) at y≈1770, under the bottom chrome. It shows only when hold-to-hide fades the chrome.",
+  "(From D2, P2/P3, PNG parity) For lib/storyCards.ts, load a static Archivo ExtraCondensed Black instance (wdth 62 and 75; OFL, made with the fonttools instancer) through FontFace, and reuse each scene's exported LAYOUT constants. Canvas can't dependably set the wdth axis, so WYSIWYG share PNGs need the static instance.",
+  "(From D2, P2, personal opener) Put the nickname on D1's title card: „Wrapped-ul tău, {poreclă}.” from loadNickname() (lib/crewApi.ts; stored on the device and already filtered), with „Wrapped-ul tău.” as the fallback. A juror who joined /mosh sees their name at second 0 without a ticket card.",
+  "(D2's crowd beat, corrected) Keep the crowd moment, but as D1's gated card. /Users/mtv/Downloads/HackStage/research/pitch-cifre.md (line 61) pins 155.000 to the organizers' 'ziua 3', which is Saturday 11 July, app day 4. Store {date: \"2026-07-11\", people: 155000, source} in data/festival.json and show the card only when day 4 is among the user's days, with the eyebrow „Sâmbătă, 11 iulie”. Never attach the figure to Friday.",
+  "(From D3, optional pacing) If rehearsal runs long, merge D1's minutes and week cards into D3's 'La concerte': the 692 count-up, then five night columns with the fullest night labelled („Vineri · 4 seturi”). That saves one card and about 5 s."
+ ],
+ "rejected_ideas": [
+  "D2's „Vineri ați fost 155.000 de oameni acolo.” on the night card. The organizers' 'ziua 3' is Saturday 11 July (research/pitch-cifre.md: „155.000 (ziua 3, sâmbătă)”), while the app's day 3 is Friday. The jury demo would show a real figure on the wrong day, which breaks the no-invented-numbers rule.",
+  "D2's lime as a full field at the Top-5 #1. In AFTR, lime is the rare action/peak accent, never a wash. A full #73F94C field reads neon at night and forces the chrome to invert. Use the magenta flood instead.",
+  "D2's uppercase tracked eyebrows (Inter 800, +0.08em) and all-caps statements on every card, and likewise D3's uppercase timecode on every card. They reverse the team's sentence-case decision (#26.3, globals.css .label) and are the classic template tell.",
+  "D2's Relay Flood into every card, plus the Exit Lift. Every scene would depend on the previous card's exit point and colour, the per-card motion would double, and the device turns into a tic. A half-finished relay breaks every transition before the freeze.",
+  "D2's 'Ghicește ora' arc drag (a range input mapped onto an arc over the Player). It competes with the tap, hold and swipe layer on iOS Safari and needs its own keyboard and a11y path. That is M effort for one card. Use the 3-capsule guess instead.",
+  "D2's 'Playlist-ul tău live' and „Peste 100 de piese… (estimat)”. These are song-at-minute guesses from fan-entered setlists at an assumed 3,5 min per song, presented as a playlist, so a label juror can spot a wrong title. The count is an estimate built on an estimate and borders on an invented number. Keep only the factual echo card.",
+  "D3's „Aceeași piesă” with two full scrolling setlists. It would render unfiltered fan-entered titles (D1 and D2 flag profanity and slurs) and about 60 text nodes. Show only the single shared title, after data/title-blocklist.json, as in D1's echo.",
+  "D3's „Scena ta” without D1's ≤90% gate. The demo would announce Main Stage at 94%, which is mostly the matcher's Main-Stage tie-break rather than a real preference.",
+  "D3's beams, laser wipes, glow sprites, vignettes and camera push with parallax on 6 cards. These decorative layers eat the will-change budget on a 6×-throttled Android and drift toward a club-flyer look. Keep the AFTR sun as the only illustration.",
+  "D3's 2400 px camera-tracked spine timeline. It is the heaviest scene in the three plans (a moving group, alternating labels, pins and sky crossfades). D1's fixed-track time scrub tells the same story.",
+  "Crew awards and the festival twin ('Premiile gașcii' in D2/D3, 'twin' in D1). They need an async Supabase fetch inside the story and crew members who already have payloads, which is L effort. Leave them until after the freeze.",
+  "D2's 'Cartonașele' pack (tear, fan, then 4 rotateY flips). It is M effort, risks backface flicker on iOS and repeats facts from the week, golden-hour and persona cards. P3 at most.",
+  "D2's 'Biletul' ticket-tear opener. It delays the first number, adds another hold, and its skeuomorphic rotation competes with the sunset cold open. Take only the nickname.",
+  "D2's star-flood persona (a rotating star scaled ×14) and the slot-reel roulette. Scaling a full-screen SVG is expensive on a mid-range Android, and the extra overshoot breaks the one-overshoot-per-card rule. D1's follow-spot does the same job more calmly.",
+  "D2's 'Cursa scenelor' (a stage race with FLIP reorders). The demo gates it off (94/6) and it is M effort.",
+  "D3's 'ceasul nopții' mini-sun in the chrome and the Pass flip to a QR back. The mini-sun is chrome motion competing with the progress bars, rotateY flickers on iOS, and the QR already lives on the summary PNG.",
+  "D2's procedural WebAudio sound. It has no payoff in a loud hall and adds autoplay and gesture edge cases, and Art. 9.1 rules out artist audio anyway."
+ ]
+}

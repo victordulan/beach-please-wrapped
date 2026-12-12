@@ -15,6 +15,11 @@ O aplicație web pentru telefon:
 | `/dashboard` | Dashboard-ul organizatorului: reach estimat, presale 2027, harta mosh-ului (date simulate + contoare live). |
 | `/crew` | Crew: prieteni și grupuri fără cont. Cu cine ai stat cel mai mult, seturile comune, highlights. `/crew/DEMO42` = crew demo, fără rețea. |
 | `/probe/*` | Pagini de test pentru telefon: ora din poze/clipuri, fețe, mosh din clipuri. |
+| `/bilet` | Wrapped din bilet (date simulate): scrii codul de pe cartonaș (`J1`) sau scanezi QR-ul → „Brățara știe deja” → story-ul, fără poze și fără aplicație. |
+| `/print-tickets` | Cartonașele de printat (A4, 8 pe pagină) cu QR semnat, pentru juriu și evaluatori. `?code=J1` = un singur cartonaș mare. |
+| `/t/[token]` | Linkul semnat din QR / email: verifică semnătura și expirarea, apoi trimite la `/bilet`. |
+| `/privacy` | Harta datelor: ce date folosim, unde stau, cât timp, cum le ștergi. |
+| `/crainic` | Repetiția crainicului AI pe o sală simulată (pe `/stage` apare după montare). Tasta M = panoul crainicului. |
 
 ## Rulare
 
@@ -29,6 +34,8 @@ npm run build      # prebuild copiază wasm-ul MediaPipe în public/mediapipe
 
 Variabile de mediu (`.env.local`, nu se pun în git): `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_USE_BP_LOGO`, `NEXT_PUBLIC_AI_IMAGES`.
 Schema Supabase (tabelul `events` + view-ul `event_counts`, cu RLS): `supabase/schema.sql`.
+Opțional: `TICKET_LINK_SECRET` (minimum 16 caractere) semnează linkurile din cartonașe. Fără ea, linkurile se semnează cu o cheie publică de test care deschide doar codurile simulate. Dacă o setezi, printează cartonașele din nou.
+Securitatea tabelelor (limite pe IP și pe telefon, `track_event`): `supabase/hardening.sql`, vezi mai jos „Securitate Supabase”.
 
 ## Unelte AI folosite
 
@@ -44,6 +51,9 @@ Schema Supabase (tabelul `events` + view-ul `event_counts`, cu RLS): `supabase/s
     - body-ul e citit cu plafon înainte de parsare: 25 KB doar text, 4 MB cu poze → 413;
     - serverul refuză pozele fără `NEXT_PUBLIC_AI_IMAGES=on`, peste 24 sau care nu sunt base64 JPEG sub ~200 KB;
     - orice eroare (400/403/413/429/5xx, timeout) iese ca JSON scurt `{ error, message }`, fără stack, iar clientul cade pe textele locale, fără ecran de eroare.
+- **Claude Opus 5.5, crainicul de pe proiector** (`/api/mc`, effort `low`, ieșire structurată, fallback la refuz): scrie dinainte șabloane de replici cu locuri libere (`{lider}`, `{scor}`…), completate pe ecran din datele reale. La Claude pleacă doar cifre despre sală. Replicile poartă eticheta „AI · live”. Detalii mai jos, la „Crainicul AI”.
+- **Claude Opus 5.5, premiile găștii** (`/api/crew-awards`, același tipar): membrii pleacă redenumiți M1…Mn, doar cu cifre, fără porecle, coduri sau artiști. Fiecare premiu e verificat pe telefon contra datelor; textul e marcat „✦ text generat cu AI”.
+- **Wrapped din bilet** (`/bilet`) nu face niciun apel la AI: textele lui au fost generate dinainte cu Claude din statisticile anonime ale profilurilor simulate și sunt marcate „text generat cu AI”.
 - **MediaPipe Face Detector** (Google, model BlazeFace short range): rulează **pe telefon**, nu pe server. Numără fețele (selfie / grup) și le blurează înainte de orice trimitere.
 - **Conținutul generat cu AI e marcat** (Art. 9.2): fiecare slide cu text scris de AI are eticheta „✦ text generat cu AI”, pe ecran și în imaginea salvată.
 
@@ -64,6 +74,8 @@ Schema Supabase (tabelul `events` + view-ul `event_counts`, cu RLS): `supabase/s
 | remotion + @remotion/player | 4.0 | Remotion License | story-ul animat |
 | Archivo, Inter, Geist (Google Fonts, `next/font`) | | SIL OFL 1.1 | fonturi |
 | Vitest | 5.1 | MIT | teste |
+| @remotion/transitions | 4.0 | Remotion License | tranzițiile dintre slide-uri în story |
+| playwright-core (dev) | 1.66 | Apache-2.0 | scripturile de captură pentru demo (`scripts/capture-demo.mjs`), cu Chrome-ul instalat |
 
 **Remotion** are licență proprie: e gratuit pentru persoane fizice și firme de până la 3 angajați. Peste, e nevoie de „Company License”. Pentru hackathon e ok. Un client ca Beach, Please! ar avea nevoie de licența de companie, sau de player-ul simplu din aplicație (`StoryPlayer`, fără Remotion), care face același story fără animații.
 
@@ -78,6 +90,10 @@ Schema Supabase (tabelul `events` + view-ul `event_counts`, cu RLS): `supabase/s
 | Dashboard | `data/dashboard-sim.json` | **Date simulate** (cifrele de context: `../research/pitch-cifre.md`, cu surse). Contoarele live vin din `events` (Supabase), fără date personale. |
 | Crew demo (`DEMO42`) | `data/crew-demo.json` | **Date fictive** (porecle inventate, seturi din program). |
 | Badge-uri | `data/badges.json` | Ferestre de timp alese de noi. |
+| Bilete demo (13 coduri, 6 profiluri) | `data/tickets-demo.json` | **Date simulate**: scanări la intrarea în scene inventate pe programul real. Textele `ai` sunt generate cu Claude din statisticile anonime și marcate. |
+| Artiști (tab-ul din dashboard) | `data/artists-sim.json` | **Date simulate** (`scripts/gen-artists.mjs`, seed fix). |
+| Pachetul de poze demo | `data/demo-pack-plan.json` | Planul pozelor de test pentru telefonul de demo: ore puse pe seturi reale din program. |
+| Numele festivalului | `data/festival.json` | Singurul loc cu numele festivalului și link-ul de presale (Art. 9.1). |
 
 Numele festivalului și ale artiștilor stau doar în `data/` (Art. 9.1). Logo-ul Beach, Please! apare doar cu `NEXT_PUBLIC_USE_BP_LOGO=on`.
 Testele cu AI s-au făcut pe poze generate sau fără oameni.
@@ -114,3 +130,93 @@ Testele cu AI s-au făcut pe poze generate sau fără oameni.
 - Wrapped-ul demo nu intră niciodată într-un crew real (e salvat local cu `demo: true`); doar `/crew/DEMO42` îl folosește. Un Wrapped real îl înlocuiește, un demo nu înlocuiește niciodată unul real.
 - Crew-urile expiră după 7 zile și se șterg cu tot cu membri. „Ieși din crew” îți șterge rândul pe loc.
 - Tabelele au RLS fără politici: accesul e doar prin funcțiile `crew_create`, `crew_info`, `crew_join`, `crew_get`, `crew_leave`.
+
+## Integrare: bilet → link semnat → Wrapped (F3)
+
+Fluxul: cartonaș sau email după festival → `GET /t/{token}` → `307 /bilet?cod={cod}` → „Brățara știe deja” → story-ul Wrapped. Fără poze, fără aplicație.
+
+- **Token:** `base64url(JSON {c: cod, e: expirare_în_secunde}) + "." + base64url(HMAC-SHA256(TICKET_LINK_SECRET, payload))`, implementat în `lib/ticketLink.ts` (Web Crypto). Nu conține nume, email, telefon sau număr real de bilet, și expiră.
+- **Verificare:** se verifică întâi semnătura, apoi expirarea. Un token modificat, expirat sau necunoscut duce la `/bilet?eroare=invalid|expired|unknown`, cu un mesaj calm și câmpul pentru cod. Ruta răspunde cu 307, nu cu eroare (excepție: un URL cu un `%` stricat, oprit de Next înainte de rută).
+- **Fără TICKET_LINK_SECRET (mod demo):** linkurile se semnează cu o cheie publică de test. Rezolvă doar codurile simulate din `data/tickets-demo.json`, deci un token falsificat nu ajunge la nimic altceva. `/print-tickets` arată un avertisment.
+- **Coduri de mână:** pe `/bilet` se poate scrie codul scurt de pe cartonaș (`J1`, `T4`) sau codul întreg (`BP26-J1`).
+- **Ce trebuie să conțină exportul de cashless/ticketing, per cod de bilet:**
+  - `scans[{ stageId, in, out }]` (ISO, ora locală);
+  - `topUps`;
+  - `spendByCategory`.
+- **Calcul:** `lib/ticketWrapped.ts` suprapune scanările peste program. Un set intră dacă stai cel puțin min(15 min, jumătate din set). Statisticile ies din același `buildWrappedStats` ca fluxul din poze. Persona e verificată prin test că iese din date.
+- **În producție:** serverul rezolvă codul în scanări după verificarea tokenului. În demo, cele 6 profiluri fictive (~6 KB) sunt în bundle.
+- **Rute noi:** `/t/[token]` (redirect), `/bilet` (cod sau QR → story), `/print-tickets` (cartonașe A4 cu QR; `?code=J1` = un singur cartonaș mare).
+- **Variabilă de mediu:** `TICKET_LINK_SECRET` (opțională, minimum 16 caractere). După ce o schimbi, printează din nou cartonașele.
+- **Set de date:** `data/tickets-demo.json`, fictiv (Art. 9.5). Conține 13 coduri (J1–J3 juriu, T1–T10 evaluatori) pe 6 profiluri. Textele din `ai` sunt generate cu Claude din statisticile anonime ale profilului și apar marcate „text generat cu AI” (Art. 9.2). Fișierul nu conține nume de festival sau de artiști.
+- **Etichetare:** fiecare slide și fiecare PNG distribuit poartă „exemplu · date simulate” în footer.
+- **AI:** fluxul din bilet nu face niciun apel la `/api/analyze`.
+
+## Premiile găștii (F14): `/api/crew-awards`
+
+- **Ce face:** pe `/crew/CODE`, un tap dă gășcii 4–6 premii („Închide festivalul”, „Cel mai tare mosh”…), scrise de **Claude (`claude-opus-5-5`, effort `low`, ieșire structurată, fallback pe server)**.
+- **Art. 9.5 (pseudonimizare):**
+  - Telefonul redenumește membrii M1…Mn și trimite doar cifre: seturi, minute, zile, ora ultimei poze, scorul de mosh, id-ul de persona și cu cine a stat cel mai mult.
+  - Nu pleacă porecle, slotId-uri, artiști, date calendaristice, codul sau numele crew-ului.
+  - Schema strictă respinge orice câmp în plus (400).
+  - Poreclele le pune la loc telefonul (`lib/crewAwards.ts`).
+- **Anti-halucinație:**
+  - Fiecare premiu e validat separat: e aruncat dacă membrul n-a fost trimis, dacă nu e lider la cifra lui, dacă textul are o cifră care nu e în date, un M-id necunoscut sau un cuvânt interzis.
+  - Cifra afișată lângă premiu o scrie telefonul, nu AI-ul.
+- **Fallback:** premiile calculate pe telefon apar imediat (fără rețea / fără Claude). Cele de la AI le înlocuiesc când vin.
+- **Art. 9.2:**
+  - textul AI e marcat „✦ text generat cu AI” pe ecran și pe card;
+  - crew-ul demo e marcat „exemplu · date simulate”.
+- **Gărzi:** aceleași ca `/api/analyze`: body ≤ 25 KB, 60/min pe IP, 6/min pe telefon, 60/min pe instanță, erori JSON scurte.
+- **Fișiere:**
+  - `lib/crewAwards.ts`, `lib/ai/crewAwardsSchema.ts`, `lib/ai/crewAwardsClient.ts`, `app/api/crew-awards/route.ts`;
+  - `components/awards/CrewAwards.tsx`;
+  - cardul PNG în `lib/share.ts` (`drawCrewAwards`);
+  - testele `tests/crew-awards*.test.ts`.
+- **Date:** doar date fictive (`data/crew-demo.json` și nominalizatul fictiv „Radu” din `lib/crewDemo.ts`).
+
+## Crainicul AI de pe proiector (F12)
+
+O bandă sub ecranul mare scrie o replică scurtă când se întâmplă ceva în sală: record nou, sala explodează, lider nou, melodie nouă, depășire sau egalitate între crew-uri, invitație să intri în pit, pauză de respirat.
+
+- **Nu așteaptă după AI.** Claude scrie dinainte ȘABLOANE (`/api/mc`, cel mult o dată la 30 s, doar când e cineva în pit), care stau într-un deck local. La eveniment, ecranul ia unul pe loc. Fără cheie, la timeout sau refuz, folosește replicile scrise de oameni.
+- **Nu inventează nimic.** Un șablon cu orice cifră e respins. Numerele și numele vin doar din locurile libere (`{online}`, `{avg}`, `{record}`, `{lider}`, `{scor}`, `{gap}`, `{melodia}`), completate local din datele reale.
+- **Art. 9.5:** la Claude pleacă doar cifre (telefoane, medie, maxim, record, trend, scorul liderului, diferența). Nickname-urile, numele crew-urilor, id-urile telefoanelor și titlurile melodiilor nu pleacă niciodată. Testele verifică exact corpul cererii.
+- **Art. 9.1 / 9.2:** filtrul (pe server și pe client) respinge numele festivalului și ale artiștilor (citite din `data/`), linkurile, vulgarul și temele interzise (alcool, droguri, împins sau urcat pe scenă, politică). Replicile AI poartă eticheta „AI · live”.
+- **Regie:** tasta M deschide panoul (Auto / Regie / Oprit). În Regie, AI-ul doar propune, iar operatorul aprobă sau respinge. Esc scoate replica de pe ecran. Jurnalul replicilor se poate copia. Replicile de siguranță sunt scrise de oameni. `?mc=off|auto|regie` fixează modul.
+- **Cost:** cel mult ~2 apeluri/min pe proiector și 120 pe încărcare de pagină. Serverul permite 4/min pe IP și 6/min global (best-effort, pe instanță).
+- **Unde apare:** pe `/crainic` (repetiție pe o sală simulată, marcată „exemplu · date simulate”) și, după montarea de către L2, pe `/stage` și în bătălia de crew (`/battle`, `/stage` + B).
+- **AI:** Claude `claude-opus-5-5`, effort `low`, ieșire structurată (zod). Fișiere: `lib/stageMC.ts`, `lib/ai/mcSchema.ts`, `lib/ai/mcClient.ts`, `app/api/mc/route.ts`, `components/StageMC.tsx`, `app/crainic/page.tsx`.
+
+## Confidențialitate: ce pleacă de pe telefon (F11)
+
+- **Ce a plecat de pe telefon**: fiecare trimitere în rețea se notează local, printr-o linie din cei 4 expeditori:
+  - `lib/ai/client.ts`: statisticile spre `/api/analyze` / Claude;
+  - `lib/events.ts`: cifrele anonime;
+  - `lib/crewApi.ts`: RPC-urile crew;
+  - `lib/realtime.ts`: scorul de mosh și melodia.
+- Lista (`lib/ledger.ts`, fără niciun import) stă doar în `sessionStorage` (`bpw.ledger`), are cel mult 30 de rânduri și nu se urcă nicăieri.
+  - Scorurile și citirile repetate de crew se strâng într-un rând ×N.
+  - Înainte de scriere, totul e mascat:
+    - id-uri și chei → `‹id aleator›`;
+    - coduri de crew → `‹cod crew›` (grupul hash-uit apare ca `sha256:XXXXXXXX`);
+    - porecle și nume de crew → `‹porecla ta›` / `‹numele crew-ului›`;
+    - poze → doar numărul lor.
+- **Foaia** `components/PrivacyLedger.tsx` arată «Poze trimise: N», numărul de trimiteri, destinațiile și JSON-ul exact al fiecărui rând.
+- **Șterge datele mele** (`lib/privacy.ts` + `lib/privacyDelete.ts`) cere o confirmare.
+  - Întâi iese din fiecare crew (`crew_leave`, cât timp cheia crew-ului e încă pe telefon), cu limită de 8 s.
+  - Apoi șterge toate cheile `bpw.*`. Rămân doar `bpw.qa` și textele demo `bpw.demoAI.*`.
+  - Telefonul primește un id nou la următoarea folosire.
+  - Rândurile vechi din `events` nu se pot șterge (RLS permite doar insert). Id-ul nou le desparte de telefon, iar ele rămân doar ca totaluri.
+- **/privacy** este o pagină statică cu harta datelor, în 11 rânduri: ce, unde, cât stă, temei, cum ștergi.
+  - Arată și dacă pe acest server e pornită trimiterea de poze la AI (`NEXT_PUBLIC_AI_IMAGES`).
+  - Coloana «Temei» e un draft pentru juristul organizatorului.
+- Fără dependențe noi, fără SQL, fără CSS nou. Teste: `tests/ledger.test.ts`, `tests/ledger-senders.test.ts`, `tests/privacy.test.ts`, `tests/privacy-delete.test.ts`, `tests/privacy-page.test.ts`.
+
+## Securitate Supabase (`supabase/hardening.sql`)
+
+Cheia Supabase din aplicație e publică (așa funcționează Supabase în browser), deci tabelele se apără pe server:
+- **`track_event(p_type, p_ref)`**: cifrele anonime intră doar prin funcția asta. Verifică tipul și ref-ul și pune limite: 20 de evenimente/min per telefon, un singur `wrapped_generated` per telefon la 10 min, 600/min per IP. Peste limite ignoră în tăcere. `lib/events.ts` o folosește, cu insert direct doar cât timp funcția lipsește.
+- **Crew:** `crew_create` are o limită de 30 la 10 min per IP, iar `crew_info` 300/min per IP. Un crew rămas fără membri se șterge la ieșirea ultimului membru.
+- **`event_counts.n_demo`:** câte evenimente vin din demo (`ref = 'demo'`), ca dashboard-ul să le poată scădea.
+- **Ordinea (o dată, în SQL Editor, proiectul „hackstage-wrapped”):** (1) deploy cu clientul nou; (2) `hardening.sql` până la bannerul „PASUL 2”; (3) un eveniment real de pe telefon, apoi `select count(*) from public.rate_hits where bucket like 'ev:ip:%'` > 0; (4) `hardening-verify.sql` → „QA-RESULT OK”; (5) blocul „PASUL 2” (închide insert-ul direct). Scripturile sunt idempotente; verificarea face rollback.
+- **Topicul realtime e public:** tot ce vine pe el e tratat ca text străin. Melodia e curățată doar pe primele 1000 de caractere (un text uriaș nu mai poate bloca telefoanele), poreclele sunt tăiate la 16 caractere înainte de orice filtru.
