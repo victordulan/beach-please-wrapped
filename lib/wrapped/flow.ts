@@ -10,7 +10,8 @@ export type PipelineDeps = {
   matchMedia: (media: { id: string; capturedAt: Date | null }[]) => SetMatch[];
   buildWrappedStats: (media: CapturedMedia[], matches: SetMatch[], peaks: MoshPeak[]) => WrappedStats;
   computeSignals?: (media: CapturedMedia, opts?: { tiles?: boolean }) => Promise<PhotoSignals>;
-  analyzeVideoMosh?: (media: CapturedMedia) => Promise<MoshPeak | null>;
+  /** `signal` primește abort când bugetul clipurilor expiră: clipul se oprește și își eliberează <video>-ul. */
+  analyzeVideoMosh?: (media: CapturedMedia, signal?: AbortSignal) => Promise<MoshPeak | null>;
   /** ceasul (ms); implicit performance.now. Injectat în teste. */
   now?: () => number;
 };
@@ -117,11 +118,14 @@ export async function runPipeline(
       const left = VIDEO_BUDGET_MS - (now() - t0);
       if (left <= 0) break;
       onProgress({ phase: "videos", done: i, total: videos.length });
+      const ac = new AbortController();
       try {
-        const p = await within(deps.analyzeVideoMosh(m), left);
+        const p = await within(deps.analyzeVideoMosh(m, ac.signal), left);
         if (p) videoPeaks.push(p);
       } catch {
         // clip ilizibil
+      } finally {
+        ac.abort(); // dacă `within` a renunțat, clipul se oprește și eliberează <video>-ul (iPhone)
       }
     }
   }

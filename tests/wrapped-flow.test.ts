@@ -146,6 +146,32 @@ describe("bugete de timp (review #2)", () => {
   });
 });
 
+describe("clipul abandonat de buget primește abort (review: <video> ținut ocupat pe iPhone)", () => {
+  it("când expiră bugetul clipurilor, analyzeVideoMosh primește semnalul de abort", async () => {
+    const seq = [0, VIDEO_BUDGET_MS - 10]; // al doilea apel al ceasului: mai sunt 10 ms din buget
+    let k = 0;
+    let aborted = false;
+    const deps: PipelineDeps = {
+      now: () => seq[Math.min(k++, seq.length - 1)],
+      readCapturedAt: async (f) => media(f.name, "2026-07-09T22:10:00+03:00", "video"),
+      inWindow: () => true,
+      matchMedia: () => [],
+      buildWrappedStats: () => ({}) as unknown as WrappedStats,
+      // un clip care nu se termină singur, doar la abort
+      analyzeVideoMosh: (_m, signal) =>
+        new Promise((resolve) =>
+          signal?.addEventListener("abort", () => {
+            aborted = true;
+            resolve(null);
+          }),
+        ),
+    };
+    const r = await runPipeline([new File([""], "v.mov")], deps, [], () => {});
+    expect(r.videoPeaks).toEqual([]);
+    expect(aborted).toBe(true);
+  });
+});
+
 describe("spreadOrder", () => {
   it("e o permutare, iar orice început acoperă toată lista", () => {
     const o = spreadOrder(16);
