@@ -158,3 +158,13 @@ body {
   .edge, .edge-2, .btn-quiet, .field { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6); }
   .label { color: rgb(255 255 255 / 0.8); }
 }
+
+/* Povestea pe iPhone: fără straturi forțate (will-change) în canvas-ul Remotion.
+   Canvas-ul e 1080×1920 micșorat cu transform, iar WebKit ține fiecare strat will-change (și tot ce se desenează
+   peste el) la mărimea întreagă × 3 (~75 MB bucata, în 2–3 copii cât se animă). Măsurat în simulatorul iOS 27.2:
+   vârfuri de ~500 MB de memorie grafică pe cardurile 2–5, 30–110 MB cu regula asta. Raportat pe iPhone 16 Pro: pagina
+   pica la cardul 5 (se reîncărca sau „can't open this page”).
+   Fără straturi, totul se pictează direct la mărimea de pe ecran. Doar WebKit pe iOS (@supports); restul neschimbat. */
+@supports (-webkit-touch-callout: none) {
+  [data-story-canvas] * { will-change: auto !important; }
+}
