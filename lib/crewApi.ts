@@ -1,0 +1,225 @@
+// Crew: clientul pentru funcțiile RPC din supabase/crew.sql. Nu aruncă niciodată spre UI: întoarce un status.
+// „not_ready” = Supabase lipsește sau SQL-ul n-a fost rulat încă → UI-ul spune „Crew-urile pornesc în curând”.
+import {
+  crewPayloadFromStats,
+  cleanCrewName,
+  type CrewMember,
+  type CrewPayload,
+  DEMO_CREW_CODE,
+  forgetCrew,
+  isCrewCode,
+  isMyCrew,
+  myCrews,
+  normalizeCrewCode,
+  parseCrewPayload,
+  rememberCrew,
+} from "@/lib/crew";
+import { deviceId } from "@/lib/events";
+import { cleanNickname } from "@/lib/nickname";
+import { supabase } from "@/lib/supabase";
+import type { PersonaId, WrappedStats } from "@/lib/types";
+
+export type CrewFail = "not_ready" | "not_found" | "full" | "invalid" | "error";
+export type CrewResult<T> = { status: "ok"; data: T } | { status: CrewFail };
+export type CrewData = { code: string; name: string | null; expiresAt: string | null; members: CrewMember[] };
+
+export type RpcError = { code?: string; message?: string } | null;
+/** Doar ce folosim din clientul Supabase (în teste: un client fals). */
+export type RpcClient = {
+  rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: RpcError }>;
+};
+
+// Funcția/tabelul lipsesc din schemă (SQL-ul nu e rulat) sau cache-ul de schemă încă se încarcă.
+const NOT_READY = new Set(["PGRST202", "PGRST205", "PGRST002", "42883", "42P01"]);
+
+export function classifyRpcError(e: unknown): CrewFail {
+  const err = (e && typeof e === "object" ? e : {}) as { code?: unknown; message?: unknown };
+  const code = typeof err.code === "string" ? err.code : "";
+  const msg = typeof err.message === "string" ? err.message : "";
+  if (NOT_READY.has(code) || /could not find the function/i.test(msg)) return "not_ready";
+  if (code === "CRW04") return "not_found";
+  if (code === "CRW09") return "full";
+  if (code === "CRW00") return "invalid";
+  return "error";
+}
+
+const TIMEOUT = Symbol("timeout");
+
+export function makeCrewApi(client: RpcClient | null, device: () => string, timeoutMs = 10_000) {
+  async function call(fn: string, args: Record<string, unknown>): Promise<{ ok: true; data: unknown } | { ok: false; fail: CrewFail }> {
+    if (!client) return { ok: false, fail: "not_ready" };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const r = await Promise.race([
+        Promise.resolve(client.rpc(fn, args)),
+        new Promise<typeof TIMEOUT>((res) => {
+          timer = setTimeout(() => res(TIMEOUT), timeoutMs);
+        }),
+      ]);
+      if (r === TIMEOUT) return { ok: false, fail: "error" };
+      if (r.error) return { ok: false, fail: classifyRpcError(r.error) };
+      return { ok: true, data: r.data };
+    } catch (e) {
+      return { ok: false, fail: classifyRpcError(e) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function createCrew(name?: string | null): Promise<CrewResult<string>> {
+    const r = await call("crew_create", { p_name: cleanCrewName(name) });
+    if (!r.ok) return { status: r.fail };
+    const code = typeof r.data === "string" ? normalizeCrewCode(r.data) : "";
+    return isCrewCode(code) && code !== DEMO_CREW_CODE ? { status: "ok", data: code } : { status: "error" };
+  }
+
+  async function getCrew(raw: string): Promise<CrewResult<CrewData>> {
+    if (!client) return { status: "not_ready" };
+    const code = normalizeCrewCode(raw);
+    if (!isCrewCode(code) || code === DEMO_CREW_CODE) return { status: "not_found" };
+    const [info, rows] = await Promise.all([
+      call("crew_info", { p_code: code }),
+      call("crew_get", { p_code: code, p_device: device() }),
+    ]);
+    if (!info.ok) return { status: info.fail };
+    if (!rows.ok) return { status: rows.fail };
+    const head = Array.isArray(info.data) ? (info.data[0] as Record<string, unknown> | undefined) : undefined;
+    if (!head) return { status: "not_found" }; // nu există sau a expirat
+    const members: CrewMember[] = (Array.isArray(rows.data) ? rows.data : [])
+      .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+      .map((x) => ({
+        nickname: cleanNickname(typeof x.nickname === "string" ? x.nickname : ""),
+        payload: parseCrewPayload(x.payload),
+        updatedAt: typeof x.updated_at === "string" ? x.updated_at : null,
+        isMe: x.is_me === true,
+      }));
+    return {
+      status: "ok",
+      data: {
+        code,
+        name: cleanCrewName(head.name),
+        expiresAt: typeof head.expires_at === "string" ? head.expires_at : null,
+        members,
+      },
+    };
+  }
+
+  /** Intră în crew sau își actualizează porecla/payload-ul. Fără Wrapped încă → payload {}. */
+  async function joinCrew(raw: string, nickname: string, payload: CrewPayload | null): Promise<CrewResult<null>> {
+    const code = normalizeCrewCode(raw);
+    if (code === DEMO_CREW_CODE || !isCrewCode(code)) return { status: client ? "invalid" : "not_ready" };
+    const r = await call("crew_join", {
+      p_code: code,
+      p_device: device(),
+      p_nick: cleanNickname(nickname),
+      p_payload: payload ?? {},
+    });
+    return r.ok ? { status: "ok", data: null } : { status: r.fail };
+  }
+
+  /** Ieși din crew: șterge rândul tău de pe server. */
+  async function leaveCrew(raw: string): Promise<CrewResult<null>> {
+    const code = normalizeCrewCode(raw);
+    const r = await call("crew_leave", { p_code: code, p_device: device() });
+    return r.ok ? { status: "ok", data: null } : { status: r.fail };
+  }
+
+  return { createCrew, getCrew, joinCrew, leaveCrew };
+}
+
+export const crewApi = makeCrewApi(supabase as unknown as RpcClient | null, deviceId);
+export const { createCrew, getCrew, joinCrew, leaveCrew } = crewApi;
+
+// ── Starea locală: payload-ul meu, porecla, crew-ul în așteptare ────────────────────────────────────
+export const CREW_PAYLOAD_KEY = "bpw.crewPayload";
+export const PENDING_CREW_KEY = "bpw.pendingCrew";
+export const NICKNAME_KEY = "bpw.nickname"; // aceeași poreclă ca în Mosh Mode
+
+function store(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function get(key: string): string | null {
+  try {
+    return store()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function set(key: string, value: string | null): void {
+  try {
+    if (value === null) store()?.removeItem(key);
+    else store()?.setItem(key, value);
+  } catch {
+    // mod privat / stocare plină: nu stricăm fluxul
+  }
+}
+
+/** Payload-ul meu (din ultimul Wrapped). demo = făcut din Wrapped-ul demo, nu din pozele mele. */
+export function loadMyPayload(): { payload: CrewPayload; demo: boolean } | null {
+  try {
+    const raw = JSON.parse(get(CREW_PAYLOAD_KEY) ?? "null") as unknown;
+    const payload = parseCrewPayload(raw);
+    if (!payload) return null;
+    return { payload, demo: (raw as { demo?: unknown }).demo === true };
+  } catch {
+    return null;
+  }
+}
+
+function saveMyPayload(payload: CrewPayload, demo: boolean): void {
+  set(CREW_PAYLOAD_KEY, JSON.stringify(demo ? { ...payload, demo: true } : payload));
+}
+
+export const loadNickname = () => get(NICKNAME_KEY) ?? "";
+export const saveNickname = (n: string) => set(NICKNAME_KEY, cleanNickname(n));
+
+/** Crew-ul pentru care omul s-a dus să-și facă Wrapped-ul (după acord, de pe pagina crew-ului). */
+export const setPendingCrew = (code: string) => set(PENDING_CREW_KEY, normalizeCrewCode(code));
+const pendingCrew = () => normalizeCrewCode(get(PENDING_CREW_KEY) ?? "");
+
+/**
+ * Apelat de /wrapped după ce story-ul e gata. Salvează payload-ul local și intră în fundal în crew-uri.
+ * Acordul se dă doar pe ecranul de intrare din /crew/CODE: intrăm doar în crew-uri deja acceptate acolo
+ * (lista bpw.crews sau bpw.pendingCrew). ?crew=CODE din URL fără acord nu face nimic.
+ * Wrapped-ul real actualizează toate crew-urile mele; demo-ul nu suprascrie un payload real și intră
+ * doar în crew-ul din URL/în așteptare (pentru pitch).
+ */
+export function crewAfterWrapped(stats: WrappedStats, persona: PersonaId | null, opts: { demo?: boolean } = {}): void {
+  try {
+    const demo = opts.demo === true;
+    const existing = loadMyPayload();
+    if (!(demo && existing && !existing.demo)) saveMyPayload(crewPayloadFromStats(stats, persona), demo);
+    const mine = loadMyPayload();
+    if (!mine) return;
+
+    const fromUrl = normalizeCrewCode(new URLSearchParams(location.search).get("crew") ?? "");
+    const pending = pendingCrew();
+    const targets = new Set<string>();
+    for (const c of [fromUrl, pending]) if (c && (c === pending || isMyCrew(c))) targets.add(c);
+    if (!demo) for (const c of myCrews()) targets.add(c.code);
+
+    const nick = loadNickname();
+    for (const code of targets) {
+      if (code === DEMO_CREW_CODE || !isCrewCode(code)) continue;
+      void joinCrew(code, nick, mine.payload).then((r) => {
+        if (r.status === "ok") {
+          if (!isMyCrew(code)) rememberCrew(code, null);
+          if (code === pending) setPendingCrewNull();
+        } else if (r.status === "not_found") {
+          forgetCrew(code);
+          if (code === pending) setPendingCrewNull();
+        }
+      });
+    }
+  } catch {
+    // Crew e un extra: nu strică niciodată Wrapped-ul
+  }
+}
+
+const setPendingCrewNull = () => set(PENDING_CREW_KEY, null);

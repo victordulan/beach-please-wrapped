@@ -1,12 +1,17 @@
-// Crew: prieteni și grupuri fără cont. Logică pură (fără rețea, fără localStorage).
+// Crew: prieteni și grupuri fără cont. Logică pură (fără rețea) + lista locală bpw.crews (citită și de /mosh).
 // Art. 9.5: un membru împarte DOAR porecla (curățată cu cleanNickname) și payload-ul de mai jos.
 // Nicio poză, niciun id de media, nicio dată calendaristică, niciun id de telefon spre ceilalți.
 import { PERSONA_IDS } from "@/lib/ai/personas";
 import { localHHMM } from "@/lib/festival";
+import { cleanNickname } from "@/lib/nickname";
 import { slotById } from "@/lib/timetable";
 import type { PersonaId, WrappedStats } from "@/lib/types";
 
 export const DEMO_CREW_CODE = "DEMO42";
+/** localStorage: crew-urile în care sunt, [{code, name}]. Scris doar după acordul de pe ecranul de intrare. */
+export const CREWS_KEY = "bpw.crews";
+/** Crew-urile se șterg pe server după atâtea zile (supabase/crew.sql, expires_at). */
+export const CREW_TTL_DAYS = 7;
 export const CREW_MAX_MEMBERS = 30;
 /** Alfabetul codurilor (fără 0/O/1/I, ca să nu se încurce la dictat). Același ca în supabase/crew.sql. */
 export const CREW_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -195,4 +200,80 @@ export function normalizeCrewCode(raw: string): string {
 
 export function isCrewCode(code: string): boolean {
   return code === DEMO_CREW_CODE || CODE_RE.test(code);
+}
+
+/** Numele unui crew, curățat ca porecla (32 de caractere). null = fără nume (sau unul interzis). */
+export function cleanCrewName(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const n = cleanNickname(raw, 32);
+  return n === "Anonim" ? null : n;
+}
+
+/** „Se șterge în 6 zile” / „în mai puțin de o zi”, din expires_at. */
+export function expiryLabel(expiresAt: string | null, now: Date = new Date()): string | null {
+  const t = expiresAt ? new Date(expiresAt).getTime() : NaN;
+  if (Number.isNaN(t)) return null;
+  const left = t - now.getTime();
+  if (left < 86_400_000) return "Se șterge în mai puțin de o zi";
+  return `Se șterge în ${plural(Math.ceil(left / 86_400_000), "zi", "zile")}`;
+}
+
+// ── Lista locală bpw.crews ──────────────────────────────────────────────────────────────────────────
+type StoredCrew = { code: string; name: string | null };
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readStored(): StoredCrew[] {
+  try {
+    const raw: unknown = JSON.parse(storage()?.getItem(CREWS_KEY) ?? "[]");
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    const out: StoredCrew[] = [];
+    for (const x of raw) {
+      if (!x || typeof x !== "object") continue;
+      const code = normalizeCrewCode(String((x as { code?: unknown }).code ?? ""));
+      if (code === DEMO_CREW_CODE || !isCrewCode(code) || seen.has(code)) continue;
+      seen.add(code);
+      out.push({ code, name: cleanCrewName((x as { name?: unknown }).name) });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function writeStored(list: StoredCrew[]): void {
+  try {
+    storage()?.setItem(CREWS_KEY, JSON.stringify(list.slice(0, 20)));
+  } catch {
+    // stocare plină sau mod privat: lista se pierde, crew-ul rămâne pe server
+  }
+}
+
+/** Crew-urile mele, din localStorage. Sigur pe server (listă goală), nu aruncă. Fără nume → codul. */
+export function myCrews(): { code: string; name: string }[] {
+  return readStored().map((c) => ({ code: c.code, name: c.name ?? c.code }));
+}
+
+/** Adaugă sau actualizează un crew în listă (primul = cel mai recent). */
+export function rememberCrew(code: string, name: string | null): void {
+  const c = normalizeCrewCode(code);
+  if (c === DEMO_CREW_CODE || !isCrewCode(c)) return;
+  writeStored([{ code: c, name: cleanCrewName(name) }, ...readStored().filter((x) => x.code !== c)]);
+}
+
+export function forgetCrew(code: string): void {
+  const c = normalizeCrewCode(code);
+  writeStored(readStored().filter((x) => x.code !== c));
+}
+
+export function isMyCrew(code: string): boolean {
+  const c = normalizeCrewCode(code);
+  return readStored().some((x) => x.code === c);
 }

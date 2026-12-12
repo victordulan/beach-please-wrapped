@@ -1,14 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import demoCrew from "@/data/crew-demo.json";
 import {
   crewHighlights,
   crewPayloadFromStats,
+  CREWS_KEY,
   type CrewMember,
   type CrewPayload,
   DEMO_CREW_CODE,
+  expiryLabel,
   fmtDuration,
   isCrewCode,
   membersLabel,
+  myCrews,
   normalizeCrewCode,
   parseCrewPayload,
   rankCompanions,
@@ -292,5 +295,67 @@ describe("crew-ul demo (data/crew-demo.json)", () => {
     expect(ranked.every((r) => r.slotIds.length > 0)).toBe(true);
     const h = crewHighlights([member("Tu", me, true), ...members]);
     expect(h.topSet).toMatchObject({ count: 5, of: 5 });
+  });
+});
+
+describe("myCrews (citit de /mosh din localStorage bpw.crews)", () => {
+  const withStorage = (raw: string | null | (() => never)) => {
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => {
+        if (typeof raw === "function") return raw();
+        return k === CREWS_KEY ? raw : null;
+      },
+      setItem: () => undefined,
+    });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pe server (fără localStorage) → listă goală", () => {
+    expect(myCrews()).toEqual([]);
+  });
+
+  it("gol, JSON stricat, nu e listă sau getItem aruncă → listă goală", () => {
+    for (const raw of [null, "", "{nu", "{}", "42"]) {
+      withStorage(raw);
+      expect(myCrews()).toEqual([]);
+    }
+    withStorage(() => {
+      throw new Error("SecurityError");
+    });
+    expect(myCrews()).toEqual([]);
+  });
+
+  it("curăță: cod valid și unic, fără crew-ul demo, nume curățat, fără nume → codul", () => {
+    withStorage(
+      JSON.stringify([
+        { code: "abc234", name: "  Gașca   de la gard " },
+        { code: "ABC234", name: "dublură" },
+        { code: "OOPS00", name: "cod invalid" },
+        { code: "DEMO42", name: "demo" },
+        { code: "XYZ789", name: "fuckboys" },
+        { code: "QRS456" },
+        null,
+        "ABC999",
+      ]),
+    );
+    expect(myCrews()).toEqual([
+      { code: "ABC234", name: "Gașca de la gard" },
+      { code: "XYZ789", name: "XYZ789" },
+      { code: "QRS456", name: "QRS456" },
+    ]);
+  });
+});
+
+describe("expiryLabel (crew-urile se șterg după 7 zile)", () => {
+  const now = new Date("2026-07-13T10:00:00Z");
+  it("zile rămase, rotunjite în sus", () => {
+    expect(expiryLabel("2026-07-20T10:00:00Z", now)).toBe("Se șterge în 7 zile");
+    expect(expiryLabel("2026-07-14T11:00:00Z", now)).toBe("Se șterge în 2 zile");
+    expect(expiryLabel("2026-07-14T09:00:00Z", now)).toBe("Se șterge în mai puțin de o zi");
+    expect(expiryLabel("2026-07-13T09:00:00Z", now)).toBe("Se șterge în mai puțin de o zi");
+  });
+  it("fără dată sau dată stricată → null", () => {
+    expect(expiryLabel(null, now)).toBeNull();
+    expect(expiryLabel("x", now)).toBeNull();
   });
 });
