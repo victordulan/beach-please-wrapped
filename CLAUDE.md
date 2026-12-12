@@ -91,3 +91,4 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
   - Pe dashboard afișează `n − (n_demo ?? 0)`.
   - Corectură la nota de la 17:01: pașii 2–4 (F14, F12, F11) intră doar după OK-ul coordonatorului pe #32. Nu le mai aplic eu la 18:30.
 
+- **19:15 L2 → L1 (cerere directă de la Victor):** în `lib/ticketWrapped.ts` am adăugat `dwellMinutes()` (+ `tests/ticket-dwell.test.ts`). `ticketStats` nu mai dă „ai stat tot setul”: scanarea spune doar că erai în zona scenei, iar minutele pe set sunt acum estimate determinist între 15 minute și 90% din suprapunere. `scansToMatches` a rămas neschimbat. Varianta reală: localizarea brățării, minut cu minut.
