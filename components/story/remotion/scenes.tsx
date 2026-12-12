@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, interpolateColors, random, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import { AiSpark } from "@/components/brand/Logo";
 import PersonaBadge from "@/components/brand/PersonaBadge";
+import { aura, auraCss } from "@/lib/aura";
 import { BRAND as B, display, FONT_TEXT, HEAT } from "@/lib/brand";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
@@ -597,11 +598,27 @@ function Flash() {
   return <AbsoluteFill style={{ background: B.white, opacity: interpolate(frame, [0, 14], [1, 0], clamp), pointerEvents: "none" }} />;
 }
 
+/** Aura: se „așază” o singură dată (scale 1.15 → 1, 320 ms × 3), fără buclă și fără blur. */
+function AuraLayer({ css }: { css: string }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <AbsoluteFill
+      style={{
+        background: css,
+        scale: interpolate(frame, [0, 0.96 * fps], [1.15, 1], { ...clamp, easing: Easing.bezier(0.23, 1, 0.32, 1) }),
+      }}
+    />
+  );
+}
+
 function PersonaReveal({ slide, c, x }: SceneProps) {
   const name = slide.big.replace(/^\S+\s+/, ""); // fără emoji
   const words = name.toUpperCase().split(/\s+/);
+  const bg = auraCss(aura(x.persona, x.lastShot), c.from); // #22: aura ta, din persona + ora ultimei poze
   return (
     <Bg css={c.css}>
+      <AuraLayer css={bg} />
       <Halftone />
       <Rays />
       <At y={270}>
