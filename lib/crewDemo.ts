@@ -22,3 +22,9 @@ export function demoCrewData(): CrewData {
     ],
   };
 }
+
+/**
+ * F14: un membru fictiv din DEMO42 care încă n-are Wrapped (nominalizatul de la „Premiile gășcii”).
+ * Nu intră în demoCrewData(), ca /crew/DEMO42 să rămână neschimbat; îl adaugă doar secțiunea de premii (withDemoNominee).
+ */
+export const DEMO_NOMINEE = "Radu";
