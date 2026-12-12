@@ -107,6 +107,9 @@ export default function RemotionStory({
   const go = useCallback(
     (n: number) => {
       const k = Math.max(0, Math.min(tl.length - 1, n));
+      // pauză întâi: seekTo() în timpul redării lasă în Player un „reia după seek” care, la finalul poveștii,
+      // apela play() pe ultimul cadru și o lua de la capăt
+      player.current?.pause();
       player.current?.seekTo(tl[k].start);
       setFrame(tl[k].start);
       player.current?.play();
@@ -124,6 +127,7 @@ export default function RemotionStory({
   }, [idx, go]);
 
   const downAt = useRef(0);
+  const pressing = useRef(false);
 
   return (
     <div className="fixed inset-0 flex flex-col text-white" style={{ background: "#001030" }}>
@@ -164,9 +168,11 @@ export default function RemotionStory({
           className="absolute inset-0 z-10"
           onPointerDown={() => {
             downAt.current = performance.now();
+            pressing.current = true;
             player.current?.pause();
           }}
           onPointerUp={(e) => {
+            pressing.current = false;
             const held = performance.now() - downAt.current > 350;
             if (held) {
               player.current?.play();
@@ -182,7 +188,12 @@ export default function RemotionStory({
             const r = e.currentTarget.getBoundingClientRect();
             go((e.clientX - r.left) / r.width < 0.3 ? idx - 1 : idx + 1);
           }}
-          onPointerLeave={() => player.current?.play()}
+          onPointerLeave={() => {
+            // reluăm doar pauza pusă de apăsare; altfel, la finalul poveștii play() ar porni-o de la început
+            if (!pressing.current) return;
+            pressing.current = false;
+            player.current?.play();
+          }}
         />
       </div>
       {footer && (
