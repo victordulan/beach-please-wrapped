@@ -138,7 +138,17 @@ function Running({ v, now: t }: { v: RunView; now: number }) {
   );
 }
 
-function RoomResult({ v, pit, onAgain }: { v: Extract<OperatorView, { k: "result" }>; pit: number; onAgain: () => void }) {
+function RoomResult({
+  v,
+  pit,
+  onAgain,
+  onBack,
+}: {
+  v: Extract<OperatorView, { k: "result" }>;
+  pit: number;
+  onAgain: () => void;
+  onBack: () => void;
+}) {
   const s = v.summary;
   if (s.phones === 0) {
     return (
@@ -149,8 +159,8 @@ function RoomResult({ v, pit, onAgain }: { v: Extract<OperatorView, { k: "result
         <p className="mt-[2vh] text-[min(3.4vh,2.3vw)] text-white/80">
           Telefoanele sunt pe /mosh, cu pagina deschisă? Acum în pit: {pit}.
         </p>
-        <PrimaryButton className="mt-[4vh]" onClick={onAgain}>
-          Încă un drop
+        <PrimaryButton className="mt-[4vh]" onClick={onBack}>
+          Înapoi
         </PrimaryButton>
       </div>
     );
@@ -187,9 +197,10 @@ function RoomResult({ v, pit, onAgain }: { v: Extract<OperatorView, { k: "result
             </li>
           ))}
         </ol>
-        <PrimaryButton className="mt-[4vh]" onClick={onAgain}>
-          Încă un drop
-        </PrimaryButton>
+        <div className="mt-[4vh] flex flex-wrap gap-[1.2vw]">
+          <PrimaryButton onClick={onAgain}>Încă un drop</PrimaryButton>
+          <SecondaryButton onClick={onBack}>Înapoi</SecondaryButton>
+        </div>
       </div>
     </div>
   );
@@ -201,7 +212,7 @@ export default function DropPage() {
   const qa = useSyncExternalStore(onStorage, qaSnapshot, () => false);
   const running = v.k === "run";
   const now = useClock(running ? v.id : null);
-  const pit = usePitCount(v.k === "idle" || v.k === "failed" || v.k === "result");
+  const pit = usePitCount(v.k !== "run");
   const flashRef = useRef<HTMLDivElement>(null);
   const flashed = useRef<string | null>(null);
 
@@ -296,7 +307,9 @@ export default function DropPage() {
           </p>
         )}
         {v.k === "run" && <Running v={v} now={now} />}
-        {v.k === "result" && <RoomResult v={v} pit={pit} onAgain={() => op.reset()} />}
+        {v.k === "result" && (
+          <RoomResult v={v} pit={pit} onAgain={() => op.fire(DROP_GO_IN_MS)} onBack={() => op.reset()} />
+        )}
       </section>
 
       <footer className="text-[min(2.2vh,1.5vw)] text-white/45">D = drop în 10 s · 3 = drop în 3 s · R = înapoi</footer>
