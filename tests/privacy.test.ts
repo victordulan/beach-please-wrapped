@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AI_IMAGES_ENABLED } from "@/lib/ai/client";
-import { AwardMemberSchema } from "@/lib/ai/crewAwardsSchema";
+import { AwardMemberSchema, CrewAwardsRequest } from "@/lib/ai/crewAwardsSchema";
 import { AI_IMAGE_SIDE, MAX_IMAGES } from "@/lib/ai/guards";
 import { MCRequest } from "@/lib/ai/mcSchema";
 import { AnalyzeRequest } from "@/lib/ai/schema";
@@ -152,6 +152,8 @@ const find = (rows: DataRow[], what: RegExp): DataRow => {
 };
 const text = (r: DataRow) => Object.values(r).join(" ");
 const src = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
+/** deviceId-ul din body e doar cheia limitei pe serverul nostru: rândurile Claude nu pot lăsa să pară că pleacă la AI. */
+const DEVICE_NOT_TO_CLAUDE = "La Claude nu ajunge id-ul aleator al telefonului";
 
 describe("DATA_MAP / dataMap", () => {
   it("15 rânduri complete în ambele stări, `what` unic (cheia din /privacy), fără numele festivalului (Art. 9.1)", () => {
@@ -214,11 +216,15 @@ describe("DATA_MAP / dataMap", () => {
     expect(Object.keys(AnalyzeRequest.shape.stats.shape).sort()).toEqual(Object.keys(WORDS).sort());
     expect(r).toContain(`(${Object.keys(WORDS).length} câmpuri)`);
     for (const w of [...Object.values(WORDS), "Claude", "id-ul aleator", "nu le salvăm"]) expect(r).toContain(w);
+    // app/api/analyze: deviceId e doar cheia limitei; în prompt intră doar stats (și pozele, cu bifa)
+    expect(r).toContain(DEVICE_NOT_TO_CLAUDE);
   });
 
-  it("semnalele pozelor: rămân pe telefon, dar rândul spune ce cifre trase din ele ajung la AI", () => {
+  it("semnalele pozelor și clipurilor: rămân pe telefon; rândul spune toate cifrele trase din ele care ajung la AI", () => {
     const r = text(find(dataMap(false), /^Ora pozelor/));
-    for (const t of ["Nu pleacă de pe telefon", "selfie-uri", "de grup", "la apus"]) expect(r).toContain(t);
+    expect(r).not.toMatch(/doar trei/); // din ora pozelor ies și seturile, zilele, ora ultimei poze (lib/stats.ts)
+    for (const t of ["Nu pleacă de pe telefon", "artiștii la care ai fost", "zilele", "ora ultimei poze", "pozele la apus", "selfie-uri", "de grup", "clipuri", "scorul de mosh"])
+      expect(r).toContain(t);
   });
 
   it("limita la AI din memoria serverului: nu promite «câteva minute» (cheile stau cât trăiește instanța)", () => {
@@ -245,6 +251,17 @@ describe("DATA_MAP / dataMap", () => {
     expect(Object.keys(AwardMemberSchema.shape).sort()).toEqual(Object.keys(WORDS).sort()); // câmp nou → descrie-l și în DATA_MAP
     for (const w of Object.values(WORDS)) expect(r).toContain(w);
     for (const t of ["Claude", "celorlalți", "Fără porecle", "nu le salvăm", "✦ text generat cu AI"]) expect(r).toContain(t);
+    // și nivelul de sus al cererii: câmp nou în body sau în stats → descrie-l aici
+    const TOP: Record<string, string> = {
+      crewSize: "câți sunteți",
+      distinctSets: "câte seturi diferite",
+      crewSet: "câți ați fost la setul cel mai comun",
+      members: "M1, M2",
+    };
+    expect(Object.keys(CrewAwardsRequest.shape).sort()).toEqual(["deviceId", "stats"]);
+    expect(Object.keys(CrewAwardsRequest.shape.stats.shape).sort()).toEqual(Object.keys(TOP).sort());
+    for (const w of Object.values(TOP)) expect(r).toContain(w);
+    expect(r).toContain(DEVICE_NOT_TO_CLAUDE); // app/api/crew-awards: la Claude pleacă doar JSON.stringify(stats)
   });
 
   it("crainicul (F12): pleacă de pe ecranul mare, nu de pe telefon; fiecare cifră trimisă e descrisă", () => {
@@ -262,6 +279,9 @@ describe("DATA_MAP / dataMap", () => {
     };
     expect(Object.keys(MCRequest.shape.snapshot.shape).sort()).toEqual(Object.keys(WORDS).sort());
     for (const w of Object.values(WORDS)) expect(r).toContain(w);
+    const TOP: Record<string, string> = { venue: "ecranul (scena sau bătălia)", snapshot: "energia medie", kinds: "ce fel de replici cere", round: "numărul rundei" };
+    expect(Object.keys(MCRequest.shape).sort()).toEqual(Object.keys(TOP).sort());
+    for (const w of Object.values(TOP)) expect(r).toContain(w);
     for (const t of ["Claude", "ecranul mare", "nu de pe telefoane", "30 de secunde", "nu le salvăm", "porecla liderului", "titlul melodiei"]) expect(r).toContain(t);
   });
 

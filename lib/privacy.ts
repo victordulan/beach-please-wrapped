@@ -30,17 +30,17 @@ export function dataMap(imagesOn: boolean): DataRow[] {
           erase: "Închizi pagina.",
         },
     {
-      what: "Ora pozelor, câte fețe apar, lumina, colajul",
+      what: "Ora pozelor, câte fețe apar, lumina, mișcarea din clipuri, colajul",
       where: "Calculate pe telefon, în memoria paginii.",
       retention: "Cât e pagina deschisă.",
       basis:
-        "Nu pleacă de pe telefon. În statisticile pentru AI (rândul următor) intră doar trei cifre trase din ele: câte poze la apus, ce parte sunt selfie-uri și ce parte sunt de grup.",
+        "Nu pleacă de pe telefon. La AI (rândul următor) ajung doar cifre calculate din ele, nu pozele sau clipurile: din ora pozelor, artiștii la care ai fost, zilele, ora ultimei poze și pozele la apus; din fețe, ce parte sunt selfie-uri și ce parte sunt de grup; din clipuri, scorul de mosh.",
       erase: "Închizi pagina.",
     },
     {
       what: "Statisticile Wrapped-ului, pentru textele AI (9 câmpuri)",
       where:
-        "Claude (Anthropic), prin serverul nostru, ca să scrie textele: artiștii din program la care ai fost, artistul cu cele mai multe poze, ora ultimei poze, câte poze la apus, scorul maxim de mosh, câte zile ai venit, ce parte din poze sunt selfie-uri și ce parte sunt poze de grup, tipul de festivalier propus de telefon. Plus id-ul aleator al telefonului, pentru limită.",
+        "Claude (Anthropic), prin serverul nostru, ca să scrie textele: artiștii din program la care ai fost, artistul cu cele mai multe poze, ora ultimei poze, câte poze la apus, scorul maxim de mosh, câte zile ai venit, ce parte din poze sunt selfie-uri și ce parte sunt poze de grup, tipul de festivalier propus de telefon. La Claude nu ajunge id-ul aleator al telefonului: îl folosește doar serverul nostru, pentru limită.",
       retention: NOT_KEPT,
       basis: "Serviciul cerut de tine: textele Wrapped-ului. Fără nume, email sau număr.",
       erase: "Nu rămâne nimic la noi de șters.",
@@ -71,7 +71,7 @@ export function dataMap(imagesOn: boolean): DataRow[] {
     {
       what: "Premiile găștii: cifrele anonime ale crew-ului",
       where:
-        "Claude (Anthropic), prin serverul nostru, când cineva din crew apasă «Dă premiile găștii». Pleacă cifrele tuturor membrilor, deci și ale celorlalți, cu id-uri M1, M2… în loc de porecle: câte concerte, minutele, zilele, ora ultimei poze (HH:MM), scorul de mosh, tipul de festivalier, câte seturi după miezul nopții, minutele la setul cu cei mai mulți din crew și cu cine din crew a stat fiecare cel mai mult (id, minute, seturi). Plus câți sunteți, câte seturi diferite, câți ați fost la setul cel mai comun și id-ul aleator al telefonului, pentru limită.",
+        "Claude (Anthropic), prin serverul nostru, când cineva din crew apasă «Dă premiile găștii». Pleacă cifrele tuturor membrilor, deci și ale celorlalți, cu id-uri M1, M2… în loc de porecle: câte concerte, minutele, zilele, ora ultimei poze (HH:MM), scorul de mosh, tipul de festivalier, câte seturi după miezul nopții, minutele la setul cu cei mai mulți din crew și cu cine din crew a stat fiecare cel mai mult (id, minute, seturi). Plus câți sunteți, câte seturi diferite și câți ați fost la setul cel mai comun. La Claude nu ajunge id-ul aleator al telefonului: îl folosește doar serverul nostru, pentru limită.",
       retention: `${NOT_KEPT} Premiile rămân doar pe telefon.`,
       basis:
         "Serviciul cerut de cine apasă butonul. Fără porecle, fără numele sau codul crew-ului: poreclele le pune telefonul. Textul e marcat «✦ text generat cu AI».",
