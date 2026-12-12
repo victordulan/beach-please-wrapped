@@ -1,0 +1,1182 @@
+{
+ "festival": {
+  "id": "bp2026",
+  "name": "Beach, Please! 2026",
+  "windowStart": "2026-07-08T12:00:00+03:00",
+  "windowEnd": "2026-07-13T08:00:00+03:00",
+  "timezoneOffset": "+03:00",
+  "stages": [
+   {
+    "id": "main",
+    "name": "Main Stage",
+    "priority": 1
+   },
+   {
+    "id": "essence",
+    "name": "Essence Stage",
+    "priority": 2
+   },
+   {
+    "id": "nibiru",
+    "name": "Nibiru Arena",
+    "priority": 3
+   }
+  ],
+  "dayStartHour": 12,
+  "dayEndHour": 8
+ },
+ "slots": [
+  {
+   "id": "d1-essence-1800",
+   "artist": "Dulka",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T18:00:00+03:00",
+   "end": "2026-07-08T18:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-1840",
+   "artist": "Iorga",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T18:40:00+03:00",
+   "end": "2026-07-08T19:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-1930",
+   "artist": "Vanilla",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T19:30:00+03:00",
+   "end": "2026-07-08T20:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-2010",
+   "artist": "DJ Na-No (DJ Nano)",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T20:10:00+03:00",
+   "end": "2026-07-08T20:55:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-2055",
+   "artist": "Lazy Ed",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T20:55:00+03:00",
+   "end": "2026-07-08T21:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-2135",
+   "artist": "DJ Lucian",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T21:35:00+03:00",
+   "end": "2026-07-08T22:20:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d1-essence-2220",
+   "artist": "Killa Fonic",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T22:20:00+03:00",
+   "end": "2026-07-08T23:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-2315",
+   "artist": "Șatra B.E.N.Z.",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-08T23:15:00+03:00",
+   "end": "2026-07-09T00:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-0010",
+   "artist": "Albert NBN",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-09T00:10:00+03:00",
+   "end": "2026-07-09T01:05:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-0105",
+   "artist": "DJ Lucky",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-09T01:05:00+03:00",
+   "end": "2026-07-09T02:05:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d1-essence-0205",
+   "artist": "Petre Ștefan",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-09T02:05:00+03:00",
+   "end": "2026-07-09T02:55:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d1-essence-0255",
+   "artist": "Rava & Friends",
+   "stageId": "essence",
+   "day": 1,
+   "start": "2026-07-09T02:55:00+03:00",
+   "end": "2026-07-09T03:55:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-1700",
+   "artist": "Hriscu",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T17:00:00+03:00",
+   "end": "2026-07-09T17:45:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-1745",
+   "artist": "DJ Oldskull",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T17:45:00+03:00",
+   "end": "2026-07-09T18:55:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-1800",
+   "artist": "Vanilla",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T18:00:00+03:00",
+   "end": "2026-07-09T18:40:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-main-1840",
+   "artist": "ApolloRed1",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T18:40:00+03:00",
+   "end": "2026-07-09T19:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-1855",
+   "artist": "Roza (IHATEROZA)",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T18:55:00+03:00",
+   "end": "2026-07-09T19:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-1930",
+   "artist": "prettifun",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T19:30:00+03:00",
+   "end": "2026-07-09T20:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-1940",
+   "artist": "RYAA",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T19:40:00+03:00",
+   "end": "2026-07-09T20:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-nibiru-2000",
+   "artist": "DJ Woody",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-09T20:00:00+03:00",
+   "end": "2026-07-09T21:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-2025",
+   "artist": "Gheboasă",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T20:25:00+03:00",
+   "end": "2026-07-09T21:20:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-main-2030",
+   "artist": "xaviersobased",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T20:30:00+03:00",
+   "end": "2026-07-09T21:10:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-nibiru-2110",
+   "artist": "U-Gin",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-09T21:10:00+03:00",
+   "end": "2026-07-09T22:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-2120",
+   "artist": "DZWS & Lucawts",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T21:20:00+03:00",
+   "end": "2026-07-09T22:15:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-main-2135",
+   "artist": "Erika Isac",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T21:35:00+03:00",
+   "end": "2026-07-09T22:00:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-essence-2215",
+   "artist": "Vanilla",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T22:15:00+03:00",
+   "end": "2026-07-09T23:05:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-nibiru-2220",
+   "artist": "Mentol",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-09T22:20:00+03:00",
+   "end": "2026-07-09T23:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-2225",
+   "artist": "Alex Velea",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T22:25:00+03:00",
+   "end": "2026-07-09T23:20:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-essence-2305",
+   "artist": "Petre Ștefan",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-09T23:05:00+03:00",
+   "end": "2026-07-10T00:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-2320",
+   "artist": "Nemzzz",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-09T23:20:00+03:00",
+   "end": "2026-07-10T00:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-nibiru-2330",
+   "artist": "Serr",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-09T23:30:00+03:00",
+   "end": "2026-07-10T00:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-0015",
+   "artist": "DJ Cash (Young Thug DJ)",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-10T00:15:00+03:00",
+   "end": "2026-07-10T01:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-nibiru-0040",
+   "artist": "Arias",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-10T00:40:00+03:00",
+   "end": "2026-07-10T01:50:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-0130",
+   "artist": "Tussin",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-10T01:30:00+03:00",
+   "end": "2026-07-10T02:30:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-nibiru-0150",
+   "artist": "Nano",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-10T01:50:00+03:00",
+   "end": "2026-07-10T03:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-0230",
+   "artist": "La Familia",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-10T02:30:00+03:00",
+   "end": "2026-07-10T03:45:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-0240",
+   "artist": "Albert NBN",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-10T02:40:00+03:00",
+   "end": "2026-07-10T03:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-nibiru-0300",
+   "artist": "MoonSound",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-10T03:00:00+03:00",
+   "end": "2026-07-10T04:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-0320",
+   "artist": "Badd G",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-10T03:20:00+03:00",
+   "end": "2026-07-10T03:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-0340",
+   "artist": "YNY Sebi",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-10T03:40:00+03:00",
+   "end": "2026-07-10T04:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-essence-0345",
+   "artist": "OG Eastbull",
+   "stageId": "essence",
+   "day": 2,
+   "start": "2026-07-10T03:45:00+03:00",
+   "end": "2026-07-10T04:45:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d2-nibiru-0410",
+   "artist": "DJ Andi",
+   "stageId": "nibiru",
+   "day": 2,
+   "start": "2026-07-10T04:10:00+03:00",
+   "end": "2026-07-10T05:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d2-main-0420",
+   "artist": "IDK",
+   "stageId": "main",
+   "day": 2,
+   "start": "2026-07-10T04:20:00+03:00",
+   "end": "2026-07-10T05:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-1700",
+   "artist": "Bad & Boujee",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T17:00:00+03:00",
+   "end": "2026-07-10T18:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-1800",
+   "artist": "Calinacho",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T18:00:00+03:00",
+   "end": "2026-07-10T18:30:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d3-essence-1830",
+   "artist": "DIZO",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T18:30:00+03:00",
+   "end": "2026-07-10T19:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-1830",
+   "artist": "DJ Na-No (DJ Nano)",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T18:30:00+03:00",
+   "end": "2026-07-10T19:15:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d3-essence-1910",
+   "artist": "Serotone",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T19:10:00+03:00",
+   "end": "2026-07-10T19:55:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-1915",
+   "artist": "Marko Glass & Bvcovia",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T19:15:00+03:00",
+   "end": "2026-07-10T20:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-1955",
+   "artist": "Churo & Farcas",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T19:55:00+03:00",
+   "end": "2026-07-10T20:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-2015",
+   "artist": "Rich Amiri",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T20:15:00+03:00",
+   "end": "2026-07-10T21:15:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d3-essence-2035",
+   "artist": "Arkan (Arkanian)",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T20:35:00+03:00",
+   "end": "2026-07-10T21:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-2115",
+   "artist": "JELEEL!",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T21:15:00+03:00",
+   "end": "2026-07-10T21:55:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d3-essence-2120",
+   "artist": "Badd G",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T21:20:00+03:00",
+   "end": "2026-07-10T22:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-2225",
+   "artist": "Calinacho",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T22:25:00+03:00",
+   "end": "2026-07-10T23:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-2225",
+   "artist": "Puya",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T22:25:00+03:00",
+   "end": "2026-07-10T23:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-2320",
+   "artist": "DJ Na-No (DJ Nano)",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-10T23:20:00+03:00",
+   "end": "2026-07-11T00:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-2335",
+   "artist": "Ski Mask the Slump God",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-10T23:35:00+03:00",
+   "end": "2026-07-11T00:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-0020",
+   "artist": "Remy Lewbel",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-11T00:20:00+03:00",
+   "end": "2026-07-11T01:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-0100",
+   "artist": "ROBI",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-11T01:00:00+03:00",
+   "end": "2026-07-11T02:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-0100",
+   "artist": "Yeat",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-11T01:00:00+03:00",
+   "end": "2026-07-11T02:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-0200",
+   "artist": "IDK",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-11T02:00:00+03:00",
+   "end": "2026-07-11T03:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-0230",
+   "artist": "IAN x Azteca",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-11T02:30:00+03:00",
+   "end": "2026-07-11T03:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-essence-0310",
+   "artist": "Killa Fonic",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-11T03:10:00+03:00",
+   "end": "2026-07-11T04:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-0330",
+   "artist": "Oscar",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-11T03:30:00+03:00",
+   "end": "2026-07-11T04:20:00+03:00",
+   "confidence": "low"
+  },
+  {
+   "id": "d3-essence-0420",
+   "artist": "New Era",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-11T04:20:00+03:00",
+   "end": "2026-07-11T04:45:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-0420",
+   "artist": "Rava",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-11T04:20:00+03:00",
+   "end": "2026-07-11T05:00:00+03:00",
+   "confidence": "low"
+  },
+  {
+   "id": "d3-essence-0445",
+   "artist": "Close Vibe",
+   "stageId": "essence",
+   "day": 3,
+   "start": "2026-07-11T04:45:00+03:00",
+   "end": "2026-07-11T05:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d3-main-0445",
+   "artist": "Playboi Carti",
+   "stageId": "main",
+   "day": 3,
+   "start": "2026-07-11T04:45:00+03:00",
+   "end": "2026-07-11T05:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-1700",
+   "artist": "Balkan",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T17:00:00+03:00",
+   "end": "2026-07-11T17:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-1730",
+   "artist": "Deyu",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T17:30:00+03:00",
+   "end": "2026-07-11T18:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-1800",
+   "artist": "AdelinMM",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-11T18:00:00+03:00",
+   "end": "2026-07-11T18:50:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-1840",
+   "artist": "DJ Nasa",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T18:40:00+03:00",
+   "end": "2026-07-11T19:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-1850",
+   "artist": "Amuly",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-11T18:50:00+03:00",
+   "end": "2026-07-11T19:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-1940",
+   "artist": "Cezar Guna",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T19:40:00+03:00",
+   "end": "2026-07-11T20:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-1940",
+   "artist": "Babasha",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-11T19:40:00+03:00",
+   "end": "2026-07-11T20:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-2000",
+   "artist": "Lucas",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-11T20:00:00+03:00",
+   "end": "2026-07-11T21:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-2020",
+   "artist": "Tomi Marfă",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T20:20:00+03:00",
+   "end": "2026-07-11T21:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-2105",
+   "artist": "INNA",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-11T21:05:00+03:00",
+   "end": "2026-07-11T21:45:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-2110",
+   "artist": "Deliric x Silent Strike",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T21:10:00+03:00",
+   "end": "2026-07-11T22:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-2110",
+   "artist": "Sebbastian",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-11T21:10:00+03:00",
+   "end": "2026-07-11T22:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-2205",
+   "artist": "B.U.G. Mafia",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-11T22:05:00+03:00",
+   "end": "2026-07-11T23:05:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-2215",
+   "artist": "Vlad Flueraru",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T22:15:00+03:00",
+   "end": "2026-07-11T23:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-2220",
+   "artist": "Manuel Riva",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-11T22:20:00+03:00",
+   "end": "2026-07-11T23:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-2315",
+   "artist": "Vlad Dobrescu",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-11T23:15:00+03:00",
+   "end": "2026-07-12T00:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-2325",
+   "artist": "Quavo",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-11T23:25:00+03:00",
+   "end": "2026-07-12T00:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-2330",
+   "artist": "N'Amour",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-11T23:30:00+03:00",
+   "end": "2026-07-12T00:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-0015",
+   "artist": "DOC",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-12T00:15:00+03:00",
+   "end": "2026-07-12T01:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-0040",
+   "artist": "Dansen",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-12T00:40:00+03:00",
+   "end": "2026-07-12T01:50:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-0120",
+   "artist": "Future",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-12T01:20:00+03:00",
+   "end": "2026-07-12T02:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-0125",
+   "artist": "Maximilian",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-12T01:25:00+03:00",
+   "end": "2026-07-12T02:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-0150",
+   "artist": "Lucian Bărbulescu",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-12T01:50:00+03:00",
+   "end": "2026-07-12T03:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-0240",
+   "artist": "IAN",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-12T02:40:00+03:00",
+   "end": "2026-07-12T04:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-0250",
+   "artist": "Che",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-12T02:50:00+03:00",
+   "end": "2026-07-12T03:50:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-0300",
+   "artist": "Andrew Maze",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-12T03:00:00+03:00",
+   "end": "2026-07-12T04:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-0350",
+   "artist": "Sheck Wes",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-12T03:50:00+03:00",
+   "end": "2026-07-12T04:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-essence-0400",
+   "artist": "Tony One",
+   "stageId": "essence",
+   "day": 4,
+   "start": "2026-07-12T04:00:00+03:00",
+   "end": "2026-07-12T05:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-nibiru-0410",
+   "artist": "DJ Vndrei",
+   "stageId": "nibiru",
+   "day": 4,
+   "start": "2026-07-12T04:10:00+03:00",
+   "end": "2026-07-12T05:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d4-main-0435",
+   "artist": "Azteca",
+   "stageId": "main",
+   "day": 4,
+   "start": "2026-07-12T04:35:00+03:00",
+   "end": "2026-07-12T05:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-1700",
+   "artist": "DJ Undoo",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T17:00:00+03:00",
+   "end": "2026-07-12T18:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-1800",
+   "artist": "Ursaru & Madatorricelli",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-12T18:00:00+03:00",
+   "end": "2026-07-12T18:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-1840",
+   "artist": "Supernova",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T18:40:00+03:00",
+   "end": "2026-07-12T20:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-1840",
+   "artist": "M.G.L.",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-12T18:40:00+03:00",
+   "end": "2026-07-12T19:25:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d5-main-1925",
+   "artist": "DJ Moon (Ken Carson DJ)",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-12T19:25:00+03:00",
+   "end": "2026-07-12T20:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-2000",
+   "artist": "Bergh C",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-12T20:00:00+03:00",
+   "end": "2026-07-12T21:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-2020",
+   "artist": "Tania",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T20:20:00+03:00",
+   "end": "2026-07-12T21:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-2040",
+   "artist": "Nouă Unșpe (911)",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-12T20:40:00+03:00",
+   "end": "2026-07-12T21:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-2110",
+   "artist": "Lexi (DJ Lexi)",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-12T21:10:00+03:00",
+   "end": "2026-07-12T22:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-2120",
+   "artist": "HVNDS",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T21:20:00+03:00",
+   "end": "2026-07-12T22:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-2130",
+   "artist": "SoFaygo",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-12T21:30:00+03:00",
+   "end": "2026-07-12T22:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-2220",
+   "artist": "M.G.L.",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T22:20:00+03:00",
+   "end": "2026-07-12T23:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-2220",
+   "artist": "Andrew Dum",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-12T22:20:00+03:00",
+   "end": "2026-07-12T23:30:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-2305",
+   "artist": "Tyla",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-12T23:05:00+03:00",
+   "end": "2026-07-13T00:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-2310",
+   "artist": "AdelinMM",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T23:10:00+03:00",
+   "end": "2026-07-12T23:55:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-2330",
+   "artist": "Alb Who",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-12T23:30:00+03:00",
+   "end": "2026-07-13T01:40:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-2355",
+   "artist": "Ursaru & Madatorricelli",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-12T23:55:00+03:00",
+   "end": "2026-07-13T00:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-0035",
+   "artist": "Blanco",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-13T00:35:00+03:00",
+   "end": "2026-07-13T01:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-0105",
+   "artist": "Don Toliver",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-13T01:05:00+03:00",
+   "end": "2026-07-13T02:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-0120",
+   "artist": "Candyboii",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-13T01:20:00+03:00",
+   "end": "2026-07-13T02:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-0140",
+   "artist": "HrisQ",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-13T01:40:00+03:00",
+   "end": "2026-07-13T03:20:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-0210",
+   "artist": "Azteca & Sârba & Ray",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-13T02:10:00+03:00",
+   "end": "2026-07-13T03:10:00+03:00",
+   "confidence": "medium"
+  },
+  {
+   "id": "d5-main-0235",
+   "artist": "Homixide Gang (HXG)",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-13T02:35:00+03:00",
+   "end": "2026-07-13T03:35:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-0310",
+   "artist": "Rava & Friends",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-13T03:10:00+03:00",
+   "end": "2026-07-13T04:10:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-0320",
+   "artist": "Daniel Lupaș",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-13T03:20:00+03:00",
+   "end": "2026-07-13T04:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-0335",
+   "artist": "Petre Ștefan",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-13T03:35:00+03:00",
+   "end": "2026-07-13T04:15:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-essence-0410",
+   "artist": "Albert NBN",
+   "stageId": "essence",
+   "day": 5,
+   "start": "2026-07-13T04:10:00+03:00",
+   "end": "2026-07-13T05:00:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-nibiru-0425",
+   "artist": "Tania Nova",
+   "stageId": "nibiru",
+   "day": 5,
+   "start": "2026-07-13T04:25:00+03:00",
+   "end": "2026-07-13T05:25:00+03:00",
+   "confidence": "high"
+  },
+  {
+   "id": "d5-main-0435",
+   "artist": "IAN",
+   "stageId": "main",
+   "day": 5,
+   "start": "2026-07-13T04:35:00+03:00",
+   "end": "2026-07-13T05:20:00+03:00",
+   "confidence": "medium"
+  }
+ ]
+}
