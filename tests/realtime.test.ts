@@ -138,6 +138,79 @@ describe("realtime cu Supabase", () => {
     expect(sb.client.removeChannel).toHaveBeenCalledWith(second);
   });
 
+  it("două onScores pe aceeași pagină (/stage + overlay-ul B) împart o abonare: ambele primesc și după reconectare (M1)", async () => {
+    const sb = fakeSupabase();
+    const rt = await load(sb);
+    const a: number[] = [];
+    const b: number[] = [];
+    const offA = rt.onScores((p) => a.push(p.score));
+    const offB = rt.onScores((p) => b.push(p.score));
+    expect(sb.subscribed("mosh")).toHaveLength(1);
+    const first = sb.subscribed("mosh")[0];
+    expect(first.handlers).toHaveLength(1); // un singur .on() pe canal, nu câte unul per ascultător
+    first.emit("SUBSCRIBED");
+    first.deliver("score", score(10));
+    first.emit("CHANNEL_ERROR"); // blip de Wi-Fi
+    await vi.advanceTimersByTimeAsync(1250);
+    const second = sb.subscribed("mosh")[1];
+    expect(second).toBeDefined();
+    second.emit("SUBSCRIBED");
+    second.deliver("score", score(20));
+    expect(a).toEqual([10, 20]);
+    expect(b).toEqual([10, 20]);
+    // B oprit: overlay-ul pleacă, clasamentul rămâne abonat, fără să închidă canalul
+    offB();
+    expect(sb.client.removeChannel).not.toHaveBeenCalledWith(second);
+    expect(rt.realtimeStatus()).toBe("live");
+    second.deliver("score", score(30));
+    expect(a).toEqual([10, 20, 30]);
+    expect(b).toEqual([10, 20]);
+    offB(); // dublu off: nu închide abonarea celuilalt
+    expect(sb.client.removeChannel).not.toHaveBeenCalledWith(second);
+    offA();
+    expect(sb.client.removeChannel).toHaveBeenCalledWith(second);
+    // pornit din nou după ce toți au plecat: abonare nouă
+    const c: number[] = [];
+    rt.onScores((p) => c.push(p.score));
+    await vi.advanceTimersByTimeAsync(1250);
+    sb.subscribed("mosh").at(-1)!.emit("SUBSCRIBED");
+    sb.subscribed("mosh").at(-1)!.deliver("score", score(40));
+    expect(c).toEqual([40]);
+  });
+
+  it("onNowPlaying: textul e validat (≤ 80, fără caractere de control, fără HTML); gol sau null = oprit (AI2, M3)", async () => {
+    const sb = fakeSupabase();
+    const rt = await load(sb);
+    const songs: unknown[] = [];
+    rt.onNowPlaying((p) => songs.push(p));
+    const ch = sb.subscribed("stage")[0];
+    ch.emit("SUBSCRIBED");
+    ch.deliver("now_playing", { artist: "Ar\u0000tist\u202E", title: "<b>Hit</b>\u0007 " + "x".repeat(300), startedAt: 7 });
+    const got = songs[0] as { artist: string; title: string; startedAt: number };
+    expect(got.artist).toBe("Artist");
+    expect(got.title.startsWith("Hit x")).toBe(true);
+    expect(Array.from(got.title).length).toBeLessThanOrEqual(80);
+    expect(got.title).not.toMatch(/[<>\u0000-\u001f]/);
+    expect(got.startedAt).toBe(7);
+    ch.deliver("now_playing", { artist: "A", title: "<script>alert(1)</script>Ok <3", startedAt: 1 });
+    expect((songs[1] as { title: string }).title).toBe("alert(1)Ok 3");
+    ch.deliver("now_playing", { artist: 5, title: "T", startedAt: 1 }); // tip greșit → ignorat
+    ch.deliver("now_playing", { title: ["T"] }); // tip greșit → ignorat
+    expect(songs).toHaveLength(2);
+    ch.deliver("now_playing", { artist: "", title: "", startedAt: 9 }); // operatorul a apăsat „Oprește”
+    ch.deliver("now_playing", { artist: "A", title: "<i></i>  \u0007" }); // nimic după curățare → oprit
+    ch.deliver("now_playing", null);
+    expect(songs.slice(2)).toEqual([null, null, null]);
+  });
+
+  it("publishNowPlaying(null) trimite „oprit” (titlu gol), ca telefoanele să șteargă melodia (M3)", async () => {
+    const sb = fakeSupabase();
+    const rt = await load(sb);
+    vi.setSystemTime(1234);
+    await expect(rt.publishNowPlaying(null)).resolves.toBe(true);
+    expect(sb.sender("stage").httpSend).toHaveBeenCalledWith("now_playing", { artist: "", title: "", startedAt: 1234 }, { timeout: 4000 });
+  });
+
   it("offline: nu trimite nimic, păstrează doar ultimul scor; la evenimentul „online” îl trimite", async () => {
     vi.stubGlobal("window", new EventTarget());
     vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
