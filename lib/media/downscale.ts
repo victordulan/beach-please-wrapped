@@ -1,6 +1,6 @@
 // Poză → JPEG base64 micșorat, cu fețele acoperite (Task 5, treapta 2, Art. 9.5).
 // Blur-ul se face pe telefon, înainte de encodare. Fără detector, poza NU pleacă (aruncăm eroare).
-import { decode, detectFaces, loadFaceDetector } from "@/lib/media/signals";
+import { decode, detectFaces, faceDetectorWithin } from "@/lib/media/signals";
 
 const PAD = 0.25; // mărim cutia feței cu 25% pe fiecare parte (păr, urechi, bărbie)
 
@@ -16,7 +16,7 @@ export async function downscaleToJpegBase64(file: File, maxSide = 512, quality =
     ctx.drawImage(img, 0, 0, c.width, c.height);
 
     if (blurFaces) {
-      const detector = await loadFaceDetector();
+      const detector = await faceDetectorWithin(15000);
       if (!detector) throw new Error("no_face_detector");
       const tiny = document.createElement("canvas");
       tiny.width = tiny.height = 4;

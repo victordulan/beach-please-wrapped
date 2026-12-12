@@ -12,8 +12,10 @@ import {
 } from "@/lib/media/signalsPure";
 import type { CapturedMedia, PhotoSignals } from "@/lib/types";
 
-const MP_VERSION = "1.4.0"; // = versiunea din node_modules; wasm-ul trebuie să fie identic cu JS-ul
-const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`;
+// wasm-ul (15 MB) e servit de pe domeniul nostru (copiat din node_modules la build), nu de pe un CDN străin:
+// e aceeași versiune ca JS-ul și vine prin CDN-ul Vercel, mai rapid pe wifi-ul de la eveniment.
+const WASM = "/mediapipe";
+const LOAD_TIMEOUT_MS = 8000; // peste atât, fluxul merge mai departe fără fețe (faces: null)
 const MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
 
@@ -22,6 +24,16 @@ const TILE_SIDE = 512;
 const STATS_SIDE = 256;
 
 let detectorP: Promise<FaceDetector | null> | null = null;
+
+/** Pornește încărcarea devreme (la deschiderea paginii), ca detectorul să fie gata când vin pozele. */
+export function preloadFaceDetector(): void {
+  void loadFaceDetector();
+}
+
+/** Ca loadFaceDetector, dar nu așteaptă mai mult de `ms`: dacă nu e gata, fluxul merge fără fețe. */
+export function faceDetectorWithin(ms = LOAD_TIMEOUT_MS): Promise<FaceDetector | null> {
+  return Promise.race([loadFaceDetector(), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+}
 
 /** Detectorul se încarcă o singură dată. null = nu merge pe telefonul ăsta (fețele rămân `null`). */
 export function loadFaceDetector(): Promise<FaceDetector | null> {
@@ -97,7 +109,7 @@ export async function computeSignals(media: CapturedMedia, opts: { tiles?: boole
     const sharpness = laplacianVariance(gray, canvas.width, canvas.height);
     canvas.width = canvas.height = 0;
 
-    const detector = await loadFaceDetector();
+    const detector = await faceDetectorWithin();
     if (!detector) return { ...empty, brightness, sharpness };
     const faces = detectFaces(detector, img, opts.tiles ?? true);
     const largestFaceRatio = faces.length ? Math.max(...faces.map((f) => f.w / img.width)) : 0;

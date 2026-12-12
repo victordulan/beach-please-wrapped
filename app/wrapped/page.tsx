@@ -10,6 +10,7 @@ import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
 import { deviceId, track } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
+import { preloadFaceDetector } from "@/lib/media/signals";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
 import { buildSlides } from "@/lib/slides";
 import type { SetSlot, SlideData } from "@/lib/types";
@@ -61,6 +62,7 @@ export default function WrappedPage() {
   }
 
   useEffect(() => {
+    preloadFaceDetector(); // ~15 MB: pornim acum, ca să fie gata când omul termină de ales pozele
     const p = new URLSearchParams(location.search);
     // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
     const ref = p.get("ref");
