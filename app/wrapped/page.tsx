@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
 import StoryScreen from "@/components/wrapped/StoryScreen";
+import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton } from "@/components/wrapped/ui";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
@@ -202,51 +203,60 @@ export default function WrappedPage() {
     );
   }
 
+  // Ecranul de alegere: aceleași piese ca restul ecranelor (design-direction.md): o singură acțiune lime,
+  // secundarele „quiet”, eroarea ca card cu punct, textul mic la white/48.
   return (
-    <main
-      className="flex min-h-dvh flex-col justify-center gap-5 p-6 text-white"
-      style={{ background: "linear-gradient(180deg, #001030 0%, #3A1260 55%, #D12696 90%, #EE43DF 100%)", fontFamily: "var(--font-text)" }}
-    >
-      <div className="flex items-center justify-between">
-        <AftrLogo height={40} />
-        <span className="rounded-full border-2 border-white/70 px-3 py-1 text-xs font-bold text-white/85">{META.festivalName}</span>
+    <Screen className="flex flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-4">
+        <AftrLogo height={32} />
+        <Eyebrow className="text-right">{META.festivalName}</Eyebrow>
+      </header>
+
+      <div className="space-y-4">
+        <Eyebrow accent>Wrapped</Eyebrow>
+        <h1 className="text-[64px] leading-[0.86] font-black tracking-[-0.02em] text-balance uppercase" style={displayFont(62)}>
+          Vara ta,
+          <br />
+          <span className="text-[#73F94C]">în cifre.</span>
+        </h1>
+        <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+          Alege pozele și clipurile de la festival. Le citim ora pe telefonul tău și aflăm la ce concerte ai fost.{" "}
+          <b className="font-semibold text-white">Pozele rămân pe telefon.</b>
+        </p>
       </div>
-      <h1 className="text-7xl leading-[0.85] font-black uppercase" style={{ fontFamily: "var(--font-display)", fontStretch: "62%" }}>
-        Vara ta,
-        <br />
-        <span className="text-[#73F94C]">în cifre.</span>
-      </h1>
-      <p className="text-lg text-white/85">
-        Alege pozele și clipurile de la festival. Le citim ora pe telefonul tău și aflăm la ce concerte ai fost.{" "}
-        <b className="text-white">Nicio poză nu pleacă de aici.</b>
-      </p>
-      {error && <p className="rounded-xl bg-red-950 p-3 text-red-200">{error}</p>}
-      <input
-        ref={input}
-        type="file"
-        accept="image/*,video/*"
-        multiple
-        className="hidden"
-        onChange={(e) => onFiles(e.target.files)}
-      />
-      <button
-        onClick={() => input.current?.click()}
-        className="rounded-full bg-[#73F94C] p-6 text-2xl font-extrabold text-[#001030]"
-      >
-        Alege pozele de la festival
-      </button>
-      <p className="text-xs text-white/60">
-        Pe iPhone, alegerea multor poze durează puțin: stai pe ecran. Sfat: în selector, Opțiuni → „Actual”, ca să
-        păstrezi ora clipurilor.
-      </p>
-      <div className="flex gap-2">
-        <button onClick={showDemo} className="flex-1 rounded-full bg-white/15 p-4 font-bold">
-          Vezi un demo
-        </button>
-        <button onClick={lineupOnly} className="flex-1 rounded-full bg-white/15 p-4 font-bold">
-          N-am poze, aleg din lineup
-        </button>
+
+      <div className="space-y-3">
+        {error && (
+          <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+            <ErrorDot />
+            <span>{error}</span>
+          </p>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          className="hidden"
+          onChange={(e) => onFiles(e.target.files)}
+        />
+        <PrimaryButton
+          onClick={() => {
+            haptic();
+            input.current?.click();
+          }}
+        >
+          Alege pozele de la festival
+        </PrimaryButton>
+        <div className="grid grid-cols-2 gap-2">
+          <SecondaryButton onClick={showDemo}>Vezi un demo</SecondaryButton>
+          <SecondaryButton onClick={lineupOnly}>Fără poze</SecondaryButton>
+        </div>
+        <p className="pt-1 text-[13px] leading-snug text-white/48">
+          Pe iPhone, alegerea multor poze durează puțin: stai pe ecran. Sfat: în selector, Opțiuni → „Actual”, ca să
+          păstrezi ora clipurilor.
+        </p>
       </div>
-    </main>
+    </Screen>
   );
 }
