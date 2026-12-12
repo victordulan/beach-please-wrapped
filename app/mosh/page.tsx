@@ -24,6 +24,7 @@ import {
   startSession,
   tickSession,
 } from "@/lib/mosh/session";
+import { leaveOutcome } from "@/lib/mosh/leave";
 import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
 import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
@@ -388,27 +389,14 @@ export default function MoshPage() {
     }
     stopAll();
     const stats = sessionStats(endSession(session.current, Date.now()));
-    const before = bestMoshPeak();
-    if (b && b.score > 0) {
+    // vârful, recordul și ce se salvează: lib/mosh/leave.ts (testat în tests/mosh-leave.test.ts)
+    const out = leaveOutcome(b, stats, bestMoshPeak());
+    if (out.peak) {
       track("mosh_peak");
-      saveMoshPeak({
-        score: b.score,
-        peakG: b.peakG,
-        at: b.at,
-        song: b.song ? { artist: b.song.artist, title: b.song.title, estimated: false } : null,
-        source: "live",
-        session: stats,
-      });
+      saveMoshPeak(out.peak);
     }
-    // Sub „Cel mai mare mosh al tău” stă recordul (de pe telefonul ăsta), nu sesiunea: o sesiune de 0 după un 95
-    // nu mai arată 0. Cardul de share folosește tot recordul.
-    const mine: Best | null = b ? { score: b.score, peakG: b.peakG, song: b.song ? { artist: b.song.artist, title: b.song.title } : null } : null;
-    const record: Best | null =
-      before && before.score > (mine?.score ?? 0)
-        ? { score: before.score, peakG: before.peakG, song: before.song ? { artist: before.song.artist, title: before.song.title } : null }
-        : mine;
-    setBest(record);
-    setResult({ score: mine?.score ?? 0, stats, newRecord: !!mine && mine.score > 0 && mine.score > (before?.score ?? 0) });
+    setBest(out.record);
+    setResult({ score: out.score, stats, newRecord: out.newRecord });
     bestRef.current = null;
     shown.current = 0;
     samples.current = [];
