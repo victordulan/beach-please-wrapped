@@ -3,17 +3,26 @@ import demo from "@/data/demo-wrapped.json";
 import type { MoshPeak, SetMatch, WrappedStats } from "@/lib/types";
 
 type Raw = typeof demo.stats;
+type RawSet = Omit<SetMatch, "firstAt" | "lastAt"> & { firstAt: string; lastAt: string };
 
-function revive(raw: Raw): WrappedStats {
-  const baseSet = raw.sets[0];
-  // seturile demo sunt eșalonate (17:30, 18:15, …) ca story-ul să arate orele reale
+/**
+ * Seturile demo din JSON. Cu mai multe seturi (JSON-ul nou de la L2, #9): exact cele din JSON.
+ * Cu unul singur (JSON-ul vechi): 14 copii eșalonate la 45 min, ca story-ul să arate ore diferite.
+ */
+export function reviveSets(raw: RawSet[]): SetMatch[] {
+  if (raw.length > 1) return raw.map((s) => ({ ...s, firstAt: new Date(s.firstAt), lastAt: new Date(s.lastAt) }));
+  const baseSet = raw[0];
   const t0 = new Date("2026-07-10T17:30:00+03:00").getTime();
-  const sets: SetMatch[] = Array.from({ length: 14 }, (_, k) => ({
+  return Array.from({ length: 14 }, (_, k) => ({
     ...baseSet,
     slotId: `${baseSet.slotId}${k}`,
     firstAt: new Date(t0 + k * 45 * 60_000),
     lastAt: new Date(t0 + k * 45 * 60_000 + baseSet.minutes * 60_000),
   }));
+}
+
+function revive(raw: Raw): WrappedStats {
+  const sets = reviveSets(raw.sets as RawSet[]);
   const shot = (s: { at: string; label: string }) => ({ at: new Date(s.at), label: s.label });
   const topMosh: MoshPeak = { ...raw.topMosh, at: new Date(raw.topMosh.at), source: "live" };
   return {
