@@ -12,7 +12,7 @@ export type StoryExtras = {
   persona: PersonaId;
   lastShot?: string; // „04:12"
   setTimes?: string[]; // orele seturilor, „17:30"
-  day?: { label: string; firstH: number; lastH: number; first: string; last: string };
+  day?: { label: string; firstH: number; lastH: number; first: string; last: string; firstWord?: string };
   moshMeta?: string; // „vârf 4,8 g · 01:22"
   recap?: string[]; // pastilele de pe outro
   photoTimes?: string[];
