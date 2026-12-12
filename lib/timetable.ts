@@ -28,7 +28,12 @@ export function makeTimetable(slots: SetSlot[]): Timetable {
     const tol = toleranceMin * 60_000;
     return parsed
       .filter((p) => t >= p.start - tol && t <= p.end + tol)
-      .sort((a, b) => stagePriorityOf(a.s.stageId) - stagePriorityOf(b.s.stageId) || a.start - b.start)
+      // Pe aceeași scenă, la schimbarea de set: câștigă setul care chiar cântă (nu cel prins de toleranță),
+      // apoi cel început mai recent.
+      .sort((a, b) => {
+        const inside = (p: { start: number; end: number }) => (t >= p.start && t < p.end ? 0 : 1);
+        return stagePriorityOf(a.s.stageId) - stagePriorityOf(b.s.stageId) || inside(a) - inside(b) || b.start - a.start;
+      })
       .map((p) => p.s);
   };
 
