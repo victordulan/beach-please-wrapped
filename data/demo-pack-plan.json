@@ -1,0 +1,20 @@
+{
+ "_note": "Pachetul de poze demo pentru telefonul A (#27). Sloturi reale din data/bp2026-timetable.json; orele sunt locale (+03:00). first/last = prima și ultima poză din set (minutele setului = last - first, minim 15). extra = poze în plus la set, puse între first și last. video = clip la ora dată. Pozele de pe Essence cad în afara oricărui set de pe Main Stage, ca potrivirea să fie fără ambiguitate.",
+ "offset": "+03:00",
+ "sets": [
+  { "slot": "d2-essence-1745", "date": "2026-07-09", "first": "17:50", "last": "17:58" },
+  { "slot": "d2-main-1930", "date": "2026-07-09", "first": "19:40", "last": "20:00" },
+  { "slot": "d2-essence-2120", "date": "2026-07-09", "first": "21:22", "last": "21:30" },
+  { "slot": "d2-main-2320", "date": "2026-07-09", "first": "23:30", "last": "23:50", "extra": 2 },
+  { "slot": "d2-essence-0015", "date": "2026-07-10", "first": "00:45", "last": "00:55" },
+  { "slot": "d3-main-2015", "date": "2026-07-10", "first": "20:25", "last": "20:45", "extra": 1 },
+  { "slot": "d3-main-2225", "date": "2026-07-10", "first": "22:40", "last": "23:00", "extra": 2, "video": "22:52" },
+  { "slot": "d3-essence-0020", "date": "2026-07-11", "first": "00:40", "last": "00:50" },
+  { "slot": "d3-main-0100", "date": "2026-07-11", "first": "01:10", "last": "01:40", "extra": 4, "video": "01:22" },
+  { "slot": "d4-essence-2110", "date": "2026-07-11", "first": "21:50", "last": "22:00" },
+  { "slot": "d4-main-2325", "date": "2026-07-11", "first": "23:35", "last": "23:50" },
+  { "slot": "d4-main-0120", "date": "2026-07-12", "first": "01:35", "last": "01:55", "extra": 3, "video": "01:48" },
+  { "slot": "d4-essence-0240", "date": "2026-07-12", "first": "02:41", "last": "02:47" },
+  { "slot": "d4-main-0350", "date": "2026-07-12", "first": "04:00", "last": "04:12", "video": "04:05" }
+ ]
+}
