@@ -6,6 +6,7 @@ import { AiSpark } from "@/components/brand/Logo";
 import PersonaBadge from "@/components/brand/PersonaBadge";
 import { aura, auraCss } from "@/lib/aura";
 import { QUIZ_HOLD, quizVerdict } from "@/lib/quizFlow";
+import { moshMoreRows } from "@/lib/storyExtras";
 import { BRAND as B, display, FONT_TEXT, HEAT } from "@/lib/brand";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
@@ -282,6 +283,7 @@ const pt = (deg: number) => {
 };
 export function MoshScene({ slide, c, x }: SceneProps) {
   const frame = useCurrentFrame();
+  const more = moshMoreRows(slide.moshMore); // #22: doar ce s-a măsurat în Mod buzunar
   const score = isNum(slide.big) ? Number(slide.big) : null;
   const g = useIn(16, { damping: 10, mass: 1, stiffness: 60 });
   const val = score !== null ? Math.max(0, Math.min(100, score * g)) : 10 + 6 * Math.sin(frame / 8);
@@ -341,8 +343,20 @@ export function MoshScene({ slide, c, x }: SceneProps) {
           </div>
         </At>
         {slide.sub && (
-          <At x={0} y={1360} w={1080}>
+          <At x={0} y={more.length ? 1262 : 1360} w={1080}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, padding: `0 ${PAD}px` }}>
+              {more.length > 0 && (
+                <div style={{ display: "flex", gap: 72, marginBottom: 8 }}>
+                  {more.map((r, k) => (
+                    <Rise key={r.label} delay={HIT + 8 + k * 4} y={30}>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                        <p style={{ ...display(76, 62), color: c.ink }}>{r.value}</p>
+                        <p style={{ ...text(26, 700, B.gray300) }}>{r.label}</p>
+                      </div>
+                    </Rise>
+                  ))}
+                </div>
+              )}
               <Pop delay={HIT + 14} from={0.6}>
                 <div style={{ background: B.white, borderRadius: 999, padding: "22px 44px", maxWidth: 936 }}>
                   <p style={{ ...text(slide.sub.length > 34 ? 38 : 46, 800, B.night), textAlign: "center" }}>{slide.sub}</p>
