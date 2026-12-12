@@ -433,3 +433,143 @@ function legacyCopy(text: string): boolean {
     ta?.remove();
   }
 }
+
+// ── F14: cardul „Premiile găștii” (doar adăugat la final; refolosește wrap/fit/displayFamily/qrBitmap) ──────────
+
+/** 1080×1920, tema „outro”. Premiile cu cifrele adevărate (scrise de telefon), nominalizații, eticheta AI, presale, QR. */
+export function drawCrewAwards(
+  ctx: CanvasRenderingContext2D,
+  card: import("@/lib/crewAwards").CrewAwardsCard,
+  link: string,
+  qr: ImageBitmap | null,
+): void {
+  const t = slideTheme("outro");
+  const g = ctx.createLinearGradient(0, 0, 0, STORY_H);
+  for (const [at, c] of t.stops) g.addColorStop(at, c);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, STORY_W, STORY_H);
+  ctx.textBaseline = "top";
+  const maxW = STORY_W - PAD * 2;
+  const disp = displayFamily(ctx);
+  const bottom = STORY_H - PAD;
+  let y = PAD + 24;
+
+  ctx.fillStyle = t.accent;
+  ctx.font = `800 32px ${FONT}`;
+  ctx.fillText(fit(ctx, `PREMIILE GĂȘTII · ${card.festival}`.toUpperCase(), maxW), PAD, y);
+  y += 64;
+
+  ctx.fillStyle = t.ink;
+  ctx.font = `900 104px ${disp}`;
+  for (const l of wrap(ctx, card.crewName.toUpperCase(), maxW).slice(0, 2)) {
+    ctx.fillText(fit(ctx, l, maxW), PAD, y);
+    y += 100;
+  }
+  y += 16;
+  if (card.crewSetLine) {
+    ctx.font = `700 40px ${FONT}`;
+    for (const l of wrap(ctx, card.crewSetLine, maxW).slice(0, 2)) {
+      ctx.fillText(l, PAD, y);
+      y += 52;
+    }
+  }
+  if (card.demo) {
+    ctx.globalAlpha = 0.7;
+    ctx.font = `700 28px ${FONT}`;
+    ctx.fillText("EXEMPLU · DATE SIMULATE", PAD, y + 8);
+    ctx.globalAlpha = 1;
+    y += 44;
+  }
+  y += 40;
+
+  // jos: rândurile de final (deasupra QR-ului), apoi footer-ul
+  const tail: { text: string; font: string; color: string; alpha: number }[] = [];
+  if (card.nominees.length)
+    tail.push({ text: `PREMII ÎN AȘTEPTARE: ${card.nominees.join(", ").toUpperCase()}`, font: `700 30px ${FONT}`, color: t.ink, alpha: 0.6 });
+  if (card.ai) tail.push({ text: "✦ TEXT GENERAT CU AI DIN CIFRE ANONIME", font: `700 28px ${FONT}`, color: t.ink, alpha: 0.7 });
+  tail.push({ text: `Premiul cel mare: toată gașca la ${card.festival} ${card.nextEdition}`, font: `800 36px ${FONT}`, color: t.accent, alpha: 1 });
+  const tailTop = bottom - QR_SIZE - 12 - 40 - tail.length * 50;
+  const limit = tailTop - 24;
+
+  // câte premii și câte rânduri de motiv încap
+  const blockH = (lines: number) => 40 + 66 + lines * 40 + 22;
+  let n = card.awards.length;
+  let lines = 2;
+  while (n > 0 && y + n * blockH(lines) > limit) {
+    if (lines > 1) lines = 1;
+    else if (n > 4) n -= 1;
+    else if (lines > 0) lines = 0;
+    else n -= 1;
+  }
+
+  for (const a of card.awards.slice(0, n)) {
+    ctx.fillStyle = t.accent;
+    ctx.font = `800 30px ${FONT}`;
+    ctx.fillText(fit(ctx, a.title.toUpperCase(), maxW), PAD, y);
+    y += 40;
+    ctx.font = `900 64px ${disp}`;
+    const valueW = ctx.measureText(a.value).width;
+    ctx.fillStyle = t.ink;
+    ctx.fillText(fit(ctx, a.who.toUpperCase(), maxW - valueW - 32), PAD, y);
+    ctx.fillStyle = t.accent;
+    ctx.fillText(a.value, STORY_W - PAD - valueW, y);
+    y += 66;
+    if (lines) {
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.font = `600 32px ${FONT}`;
+      const rs = wrap(ctx, a.reason, maxW);
+      const shown = rs.length > lines ? [...rs.slice(0, lines - 1), fit(ctx, rs.slice(lines - 1).join(" "), maxW)] : rs;
+      for (const l of shown) {
+        ctx.fillText(l, PAD, y);
+        y += 40;
+      }
+      y += (lines - shown.length) * 40;
+    }
+    y += 22;
+  }
+
+  let ty = tailTop;
+  const tailW = maxW - QR_SIZE - 32;
+  for (const r of tail) {
+    ctx.globalAlpha = r.alpha;
+    ctx.fillStyle = r.color;
+    ctx.font = r.font;
+    ctx.fillText(fit(ctx, r.text, maxW), PAD, ty);
+    ctx.globalAlpha = 1;
+    ty += 50;
+  }
+
+  // footer: QR alb în colț + „Intră în gașcă:” / link
+  if (qr) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(STORY_W - PAD - QR_SIZE - 12, bottom - QR_SIZE - 12, QR_SIZE + 24, QR_SIZE + 24, 20);
+    ctx.fill();
+    ctx.drawImage(qr, STORY_W - PAD - QR_SIZE, bottom - QR_SIZE, QR_SIZE, QR_SIZE);
+  }
+  ctx.fillStyle = t.ink;
+  ctx.font = `800 40px ${FONT}`;
+  ctx.fillText("Intră în gașcă:", PAD, bottom - 92, tailW);
+  ctx.fillText(link, PAD, bottom - 44, tailW);
+}
+
+/** PNG-ul cu premiile, desenat ÎNAINTE de click (share-ul pleacă sincron din click). null la orice eroare. */
+export async function buildCrewAwardsFile(card: import("@/lib/crewAwards").CrewAwardsCard): Promise<File | null> {
+  let qr: ImageBitmap | null = null;
+  try {
+    if (typeof document !== "undefined" && document.fonts) await document.fonts.ready;
+    const canvas = document.createElement("canvas");
+    canvas.width = STORY_W;
+    canvas.height = STORY_H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    qr = await qrBitmap(`${location.origin}/crew/${card.code}`);
+    drawCrewAwards(ctx, card, `${location.host}/crew/${card.code}`, qr);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    return blob ? new File([blob], `premiile-gastii-${card.code}.png`, { type: "image/png" }) : null;
+  } catch {
+    return null;
+  } finally {
+    qr?.close();
+  }
+}
