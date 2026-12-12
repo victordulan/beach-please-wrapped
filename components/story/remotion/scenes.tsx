@@ -60,16 +60,19 @@ function Sunset({ cx = 540, r, horizon, from, to, line, delay = 0 }: { cx?: numb
 
 /* 1 ─ INTRO: „5 ZILE. 312 POZE." + apusul + stickerul cu ultima poză. */
 export function IntroScene({ slide, c, x }: SceneProps) {
-  const [days, photos] = nums(slide.big);
+  // „5 zile. 287 poze.” sau doar „287 poze.” (fără zile prezent): căutăm fiecare parte după cuvânt,
+  // ca să nu afișăm „0 ZILE” sau numărul de poze pe post de zile.
+  const days = slide.big.match(/(\d+)\s+zi(le)?\b/i)?.[1];
+  const photos = slide.big.match(/(\d+)\s+poze/i)?.[1];
   const subIsDefault = !slide.sub || /^Ultima/.test(slide.sub);
   return (
     <Bg css={c.css}>
       <Sunset r={430} horizon={1560} from={B.pink} to={B.magenta} line={B.pink} delay={4} />
-      {days && (
+      {days && days !== "0" && (
         <At y={270}>
           <Rise delay={2}>
             <p style={{ ...display(150), color: c.ink }}>
-              <CountText text={`${days} ZILE.`} start={2} duration={20} />
+              <CountText text={`${days} ${days === "1" ? "ZI" : "ZILE"}.`} start={2} duration={20} />
             </p>
           </Rise>
         </At>
