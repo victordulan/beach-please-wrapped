@@ -3,6 +3,7 @@
 import {
   crewPayloadFromStats,
   cleanCrewName,
+  type CrewData,
   type CrewMember,
   type CrewPayload,
   DEMO_CREW_CODE,
@@ -21,7 +22,7 @@ import type { PersonaId, WrappedStats } from "@/lib/types";
 
 export type CrewFail = "not_ready" | "not_found" | "full" | "invalid" | "error";
 export type CrewResult<T> = { status: "ok"; data: T } | { status: CrewFail };
-export type CrewData = { code: string; name: string | null; expiresAt: string | null; members: CrewMember[] };
+export type { CrewData };
 
 export type RpcError = { code?: string; message?: string } | null;
 /** Doar ce folosim din clientul Supabase (în teste: un client fals). */
@@ -223,3 +224,15 @@ export function crewAfterWrapped(stats: WrappedStats, persona: PersonaId | null,
 }
 
 const setPendingCrewNull = () => set(PENDING_CREW_KEY, null);
+
+/** „Ieși din crew”: șterge rândul de pe server, apoi crew-ul din lista locală și din așteptare (acordul retras). */
+export async function leaveAndForget(code: string): Promise<CrewResult<null>> {
+  const r = await leaveCrew(code);
+  if (r.status === "ok" || r.status === "not_found") {
+    const c = normalizeCrewCode(code);
+    forgetCrew(c);
+    if (pendingCrew() === c) setPendingCrewNull();
+    return { status: "ok", data: null };
+  }
+  return r;
+}

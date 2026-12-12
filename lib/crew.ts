@@ -42,6 +42,9 @@ export type CrewMember = {
   isMe: boolean;
 };
 
+/** Un crew, gata de afișat. expiresAt null = crew-ul demo (nu expiră). */
+export type CrewData = { code: string; name: string | null; expiresAt: string | null; members: CrewMember[] };
+
 export type Companion = { member: CrewMember; slotIds: string[]; minutes: number };
 
 export type CrewHighlights = {
