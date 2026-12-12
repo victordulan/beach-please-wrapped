@@ -606,22 +606,27 @@ export function drawCrewAwards(
 }
 
 /** PNG-ul cu premiile, desenat ÎNAINTE de click (share-ul pleacă sincron din click). null la orice eroare. */
-export async function buildCrewAwardsFile(card: import("@/lib/crewAwards").CrewAwardsCard): Promise<File | null> {
-  let qr: ImageBitmap | null = null;
+export async function buildCrewAwardsFile(
+  card: import("@/lib/crewAwards").CrewAwardsCard,
+  deps: StoryBuildDeps = {},
+): Promise<File | null> {
+  // fz1: ca la buildStoryFiles: QR-ul pornește odată cu fonturile, iar fonturi, QR și toBlob au fiecare plafon
+  let qrP: Promise<ImageBitmap | null> = Promise.resolve(null);
   try {
-    if (typeof document !== "undefined" && document.fonts) await document.fonts.ready;
+    qrP = qrBitmap(`${location.origin}/crew/${card.code}`, deps.loadQr);
+    if (typeof document !== "undefined" && document.fonts)
+      await withTimeout<unknown>(document.fonts.ready, FONTS_TIMEOUT_MS, null).catch(() => null);
     const canvas = document.createElement("canvas");
     canvas.width = STORY_W;
     canvas.height = STORY_H;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    qr = await qrBitmap(`${location.origin}/crew/${card.code}`);
-    drawCrewAwards(ctx, card, `${location.host}/crew/${card.code}`, qr);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-    return blob ? new File([blob], `premiile-gastii-${card.code}.png`, { type: "image/png" }) : null;
+    drawCrewAwards(ctx, card, `${location.host}/crew/${card.code}`, await qrP);
+    const blob = await pngOf(canvas);
+    return blob && blob !== STUCK ? new File([blob], `premiile-gastii-${card.code}.png`, { type: "image/png" }) : null;
   } catch {
     return null;
   } finally {
-    qr?.close();
+    void qrP.then((qr) => qr?.close());
   }
 }

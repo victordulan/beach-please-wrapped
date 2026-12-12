@@ -3,8 +3,10 @@
 // Totul cu timere false și un canvas fals: fără rețea, fără DOM.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoRetry, withTimeout } from "@/lib/async";
+import type { CrewAwardsCard } from "@/lib/crewAwards";
 import {
   BLOB_TIMEOUT_MS,
+  buildCrewAwardsFile,
   buildStoryFiles,
   FONTS_TIMEOUT_MS,
   loadQrLib,
@@ -332,5 +334,39 @@ describe("buildStoryFiles: nu mai rămâne pe „Pregătesc…”", () => {
     expect(files.map((f) => f.name)).toEqual(["wrapped-outro.png", "wrapped-rezumat.png"]);
     expect(dom.texts().filter((t) => t === "x.test/wrapped")).toHaveLength(2);
     expect(dom.images()).toBe(0);
+  });
+});
+
+describe("buildCrewAwardsFile (F14): aceleași plafoane", () => {
+  const crewCard: CrewAwardsCard = {
+    festival: "Test",
+    crewName: "Gașca de test",
+    crewSetLine: null,
+    awards: [{ title: "Premiul serii", who: "Ana", isMe: false, value: "3", valueLabel: "seturi", reason: "", source: "rule" }],
+    nominees: [],
+    ai: false,
+    demo: true,
+    nextEdition: "2027",
+    code: "DEMO42",
+  };
+
+  it("fonturi + chunk qrcode agățate → PNG-ul iese în QR_TIMEOUT_MS, fără QR", async () => {
+    const dom = stubCanvasDom({ fonts: never() });
+    const s = watch(buildCrewAwardsFile(crewCard, { loadQr: () => never<QrLib>() }));
+    await vi.advanceTimersByTimeAsync(QR_TIMEOUT_MS - 1);
+    expect(s.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.value?.name).toBe("premiile-gastii-DEMO42.png");
+    expect(dom.images()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("toBlob care nu mai răspunde → null după BLOB_TIMEOUT_MS (butonul nu mai așteaptă la nesfârșit)", async () => {
+    stubCanvasDom({ toBlob: () => undefined });
+    const s = watch(buildCrewAwardsFile(crewCard, { loadQr: offline }));
+    await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS - 1);
+    expect(s.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s).toEqual({ done: true, value: null });
   });
 });
