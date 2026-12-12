@@ -574,3 +574,27 @@ describe("supabase/song_heat.sql (textul)", () => {
     expect(views.replace(/count\(distinct h\.device_hash\)|order by h\.created_at, h\.device_hash\)/g, "")).not.toContain("device_hash");
   });
 });
+
+// /privacy (lib/privacy.ts): rândul Song Heat descrie fiecare argument trimis la song_heat_add (ca rândurile AI de pe main).
+describe("/privacy: rândul Song Heat", () => {
+  it("fiecare argument al song_heat_add e descris, plus contoarele din rate_hits și cine vede totalurile", async () => {
+    const { DATA_MAP } = await import("@/lib/privacy");
+    const r = DATA_MAP.find((x) => /^Song Heat/.test(x.what));
+    expect(r).toBeDefined();
+    const t = Object.values(r!).join(" ");
+    const WORDS: Record<string, string> = {
+      p_device: "sha256",
+      p_song: "piesa pusă pe ecranul mare",
+      p_artist: "artist",
+      p_title: "titlu",
+      p_peak: "vârful",
+      p_mean: "media",
+      p_samples: "câte scoruri",
+      p_seconds: "câte secunde",
+      p_qa: "modul test",
+    };
+    expect(Object.keys(heatArgs(ROW, HASH)).sort()).toEqual(Object.keys(WORDS).sort()); // argument nou → descrie-l în DATA_MAP
+    for (const w of Object.values(WORDS)) expect(t).toContain(w);
+    for (const w of ["rate_hits", "hash-ul telefonului", "amprenta sha256 a IP-ului", "20 de minute", "oricine"]) expect(t).toContain(w);
+  });
+});

@@ -1,7 +1,7 @@
 // F4 /label: cererea spre Claude (doar cifre, piesele ca #1…#n), filtrul pe răspuns, șablonul fără AI, clientul
 // care nu aruncă, agregatele din view și polling-ul care tace cât tab-ul e ascuns. Date fictive, fără apeluri plătite.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BRIEF_TEXT_MAX, type BriefSong, cleanBrief, type LabelBrief, LabelBriefRequest } from "@/lib/ai/labelBriefSchema";
+import { BriefSong as BriefSongSchema, BRIEF_TEXT_MAX, type BriefSong, cleanBrief, type LabelBrief, LabelBriefRequest } from "@/lib/ai/labelBriefSchema";
 import {
   aggResult,
   briefFingerprint,
@@ -383,5 +383,19 @@ describe("createPoller (la 3 s, doar cât tab-ul e vizibil)", () => {
     await vi.advanceTimersByTimeAsync(6000);
     expect(boom).toHaveBeenCalledTimes(3);
     q.stop();
+  });
+});
+
+// /privacy (lib/privacy.ts): rândul raportului descrie fiecare cifră trimisă la Claude (ca rândurile AI de pe main).
+describe("/privacy: rândul raportului pentru artist", () => {
+  it("fiecare câmp din cerere e descris; fără titluri, nume sau id-uri; nesalvat pe server", async () => {
+    const { DATA_MAP } = await import("@/lib/privacy");
+    const r = DATA_MAP.find((x) => /^Raportul pentru artist/.test(x.what));
+    expect(r).toBeDefined();
+    const t = Object.values(r!).join(" ");
+    const WORDS: Record<string, string> = { idx: "#1, #2", phones: "telefoane", avg: "medie", peak: "vârf", seconds: "secunde" };
+    expect(Object.keys(BriefSongSchema.shape).sort()).toEqual(Object.keys(WORDS).sort()); // câmp nou → descrie-l în DATA_MAP
+    expect(Object.keys(LabelBriefRequest.shape)).toEqual(["songs"]);
+    for (const w of [...Object.values(WORDS), "Claude", "fără titluri, nume sau id-uri", "nu le salvăm"]) expect(t).toContain(w);
   });
 });

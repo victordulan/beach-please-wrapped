@@ -148,8 +148,9 @@ export function dataMap(imagesOn: boolean): DataRow[] {
     {
       what: "Song Heat: reacția ta pe fiecare piesă, din scorul de mosh (vârf, medie, câte secunde ai stat în pit)",
       where:
-        "Supabase, tabelul song_heat, cu piesa pusă pe ecranul mare. Telefonul apare doar ca sha256 (cu prefix propriu), fără poreclă sau crew. /label vede doar totaluri pe piesă.",
-      retention: "Cât durează campania, apoi golim tabelul. Limita anti-abuz ține câteva minute doar sha256 al IP-ului.",
+        "Supabase, tabelul song_heat: un rând pe piesă, cu vârful, media, câte scoruri și câte secunde ai stat în pit, piesa pusă pe ecranul mare (artist și titlu) și dacă telefonul e în modul test. Telefonul apare doar ca sha256 (cu prefix propriu), fără poreclă sau crew. Totalurile pe piesă, fără hash-uri, le poate citi oricine, ca pe /label.",
+      retention:
+        "Cât durează campania, apoi golim tabelul. Contoarele anti-abuz din rate_hits țin hash-ul telefonului și amprenta sha256 a IP-ului; rândurile mai vechi de 20 de minute se șterg din când în când.",
       basis: "Interes legitim: artistul și casa de discuri văd ce piese au mișcat sala, doar ca totaluri.",
       erase: "«Șterge datele mele» îți dă un id nou. Rândurile vechi rămân doar ca totaluri pe piesă, fără legătură cu tine.",
     },
