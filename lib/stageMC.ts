@@ -10,7 +10,7 @@
 // Cum nu scapă un nume sau o marcă: o majusculă în mijlocul propoziției respinge replica (QR e excepția), iar la
 // început de propoziție trece doar un cuvânt obișnuit din OPENERS (review 17:20: „Ca Messi…”, „Red Bull…”).
 // Cum nu anunță ce era deja pe ecran: fiecare instanță își pornește ceasul din starea sălii (startClock), la montare
-// și după fiecare pauză, și ascultă WARMUP_MS înainte de prima replică.
+// și după fiecare pauză; după montare mai ascultă WARMUP_MS, cât sosesc datele.
 import { cleanNickname } from "@/lib/nickname";
 
 export type MCVenue = "stage" | "battle";
@@ -44,10 +44,10 @@ export const CARE_EVERY_MS = 120_000;
 export const CTA_QUIET_MS = 30_000;
 export const CTA_MAX_ONLINE = 3;
 /**
- * După montare (bătălia pe B, /stage reîncărcat) sau după o pauză, crainicul doar ascultă atât: ecranul își reface
- * datele (abonarea la realtime, apoi un ciclu întreg de semne de viață ale telefoanelor, la 5 s), iar recordul,
- * liderul și melodia care apar acum sunt starea sălii, nu o știre. Mai lung decât MIN_GAP_MS: două instanțe nu
- * vorbesc una după alta la schimbare.
+ * După montare (bătălia pe B, /stage reîncărcat), crainicul doar ascultă atât: ecranul își reface datele (abonarea
+ * la realtime, apoi un ciclu întreg de semne de viață ale telefoanelor, la 5 s), iar recordul, liderul și melodia
+ * care apar acum sunt starea sălii, nu o știre. Mai lung decât MIN_GAP_MS: la B, bătălia nu vorbește imediat după
+ * /stage. O reluare după pauză nu mai ascultă (datele sunt deja pe ecran), doar preia starea (vezi startClock).
  */
 export const WARMUP_MS = 10_000;
 export const MAX_LINE = 72;
@@ -121,20 +121,24 @@ function absorb(c: MCClock, i: MCInput, now: number): MCClock {
 
 /**
  * Primul tick activ al unei instanțe (montare, reîncărcare, revenire după o pauză): ceasul pornește din starea de
- * acum, fără replică, și o ține așa WARMUP_MS. Din ceasul vechi păstrează doar ritmul (când a vorbit ultima dată,
- * când a dat ultimul mesaj de siguranță).
+ * acum, fără replică, și doar ascultă până la `warmUntil`. Din ceasul vechi păstrează doar ritmul (când a vorbit
+ * ultima dată, când a dat ultimul mesaj de siguranță).
+ *
+ * `warmUntil` ține de montare (StageMC: montare + WARMUP_MS), pentru că atunci sosesc datele sălii. O reluare mai
+ * târziu (după vitrină, QR mare, bătălie, Oprit) are datele deja pe ecran: doar le preia, fără încă 10 s de tăcere.
+ * Altfel, pe /stage, primul salt al juratului de după vitrină (record, „SALA FACE MOSH!”) ar trece neanunțat.
  *
  * Ceasul e al instanței, nu al modulului: /stage și bătălia pun lucruri diferite în aceleași câmpuri (liderul e un
  * telefon, respectiv un crew; recordul e al sălii, respectiv al celui mai bun crew). Un ceas comun ar vedea la
  * fiecare B un „lider nou” și un record mai mic (= reset), deci exact anunțurile false pe care le evităm.
  */
-export function startClock(i: MCInput, now: number, prev: MCClock = INITIAL_CLOCK): MCClock {
-  return { ...absorb({ ...prev, hotSince: null }, i, now), warmUntil: now + WARMUP_MS };
+export function startClock(i: MCInput, now: number, prev: MCClock = INITIAL_CLOCK, warmUntil = now + WARMUP_MS): MCClock {
+  return { ...absorb({ ...prev, hotSince: null }, i, now), warmUntil };
 }
 
 /** Un tick al crainicului. `restart` = primul tick activ după montare sau după o pauză (vezi startClock). */
-export function tickClock(c: MCClock, i: MCInput, now: number, restart: boolean): { clock: MCClock; event: MCKind | null } {
-  return restart ? { clock: startClock(i, now, c), event: null } : detectEvent(c, i, now);
+export function tickClock(c: MCClock, i: MCInput, now: number, restart: boolean, warmUntil = now + WARMUP_MS): { clock: MCClock; event: MCKind | null } {
+  return restart ? { clock: startClock(i, now, c, warmUntil), event: null } : detectEvent(c, i, now);
 }
 
 /**

@@ -10,8 +10,9 @@
 //   ?mc=off|auto|regie în URL fixează modul (ținut minte în bpw.mc.mode).
 // - Mai multe instanțe pe aceeași pagină (ex. /stage + bătălia pe B): vorbește doar ultima montată; deck-ul e comun.
 // - Ceasul evenimentelor e al fiecărei instanțe (lib/stageMC.ts, startClock): pornește din starea sălii la primul
-//   tick activ (montare, reîncărcare, revenire după bătălie / vitrină / QR mare / Oprit) și ascultă 10 s, deci nu
-//   anunță ce era deja pe ecran. Comune rămân modul, deck-ul, jurnalul și bugetul de cereri (un proiector).
+//   tick activ (montare, reîncărcare, revenire după bătălie / vitrină / QR mare / Oprit), deci nu anunță ce era deja
+//   pe ecran; în primele 10 s de la montare doar ascultă (sosesc datele). Comune rămân modul, deck-ul, jurnalul și
+//   bugetul de cereri (un proiector).
 // - Replici noi de la AI doar cu telefoane în pit (roomActive); în regie, cele care așteaptă aprobarea contează.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { fetchMCLines } from "@/lib/ai/mcClient";
@@ -44,6 +45,7 @@ import {
   trendOf,
   valuesFrom,
   VENUE_KINDS,
+  WARMUP_MS,
 } from "@/lib/stageMC";
 
 export type StageMCProps = {
@@ -148,6 +150,8 @@ export default function StageMC(props: StageMCProps) {
   useEffect(() => {
     let clock = INITIAL_CLOCK;
     let restart = true; // primul tick activ: ceasul pornește din starea sălii, fără replică
+    // încălzirea ține de montare (atunci sosesc datele sălii); o reluare după vitrină / QR / bătălie doar preia starea
+    const warmUntil = Date.now() + WARMUP_MS;
     let samples: Sample[] = [];
     let hideTimer = 0;
     hideRef.current = () => {
@@ -178,7 +182,7 @@ export default function StageMC(props: StageMCProps) {
       };
       samples = pushSample(samples, now, input.avg);
 
-      const d = tickClock(clock, input, now, restart);
+      const d = tickClock(clock, input, now, restart, warmUntil);
       restart = false;
       clock = d.clock;
       if (d.event && shouldSpeak(clock, d.event, now)) {

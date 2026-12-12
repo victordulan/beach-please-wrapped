@@ -436,11 +436,11 @@ describe("startClock / tickClock: ceasul pornește din starea sălii (review 17:
   const MID: MCInput = { ...IN, online: 30, avg: 64, max: 90, record: 87, hypeAt: 95_000, leader: LEAD, song: { key: 7, title: "Piesa de test" } };
 
   /** Rulează ticks de 1 s ca în StageMC (eveniment → shouldSpeak → markSpoke); întoarce replicile spuse. */
-  function run(c: MCClock, inputAt: (t: number) => MCInput, from: number, to: number, restartAt = from) {
+  function run(c: MCClock, inputAt: (t: number) => MCInput, from: number, to: number, restartAt = from, warmUntil?: number) {
     const events: [number, MCKind][] = [];
     for (let t = from; t < to; t += 1000) {
       const input = inputAt(t);
-      const r = tickClock(c, input, t, t === restartAt);
+      const r = tickClock(c, input, t, t === restartAt, warmUntil);
       c = r.clock;
       if (r.event && shouldSpeak(c, r.event, t)) {
         c = markSpoke(c, r.event, input, t);
@@ -504,6 +504,21 @@ describe("startClock / tickClock: ceasul pornește din starea sălii (review 17:
     // fără repornire, ceasul vechi ar fi anunțat, cu minute întârziere, ce s-a întâmplat cât era în pauză
     const stale = run(clock, () => after, 300_000, 360_000, -1);
     expect(stale.events.map(([, e]) => e)).toContain("record");
+  });
+
+  it("reluat după vitrină, cu montarea de mult trecută: doar preia starea, fără încălzire (primul jurat e anunțat)", () => {
+    // /stage montat la 100 s pe sala goală: încălzirea ține de montare (atunci sosesc datele), nu de fiecare reluare
+    const warmUntil = 100_000 + WARMUP_MS;
+    const EMPTY: MCInput = { ...IN, online: 0, avg: 0, max: 0, record: 0 };
+    const { clock } = run(INITIAL_CLOCK, () => EMPTY, 100_000, 120_000, 100_000, warmUntil); // de la 120 s: vitrina (pauză)
+    // la 300 s un jurat intră în pit: vitrina se stinge, media urcă la 84 („SALA FACE MOSH!” la 302 s)
+    const J = (score: number) => ({ id: "dev-j", name: "Juriul", score });
+    const at = (t: number): MCInput =>
+      t < 302_000 ? { ...IN, online: 1, avg: 30, max: 30, record: 30, leader: J(30) } : { ...IN, online: 1, avg: 84, max: 90, record: 84, hypeAt: 302_000, leader: J(90) };
+    const resumed = run(clock, at, 300_000, 330_000, 300_000, warmUntil);
+    expect(resumed.events.map(([, e]) => e)).toContain("record");
+    // cu încă WARMUP_MS la fiecare reluare, recordul juratului era înghițit și rămânea doar invitația să scaneze QR-ul
+    expect(run(clock, at, 300_000, 330_000).events.map(([, e]) => e)).toEqual(["cta"]);
   });
 
   it("egalitatea deja pe ecran la pornire nu se anunță; se rearmează când diferența crește", () => {
