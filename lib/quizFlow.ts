@@ -1,5 +1,6 @@
 // Quiz-ul Wrapped (#22): „La ce concert ai stat cel mai mult?”, ca slide separat înaintea seturilor.
 // Datele vin de la laptopul 1 (`quiz` pe slide-ul `sets`); aici doar ordinea, oprirea și verdictul.
+import { fmtInt, unitRo } from "@/lib/ro";
 import type { SlideData } from "@/lib/types";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 
@@ -53,9 +54,12 @@ export function storyFileName(slides: SlideData[], i: number): string | null {
 /** „Ultimul” ecran (Distribuie tot, Presale): outro-ul sau rezumatul de după el. */
 export const isLastStoryIndex = (i: number, count: number) => i >= count - 1;
 
-// ── design-v2 (docs/design-v2.md) ──
+// ── design-v2 (docs/design-v2/spec.md §5, §7) ──
 
-/** Ordinea canonică a cardurilor. Cardurile virtuale (fără slide de la L1) apar doar când au date în StoryExtras. */
+/**
+ * Ordinea canonică a cardurilor (spec §5). Cardurile virtuale (fără slide de la L1) apar doar când au date în
+ * StoryExtras; stage și crowd intră doar când vin ca slide-uri (încă fără scenă și fără date).
+ */
 export const ORDER = [
   "intro",
   "minutes",
@@ -63,10 +67,12 @@ export const ORDER = [
   "sets",
   "top5",
   "ontime",
+  "stage",
   "firstlast",
   "golden",
   "night",
   "clock",
+  "crowd",
   "mosh",
   "wristband",
   "moments",
@@ -77,15 +83,19 @@ export const ORDER = [
 
 /** Actele poveștii (barele de progres au goluri mai mari între acte). Cheile necunoscute țin de actul cardului dinainte. */
 export const ACT_OF: Record<string, 1 | 2 | 3 | 4> = {
-  intro: 1, minutes: 1, quiz: 1, sets: 1, top5: 1, ontime: 1,
+  intro: 1, minutes: 1, quiz: 1, sets: 1, top5: 1, ontime: 1, stage: 1,
   firstlast: 2, golden: 2, night: 2, clock: 2,
-  mosh: 3, wristband: 3, moments: 3,
+  crowd: 3, mosh: 3, wristband: 3, moments: 3,
   persona: 4, summary: 4, outro: 4,
 };
 
-/** Opririle: la cadrul `at` al cardului (-1 = ultimul cadru), până la tap sau după `autoMs` (null = doar tap). */
+/**
+ * Opririle (spec §7): la cadrul `at` al cardului (-1 = ultimul cadru), până la tap sau după `autoMs` (null = doar tap).
+ * Noaptea se oprește doar când are ghicitoarea (holdOf / holdFrame cu extras).
+ */
 export const HOLDS: Record<string, { at: number; autoMs: number | null }> = {
-  quiz: { at: QUIZ_HOLD, autoMs: 10000 },
+  quiz: { at: QUIZ_HOLD, autoMs: 8000 },
+  night: { at: 40, autoMs: 8000 },
   persona: { at: 84, autoMs: 4000 },
   summary: { at: -1, autoMs: null },
 };
@@ -93,15 +103,37 @@ export const HOLDS: Record<string, { at: number; autoMs: number | null }> = {
 /** Doar cheile proprii: „constructor”, „toString” sau „__proto__” nu sunt carduri. */
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
+/** Ghicitoarea nopții e validă: cel puțin 3 ore (răspunsul + ≥ 2 variante false), răspunsul e una dintre ele. */
+export function hasNightGuess(x?: Partial<Pick<StoryExtras, "night">> | null): boolean {
+  const g = x?.night?.guess;
+  return !!g && Array.isArray(g.options) && g.options.length >= 3 && Number.isInteger(g.answer) && g.answer >= 0 && g.answer < g.options.length;
+}
+
+/** Oprirea cardului `key` (sau null). Noaptea: doar cu ghicitoarea validă în `x`. */
+export function holdOf(key: string, x?: Partial<Pick<StoryExtras, "night">> | null): { at: number; autoMs: number | null } | null {
+  if (!own(HOLDS, key)) return null;
+  if (key === "night" && !hasNightGuess(x)) return null;
+  return HOLDS[key];
+}
+
 /** Actul fiecărui card din story (barele de progres pe acte). Cheile necunoscute țin de actul cardului dinainte. */
 export function actsOf(cards: readonly { key: string }[]): (1 | 2 | 3 | 4)[] {
   let act: 1 | 2 | 3 | 4 = 1;
   return cards.map(({ key }) => (act = own(ACT_OF, key) ? ACT_OF[key] : act));
 }
 
+/** Golul dinaintea fiecărei bare de progres (spec §7): 0 la prima, 4 px în același act, 10 px între acte. */
+export function barGaps(cards: readonly { key: string }[]): number[] {
+  const acts = actsOf(cards);
+  return acts.map((a, k) => (k === 0 ? 0 : a !== acts[k - 1] ? 10 : 4));
+}
+
+/** Cue-ul de soare: ultimele 9 cadre ale cardului, doar la auto-avans (tap-ul sare direct la cadrul 0 al următorului). */
+export const CUE_FRAMES = 9;
+
 /**
- * Durata fiecărui card, în cadre la 30 fps (grila de 15 cadre = 120 BPM). Același tabel pentru scene
- * (WrappedComposition) și pentru timeline (bare, tap, opriri).
+ * Durata fiecărui card, în cadre la 30 fps (grila de 15 cadre = 120 BPM), cu cele 9 cadre de cue incluse. Același
+ * tabel pentru scene (WrappedComposition) și pentru timeline (bare, tap, opriri).
  */
 export const CARD_FRAMES: Record<string, number> = {
   intro: 150,
@@ -110,10 +142,12 @@ export const CARD_FRAMES: Record<string, number> = {
   sets: 165,
   top5: 210,
   ontime: 150,
+  stage: 135,
   firstlast: 135,
   golden: 135,
   night: 195,
   clock: 165,
+  crowd: 120,
   mosh: 195,
   wristband: 150,
   moments: 165,
@@ -121,6 +155,27 @@ export const CARD_FRAMES: Record<string, number> = {
   summary: 150,
   outro: 150,
 };
+
+/** Accentul butonului principal (spec §7 „Peak emphasis”), o dată pe vizită: cadrul cardului la care pulsează. */
+export const EMPHASIS: Record<string, number> = { top5: 100, mosh: 110, persona: 84 + 66, summary: 120 };
+
+/** Bugetul poveștii (spec §5): cel mult 14 carduri; peste, se taie în ordinea asta. Restul nu se taie niciodată. */
+export const MAX_CARDS = 14;
+export const DROP_ORDER = ["clock", "ontime", "firstlast", "crowd", "golden", "stage"] as const;
+
+/** Scara poveștii: tot cardul pe lățime, iar pe înălțime până la 1720 (pe ecrane late se taie 100 px sus și jos). */
+export const FIT_H = 1720;
+/**
+ * Geometria canvas-ului 1080×1920 în viewport (spec §7 „Fit”): s = min(vw/1080, vh/1720), centrat. `top` poate fi
+ * negativ: se taie până la 100 px de compoziție sus și jos, unde stă chrome-ul. Pur (îl folosesc și alte ecrane).
+ */
+export function fitStory(vw: number, vh: number): { s: number; w: number; h: number; left: number; top: number } {
+  const ok = Number.isFinite(vw) && Number.isFinite(vh) && vw > 0 && vh > 0;
+  const s = ok ? Math.min(vw / 1080, vh / FIT_H) : 0;
+  const w = 1080 * s;
+  const h = 1920 * s;
+  return { s, w, h, left: ok ? (vw - w) / 2 : 0, top: ok ? (vh - h) / 2 : 0 };
+}
 
 /** Cheile necunoscute primesc scena de rezervă (night), deci și durata ei. */
 export const framesOf = (key: string): number => (own(CARD_FRAMES, key) ? CARD_FRAMES[key] : CARD_FRAMES.night);
@@ -136,11 +191,14 @@ export function storyTimeline(cards: readonly { key: string }[]): { key: string;
   });
 }
 
-/** Cadrul absolut la care player-ul se oprește pe cardul ăsta (HOLDS), sau null fără oprire. `at` = -1 → ultimul cadru. */
-export function holdFrame(t: { key: string; start: number; frames: number }): number | null {
-  if (!own(HOLDS, t.key) || !(t.frames >= 1)) return null;
-  const { at } = HOLDS[t.key];
-  return t.start + (at < 0 ? t.frames - 1 : Math.min(at, t.frames - 1));
+/**
+ * Cadrul absolut la care player-ul se oprește pe cardul ăsta (HOLDS), sau null fără oprire. `at` = -1 → ultimul cadru.
+ * `x` (opțional): extras-ul poveștii; fără el, noaptea nu se oprește (ghicitoarea cere x.night.guess).
+ */
+export function holdFrame(t: { key: string; start: number; frames: number }, x?: Partial<Pick<StoryExtras, "night">> | null): number | null {
+  const h = holdOf(t.key, x);
+  if (!h || !(t.frames >= 1)) return null;
+  return t.start + (h.at < 0 ? t.frames - 1 : Math.min(h.at, t.frames - 1));
 }
 
 /** Cardurile virtuale noi (fără slide de la L1) și poarta lor. Contractul din scenes/shared.tsx: câmpul există ⇔ poarta trece. */
@@ -156,12 +214,14 @@ const RANK: Record<string, number> = Object.fromEntries(ORDER.map((k, i) => [k, 
 
 /**
  * design-v2: expandWithQuiz (quiz înaintea seturilor, rezumatul înaintea outro-ului) + cardurile virtuale noi
- * (minutes, top5, ontime, firstlast, golden, clock) când au date în `extras`, totul în ordinea din ORDER.
+ * (minutes, top5, ontime, firstlast, golden, clock) când au date în `extras`, totul în ordinea din ORDER, apoi bugetul:
+ * peste `max` carduri (implicit MAX_CARDS = 14) se taie în ordinea DROP_ORDER (clock → ontime → firstlast → crowd →
+ * golden → stage); restul nu se taie niciodată. `max = Infinity` = fără buget (ex. galeria de QA).
  * Cheile L1 care nu sunt în ORDER rămân imediat după slide-ul cunoscut de dinainte.
  * `orig[k]` = indexul slide-ului L1 (Salvează/Distribuie); cardurile virtuale noi au `orig` = -1 (fără PNG de la L1).
  * Merge și pe Wrapped-ul doar din lineup (fără intro, primul slide = seturile).
  */
-export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>): { slides: SlideData[]; orig: number[] } {
+export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>, max: number = MAX_CARDS): { slides: SlideData[]; orig: number[] } {
   const base = expandWithQuiz(slides);
   const x = extras ?? {};
   let rank = -1;
@@ -175,5 +235,89 @@ export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>):
     items.push({ sl: { key, title: "", big: "" }, orig: -1, rank: RANK[key], tie: base.slides.length + RANK[key] });
   }
   items.sort((a, b) => a.rank - b.rank || a.tie - b.tie);
-  return { slides: items.map((t) => t.sl), orig: items.map((t) => t.orig) };
+  let kept = items;
+  for (const key of DROP_ORDER) {
+    if (kept.length <= max) break;
+    kept = kept.filter((t) => t.sl.key !== key);
+  }
+  return { slides: kept.map((t) => t.sl), orig: kept.map((t) => t.orig) };
+}
+
+// ── Accesibilitate (spec §7): ce anunță regiunea aria-live la fiecare card ──
+
+/** Numele fără emoji-ul din față („⚡ Mosh Pit Menace” → „Mosh Pit Menace”). */
+const bare = (t: string) => t.replace(/^[^\p{L}\p{N}]+/u, "").trim();
+const dot = (t: string) => (/[.!?…”]$/.test(t) ? t : `${t}.`);
+
+/**
+ * Propoziția pentru cititoarele de ecran: „Cardul 5 din 14. Seturile tale de top. Numărul 1: {artist}, 1h 10m.”
+ * Fără spoilere: quiz-ul și ghicitoarea nopții își spun variantele până la răspuns, persona își spune numele abia după
+ * dezvăluire; pe intro și pe seturi nu citim `sub` (ora ultimei poze și artistul cel mai pozat sunt întrebări mai încolo).
+ */
+export function cardAria(
+  slide: SlideData,
+  x: Partial<StoryExtras>,
+  i: number,
+  n: number,
+  st: { quiz?: number | null; night?: number | null; revealed?: boolean } = {},
+): string {
+  const plain = () => {
+    const t = [slide.title, bare(slide.big)].filter(Boolean).join(": ");
+    return t ? dot(t) : "";
+  };
+  let body: string;
+  switch (slide.key) {
+    case "intro": {
+      const p = x.photos;
+      body = `Wrapped-ul tău${x.nickname ? `, ${x.nickname}` : ""}.${p ? ` ${fmtInt(p)} ${p === 1 ? "poză sau clip" : `${unitRo(p, "poză", "poze")} și clipuri`}.` : ""}`;
+      break;
+    }
+    case "minutes":
+      body = x.minutes ? `${fmtInt(x.minutes.total)} ${unitRo(x.minutes.total, "minut", "minute")} la concerte, estimate din orele pozelor.` : plain();
+      break;
+    case "quiz": {
+      const q = slide.quiz;
+      if (!q) body = plain();
+      else if (st.quiz == null) body = `Întrebare rapidă. ${dot(q.question)} Variante: ${q.options.join(", ")}.`;
+      else body = `${st.quiz === q.answer ? "Ai ghicit. " : ""}Răspunsul: ${q.options[q.answer]}.`;
+      break;
+    }
+    case "top5": {
+      const t = x.top5?.[0];
+      body = t ? `Seturile tale de top. Numărul 1: ${t.name}, ${t.label}.` : "Seturile tale de top.";
+      break;
+    }
+    case "ontime":
+      body = x.ontime ? `De la primul minut: ${x.ontime.hits} din ${x.ontime.eligible} seturi.` : plain();
+      break;
+    case "firstlast": {
+      const f = x.firstLast;
+      const when = (b: { when: string; at: string }) => `${b.when}${b.at && !b.when.includes(b.at) ? `, ${b.at}` : ""}`;
+      body = f ? `Primul set: ${f.first.artist}, ${when(f.first)}. Ultimul: ${f.last.artist}, ${when(f.last)}.` : plain();
+      break;
+    }
+    case "golden":
+      body = x.golden ? `${fmtInt(x.golden.count)} ${unitRo(x.golden.count, "poză", "poze")} la ora de aur, între ${x.golden.from} și ${x.golden.to}.` : plain();
+      break;
+    case "night": {
+      const nt = x.night;
+      if (nt && hasNightGuess(x) && st.night == null) body = `${nt.dateLabel}, cea mai lungă zi. La ce oră ai făcut ultima poză? Variante: ${nt.guess!.options.join(", ")}.`;
+      else body = `${plain()}${nt?.to ? ` Ultima poză: ${nt.to}.` : ""}`;
+      break;
+    }
+    case "clock":
+      body = x.clock ? `Ora ta de vârf: ${x.clock.peakHour}.` : plain();
+      break;
+    case "persona":
+      body = st.revealed ? `Tu ești ${bare(slide.big)}.${slide.sub ? ` ${dot(slide.sub)}` : ""}` : "Există 8 tipuri de festivalieri. Atinge ca să afli.";
+      break;
+    case "summary": {
+      const sum = slide.summary;
+      body = sum ? `Cardul tău.${sum.persona ? ` ${bare(sum.persona)}.` : ""}${sum.topSets.length ? ` Seturile tale de top: ${sum.topSets.join(", ")}.` : ""}` : "Cardul tău.";
+      break;
+    }
+    default:
+      body = plain();
+  }
+  return body ? `Cardul ${i + 1} din ${n}. ${body}` : `Cardul ${i + 1} din ${n}.`;
 }

@@ -1,71 +1,88 @@
 "use client";
 
-// design-v2 „De la primul la ultimul set” (firstlast, spec §6.8): COLD open, semnătura „Bookend draw”.
-// Primul set sus (aliniat stânga), axa săptămânii la y 860, ultimul set jos (aliniat dreapta), între ele o linie
-// care se desenează de la nodul de start la cel de final. Numele vin din StoryExtras (x.firstLast), zilele din data/.
-import { useCurrentFrame, useVideoConfig } from "remotion";
-import { FESTIVAL, OFFSET_MS } from "@/lib/festival";
+// design-v2 §6.8 „De la primul la ultimul set” (firstlast). COLD open; semnătura „Bookend draw”.
+// Primul set sus (stânga), axa săptămânii la y 860, ultimul set jos (dreapta, pe x 1008). Linia pleacă din nodul
+// primului set și traversează zilele cu easing TIME (e timp care trece): zilele și seturile dintre ele (x.mine) se
+// aprind când trece, nodul final apare când ajunge, iar ultimul set urcă pe arcul hero (singura depășire a cardului).
+// Kicker: „Între ele, încă N seturi.” Mișcarea se termină pe la f80; apoi stă pe loc până la cue (ultimele 9 cadre).
+// Numele vin din x.firstLast și x.mine (data/), niciodată din componentă.
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { alpha, BRAND as B, TYPE } from "@/lib/brand";
-import { springAt } from "@/lib/motion";
-import { Footer, PAD, useReducedMotion } from "../primitives";
-import { Beat, Eyebrow, Field, fitName, Hero, Line, Spot } from "../kit";
+import { FESTIVAL, OFFSET_MS } from "@/lib/festival";
+import { EASE, fadeAt, springAt } from "@/lib/motion";
+import { unitRo } from "@/lib/ro";
+import { slotById } from "@/lib/timetable";
+import { Beat, Eyebrow, Field, fitName, Hero, Line, Tag } from "../kit";
+import { clamp, PAD, useReducedMotion } from "../primitives";
 import type { SceneProps } from "./shared";
 
 const W = 1080;
-const AXIS_Y = 860;
 const AXIS_W = W - 2 * PAD; // 936
+const AXIS_Y = 860;
 const NODE = 28;
-const RING = 8; // inel night în jurul nodului, ca să se desprindă de linie
+const LINE_H = 8;
+const TICK_W = 4;
+const TICK_H = 24;
 const DAY_MS = 86_400_000;
 const WEEKDAY = ["Dum", "Lun", "Mar", "Mie", "Joi", "Vin", "Sâm"];
+const WIN_START = new Date(FESTIVAL.windowStart).getTime();
+const WIN_SPAN = new Date(FESTIVAL.windowEnd).getTime() - WIN_START;
 
-/** Numele pe un rând cât mai mare (150 → 112); dacă nu încape, două rânduri de cel mult 112 (blocul nu atinge axa). */
-const nameFit = (t: string): { size: number; lines: 1 | 2 } => {
-  const one = fitName(t, { maxWidth: AXIS_W, size: 150, minSize: 112, lines: 1 });
-  return one.fits ? { size: one.size, lines: 1 } : { size: fitName(t, { maxWidth: AXIS_W, size: 112, minSize: 80, lines: 2 }).size, lines: 2 };
-};
+// ── Cadrele (30 fps; cardul are 135, cue-ul ocupă ultimele 9) ──
+const AT = {
+  eyebrow: 0,
+  axis: 2,
+  days: 4, // etichetele zilelor, la 2 cadre una de alta
+  startLabel: 4,
+  startName: 6,
+  startNode: 10,
+  startTime: 10,
+  lineFrom: 18, // linia: TIME, f18 → f50
+  lineTo: 50,
+  endNode: 47,
+  endLabel: 50,
+  endName: 52, // arcul hero
+  endTime: 56,
+  kicker: 64,
+} as const;
+/**
+ * Lumina de urmărire (fundal viu, spec §1.0; „o singură lumină”): un spot roz moale, în spatele axei, care pornește din
+ * primul set, merge cu vârful liniei și, după sosire, plutește încet între cele două capete (12 s dus-întors, TIME).
+ * Înlocuiește strălucirea care curgea peste linie (o „lucire” pe date: interzisă, §13). Doar translate și opacitate.
+ */
+const FOLLOW = { r: 640, a: 0.24, period: 360 } as const;
+const FOLLOW_BG = `radial-gradient(closest-side, ${alpha(B.pink, FOLLOW.a)} 0%, ${alpha(B.pink, FOLLOW.a * 0.6)} 40%, ${alpha(B.pink, FOLLOW.a * 0.18)} 72%, ${alpha(B.pink, 0)} 100%)`;
 
-const nodeX = (p: number) => PAD + AXIS_W * Math.min(1, Math.max(0, p));
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const xAt = (p: number) => PAD + AXIS_W * clamp01(p);
 
-/** Zilele ferestrei festivalului: fiecare segment începe la windowStart + k·24h; eticheta stă în mijlocul segmentului. */
-function windowDays(): { label: string; from: number; to: number }[] {
-  const start = new Date(FESTIVAL.windowStart).getTime();
-  const end = new Date(FESTIVAL.windowEnd).getTime();
-  const span = end - start;
-  if (!(span > 0)) return [];
+/** Zilele ferestrei festivalului: segmente de 24 h de la windowStart; eticheta stă în mijlocul segmentului (miezul nopții). */
+const DAYS: { label: string; from: number; to: number }[] = (() => {
+  if (!(WIN_SPAN > 0)) return [];
   const out: { label: string; from: number; to: number }[] = [];
-  for (let t = start; t < end && out.length < 8; t += DAY_MS) {
-    const wd = new Date(t + OFFSET_MS).getUTCDay();
-    out.push({ label: WEEKDAY[wd], from: (t - start) / span, to: Math.min(1, (t + DAY_MS - start) / span) });
+  for (let t = WIN_START; t < WIN_START + WIN_SPAN && out.length < 8; t += DAY_MS) {
+    out.push({ label: WEEKDAY[new Date(t + OFFSET_MS).getUTCDay()], from: (t - WIN_START) / WIN_SPAN, to: Math.min(1, (t + DAY_MS - WIN_START) / WIN_SPAN) });
   }
   return out;
+})();
+
+/** Numele pe un rând cât mai mare (150 → 112); dacă nu încape, două rânduri de cel mult 112. */
+function nameFit(t: string): { size: number; lines: 1 | 2 } {
+  const one = fitName(t, { maxWidth: AXIS_W, size: 150, minSize: 112, lines: 1 });
+  return one.fits ? { size: one.size, lines: 1 } : { size: fitName(t, { maxWidth: AXIS_W, size: 112, minSize: 80, lines: 2 }).size, lines: 2 };
 }
 
-const kickerOf = (n: number) => (n <= 0 ? null : n === 1 ? { lead: "Între ele, încă ", hi: "un set" } : { lead: "Între ele, încă ", hi: `${n} ${n < 20 ? "seturi" : "de seturi"}` });
-
-function Node({ x, at, color }: { x: number; at: number; color: string }) {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const reduced = useReducedMotion();
-  const p = reduced ? (frame >= at ? 1 : 0) : springAt(frame, fps, "snappy", at);
-  const d = NODE + 2 * RING;
-  return (
-    <div
-      aria-hidden
-      style={{
-        position: "absolute",
-        left: x - d / 2,
-        top: AXIS_Y - d / 2,
-        width: d,
-        height: d,
-        borderRadius: d / 2,
-        background: color,
-        boxShadow: `0 0 0 ${RING}px ${B.night} inset`,
-        scale: String(Math.max(0, p)),
-        opacity: Math.min(1, Math.max(0, p * 2)),
-      }}
-    />
-  );
+/** Pozițiile (0..1) seturilor dintre primul și ultimul, din x.mine (slotId-uri în ordinea primei poze) și ora din program. */
+function stationsOf(mine: unknown, lo: number, hi: number): number[] {
+  if (!Array.isArray(mine) || mine.length < 3) return [];
+  const out: number[] = [];
+  for (const m of mine.slice(1, -1)) {
+    const id = typeof m === "string" ? m : m && typeof m === "object" && "slotId" in m ? String((m as { slotId: unknown }).slotId) : "";
+    const slot = id ? slotById(id) : undefined;
+    const t = slot ? new Date(slot.start).getTime() : NaN;
+    if (Number.isFinite(t)) out.push(Math.min(hi, Math.max(lo, (t - WIN_START) / WIN_SPAN)));
+  }
+  return out;
 }
 
 export function FirstLastScene({ c, x }: SceneProps) {
@@ -74,109 +91,186 @@ export function FirstLastScene({ c, x }: SceneProps) {
   const reduced = useReducedMotion();
   const f = x.firstLast;
   const ink = c.ink;
+  const ink2 = alpha(ink, 0.72);
+  const startInk = B.pink;
+  const endInk = c.accent; // magenta pe night (5,8)
 
-  const days = windowDays();
-  const x0 = f ? nodeX(f.first.x) : PAD;
-  const x1 = f ? nodeX(f.last.x) : PAD;
-  // Linia: f30–72, arcul slow, scaleX de la stânga (de la nodul de start).
-  const draw = reduced ? (frame >= 30 ? 1 : 0) : Math.min(1, Math.max(0, springAt(frame, fps, "slow", 30, true)));
-  const drawnTo = (f ? f.first.x : 0) + ((f ? f.last.x : 0) - (f ? f.first.x : 0)) * draw;
-  const axisIn = reduced ? 1 : Math.min(1, springAt(frame, fps, "smooth", 4, true));
-  const kicker = f ? kickerOf(f.between) : null;
+  if (!f) {
+    return (
+      <AbsoluteFill style={{ overflow: "hidden" }}>
+        <Field css={c.css} />
+        <Eyebrow at={AT.eyebrow} dotColor={endInk} color={ink2}>De la primul la ultimul set</Eyebrow>
+      </AbsoluteFill>
+    );
+  }
+
+  const p0 = clamp01(f.first.x);
+  const p1 = Math.max(p0, clamp01(f.last.x));
+  const x0 = xAt(p0);
+  const x1 = xAt(p1);
+  const len = x1 - x0;
+
+  // Linia: TIME (timp care trece), f18 → f50; vârful ei aprinde zilele și seturile pe care le traversează.
+  const tipAt = (fr: number) => x0 + len * interpolate(fr, [AT.lineFrom, AT.lineTo], [0, 1], { ...clamp, easing: EASE.time });
+  const lp = reduced ? 1 : interpolate(frame, [AT.lineFrom, AT.lineTo], [0, 1], { ...clamp, easing: EASE.time });
+  const passFrame = (px: number) => {
+    for (let fr = AT.lineFrom; fr <= AT.lineTo; fr++) if (tipAt(fr) >= px - 0.5) return fr;
+    return AT.lineTo;
+  };
+  const lit = (at: number) => (reduced ? fadeAt(frame, fps, AT.lineFrom) : interpolate(frame, [at, at + 5], [0, 1], clamp));
+
+  const axisP = reduced ? 1 : springAt(frame, fps, "smooth", AT.axis, true);
+  const axisO = reduced ? fadeAt(frame, fps, AT.axis) : 1;
+  const pop = (at: number) => (reduced ? 1 : springAt(frame, fps, "snappy", at, true));
+  const popO = (at: number) => (reduced ? fadeAt(frame, fps, at) : 1);
+
+  const stations = stationsOf(x.mine, p0, p1).map(xAt);
+  // aceeași mărime pentru ambele nume (cotoarele unei cărți): cea mai mică dintre potriviri; rândurile rămân ale fiecăruia
+  const fit0 = nameFit(f.first.artist);
+  const fit1 = nameFit(f.last.artist);
+  const nameSize = Math.min(fit0.size, fit1.size);
+  const s0 = { size: nameSize, lines: fit0.lines };
+  const s1 = { size: nameSize, lines: fit1.lines };
+  const axisTip = PAD + AXIS_W * Math.min(1, axisP); // semnele seturilor apar când ajunge axa la ele
+  const n = Math.max(0, Math.round(f.between));
+  const hi = n === 1 ? "un set" : `${n} ${unitRo(n, "set", "seturi")}`;
+
+  const node = (cx: number, color: string, at: number) => (
+    <div
+      aria-hidden
+      style={{
+        position: "absolute",
+        left: cx - NODE / 2,
+        top: AXIS_Y - NODE / 2,
+        width: NODE,
+        height: NODE,
+        borderRadius: NODE / 2,
+        background: color,
+        scale: pop(at).toFixed(4),
+        opacity: popO(at),
+      }}
+    />
+  );
+
+  // Lumina de urmărire: pe primul set până pornește linia, cu vârful liniei cât se desenează, apoi dus-întors între capete.
+  // Reduced motion: statică, la mijlocul drumului.
+  let spotX = (x0 + x1) / 2;
+  if (!reduced) {
+    if (frame <= AT.lineTo) spotX = tipAt(frame);
+    else {
+      const u = ((frame - AT.lineTo) % FOLLOW.period) / FOLLOW.period;
+      spotX = x1 + (x0 - x1) * EASE.time(u < 0.5 ? 2 * u : 2 - 2 * u);
+    }
+  }
+  const spotOn = reduced ? fadeAt(frame, fps, 0) : interpolate(frame, [0, 12], [0, 1], { ...clamp, easing: EASE.time });
 
   return (
-    <>
+    <AbsoluteFill style={{ overflow: "hidden" }}>
       <Field css={c.css} />
-      <Spot color={B.magenta} opacity={0.2} x={300} y={600} r={620} at={6} />
-      <Spot color={B.pink} opacity={0.12} x={820} y={1160} r={560} at={64} />
-      <Eyebrow at={0} dotColor={c.accent} color={alpha(ink, 0.72)}>
-        De la primul la ultimul set
-      </Eyebrow>
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          left: -FOLLOW.r,
+          top: AXIS_Y - FOLLOW.r,
+          width: 2 * FOLLOW.r,
+          height: 2 * FOLLOW.r,
+          background: FOLLOW_BG,
+          translate: `${spotX.toFixed(1)}px 0`,
+          opacity: spotOn,
+        }}
+      />
+      <Eyebrow at={AT.eyebrow} dotColor={endInk} color={ink2}>De la primul la ultimul set</Eyebrow>
 
-      {f && (
-        <>
-          {/* Startul: eticheta, numele (D-NAME 120, max 2 rânduri), ziua și ora. */}
-          <div style={{ position: "absolute", left: PAD, top: 420, width: AXIS_W }}>
-            <Line at={8} style={{ ...TYPE.meta, color: alpha(ink, 0.75) }}>
-              Primul set
-            </Line>
-            <div style={{ marginTop: 20 }}>
-              <Hero text={f.first.artist} kind="name" {...nameFit(f.first.artist)} minSize={nameFit(f.first.artist).size} color={ink} at={10} spring="smooth" />
-            </div>
-            <Beat at={18} style={{ marginTop: 24 }}>
-              <p style={{ ...TYPE.meta, fontSize: 48, color: alpha(ink, 0.8) }}>
-                {f.first.when}
-                {f.first.lineup && <span style={{ color: alpha(ink, 0.56) }}> · ora din program</span>}
-              </p>
+      {/* Primul set: eticheta, numele (D-NAME), ziua și ora */}
+      <div style={{ position: "absolute", left: PAD, top: 420, width: AXIS_W }}>
+        <Line at={AT.startLabel} style={{ ...TYPE.meta, color: alpha(ink, 0.75) }}>Primul set</Line>
+        <div style={{ marginTop: 16 }}>
+          <Hero text={f.first.artist} kind="name" size={s0.size} minSize={s0.size} lines={s0.lines} color={ink} at={AT.startName} spring="smooth" maxWidth={AXIS_W} />
+        </div>
+        <Beat at={AT.startTime} y={16} style={{ marginTop: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <p style={{ ...TYPE.meta, fontSize: 48, color: alpha(ink, 0.8), whiteSpace: "nowrap" }}>{f.first.when}</p>
+            {f.first.lineup && <Tag kind="estimat" color={ink}>Ora din program</Tag>}
+          </div>
+        </Beat>
+      </div>
+
+      {/* Axa săptămânii: hairline, granițele zilelor, etichetele (se aprind când trece linia) */}
+      <div
+        aria-hidden
+        style={{ position: "absolute", left: PAD, top: AXIS_Y - 1, width: AXIS_W, height: 2, borderRadius: 1, background: alpha(ink, 0.24), transformOrigin: "0 50%", scale: `${axisP.toFixed(4)} 1`, opacity: axisO }}
+      />
+      {DAYS.map((d, k) => {
+        const segFrom = xAt(d.from);
+        const segTo = xAt(d.to);
+        const inRange = segTo > x0 && segFrom <= x1;
+        const on = !inRange ? 0 : segFrom <= x0 ? (reduced ? 1 : pop(AT.startNode)) : lit(passFrame(segFrom));
+        return (
+          <div key={k}>
+            {k > 0 && (
+              <div aria-hidden style={{ position: "absolute", left: segFrom - 1, top: AXIS_Y + 14, width: 2, height: 14, borderRadius: 1, background: alpha(ink, 0.24), opacity: axisO * Math.min(1, axisP) }} />
+            )}
+            <Beat at={AT.days + k * 2} y={12} style={{ position: "absolute", left: (segFrom + segTo) / 2 - 70, top: AXIS_Y + 34, width: 140, textAlign: "center" }}>
+              <p style={{ ...TYPE.floor, color: alpha(ink, 0.4 + 0.5 * on) }}>{d.label}</p>
             </Beat>
           </div>
+        );
+      })}
 
-          {/* Axa săptămânii: hairline + zilele; zilele acoperite de linie se aprind. */}
-          <div
-            aria-hidden
-            style={{ position: "absolute", left: PAD, top: AXIS_Y - 1, width: AXIS_W, height: 2, background: alpha(ink, 0.24), transformOrigin: "0 50%", scale: `${axisIn} 1` }}
-          />
-          {days.map((d, k) => {
-            const mid = (d.from + d.to) / 2;
-            const lit = mid >= Math.min(f.first.x, f.last.x) - 0.08 && mid <= drawnTo + 0.04 && draw > 0;
-            return (
-              <div key={k}>
-                {k > 0 && (
-                  <div aria-hidden style={{ position: "absolute", left: nodeX(d.from) - 1, top: AXIS_Y - 10, width: 2, height: 20, background: alpha(ink, 0.32 * axisIn) }} />
-                )}
-                <Beat at={14 + k * 2} y={12} style={{ position: "absolute", left: nodeX(mid) - 60, top: AXIS_Y + 24, width: 120, textAlign: "center" }}>
-                  <p style={{ ...TYPE.floor, color: alpha(ink, lit ? 0.9 : 0.4) }}>{d.label}</p>
-                </Beat>
-              </div>
-            );
-          })}
+      {/* Bookend draw: o singură linie, dezvăluită de la nodul primului set (gradientul stă pe loc: roz → magenta) */}
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          left: x0,
+          top: AXIS_Y - LINE_H / 2,
+          width: len,
+          height: LINE_H,
+          overflow: "hidden",
+          borderRadius: LINE_H / 2,
+          translate: `${(-(1 - lp) * len).toFixed(2)}px 0`,
+          opacity: reduced ? fadeAt(frame, fps, AT.lineFrom) : lp > 0 ? 1 : 0,
+        }}
+      >
+        <div style={{ width: len, height: LINE_H, background: `linear-gradient(90deg, ${startInk}, ${endInk})`, translate: `${((1 - lp) * len).toFixed(2)}px 0` }} />
+      </div>
 
-          {/* Bookend draw: o singură bară 8 px, scaleX din nodul de start. */}
-          <div
-            aria-hidden
-            style={{
-              position: "absolute",
-              left: x0,
-              top: AXIS_Y - 4,
-              width: Math.max(0, x1 - x0),
-              height: 8,
-              borderRadius: 4,
-              background: `linear-gradient(90deg, ${B.pink}, ${B.magenta})`,
-              transformOrigin: "0 50%",
-              scale: `${draw} 1`,
-            }}
-          />
-          <Node x={x0} at={10} color={B.pink} />
-          <Node x={x1} at={68} color={B.magenta} />
-
-          {/* Finalul: aliniat la dreapta pe x 1008. */}
-          <div style={{ position: "absolute", left: PAD, top: 968, width: AXIS_W, textAlign: "right" }}>
-            <Line at={64} style={{ ...TYPE.meta, color: alpha(ink, 0.75) }}>
-              Ultimul set
-            </Line>
-            <div style={{ marginTop: 20, display: "flex", justifyContent: "flex-end" }}>
-              <Hero text={f.last.artist} kind="name" {...nameFit(f.last.artist)} minSize={nameFit(f.last.artist).size} color={ink} at={68} />
-            </div>
-            <Beat at={76} style={{ marginTop: 24 }}>
-              <p style={{ ...TYPE.meta, fontSize: 48, color: alpha(ink, 0.8) }}>
-                {f.last.lineup && <span style={{ color: alpha(ink, 0.56) }}>ora din program · </span>}
-                {f.last.when}
-              </p>
-            </Beat>
+      {/* Seturile dintre ele: semne fine pe axă, aprinse când trece linia */}
+      {stations.map((sx, k) => {
+        const on = lit(passFrame(sx));
+        return (
+          <div key={k} aria-hidden style={{ position: "absolute", left: sx - TICK_W / 2, top: AXIS_Y - TICK_H / 2, width: TICK_W, height: TICK_H, borderRadius: TICK_W / 2, opacity: axisO * clamp01((axisTip - sx) / 40) }}>
+            <div style={{ position: "absolute", inset: 0, borderRadius: TICK_W / 2, background: alpha(ink, 0.32), opacity: 1 - on }} />
+            <div style={{ position: "absolute", inset: 0, borderRadius: TICK_W / 2, background: ink, opacity: on }} />
           </div>
+        );
+      })}
 
-          {kicker && (
-            <Beat at={96} style={{ position: "absolute", left: PAD, top: 1430, width: AXIS_W }}>
-              <p style={{ ...TYPE.lead, color: ink }}>
-                {kicker.lead}
-                <span style={{ color: B.pink, fontWeight: 700 }}>{kicker.hi}</span>.
-              </p>
-            </Beat>
-          )}
-        </>
+      {node(x0, startInk, AT.startNode)}
+      {node(x1, endInk, AT.endNode)}
+
+      {/* Ultimul set: aliniat la dreapta pe x 1008; numele e eroul cardului (arcul hero) */}
+      <div style={{ position: "absolute", left: PAD, top: 1000, width: AXIS_W, textAlign: "right" }}>
+        <Line at={AT.endLabel} style={{ ...TYPE.meta, color: alpha(ink, 0.75) }}>Ultimul set</Line>
+        <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
+          <Hero text={f.last.artist} kind="name" size={s1.size} minSize={s1.size} lines={s1.lines} color={ink} at={AT.endName} maxWidth={AXIS_W} />
+        </div>
+        <Beat at={AT.endTime} y={16} style={{ marginTop: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 16 }}>
+            {f.last.lineup && <Tag kind="estimat" color={ink}>Ora din program</Tag>}
+            <p style={{ ...TYPE.meta, fontSize: 48, color: alpha(ink, 0.8), whiteSpace: "nowrap" }}>{f.last.when}</p>
+          </div>
+        </Beat>
+      </div>
+
+      {n > 0 && (
+        <Beat at={AT.kicker} style={{ position: "absolute", left: PAD, top: 1420, width: AXIS_W }}>
+          <p style={{ ...TYPE.body, color: ink }}>
+            Între ele, încă <span style={{ color: startInk, fontWeight: 700 }}>{hi}</span>.
+          </p>
+        </Beat>
       )}
-
-      <Footer ink={ink} mark={c.mark} festival={x.festival} />
-    </>
+    </AbsoluteFill>
   );
 }

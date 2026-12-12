@@ -73,3 +73,28 @@ export function dateRo(day: number): string {
 export function capRo(s: string): string {
   return s ? s[0].toLocaleUpperCase("ro-RO") + s.slice(1) : s;
 }
+
+// Data din calendar la București, pentru momente din afara festivalului (vârful din Mosh Mode, măsurat azi):
+// Intl ține cont de ora de iarnă (UTC+2) și de vară (UTC+3); OFFSET_MS (fix +03:00) e doar pentru festivalul din iulie.
+const YMD = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Bucharest", year: "numeric", month: "numeric", day: "numeric" });
+
+/** Ziua din calendar la București a momentului `at` ({ y, m: 1–12, d }); null pentru o dată invalidă. */
+export function calendarAt(at: Date): { y: number; m: number; d: number } | null {
+  if (!Number.isFinite(at.getTime())) return null;
+  const parts = YMD.formatToParts(at);
+  const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  const [y, m, d] = [n("year"), n("month"), n("day")];
+  return Number.isInteger(y) && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? { y, m, d } : null;
+}
+
+/** Data de la București: „12 decembrie”; cu `withYear`: „12 decembrie 2025”. Gol pentru o dată invalidă. */
+export function dateAtRo(at: Date, withYear = false): string {
+  const c = calendarAt(at);
+  return c ? `${c.d} ${MONTHS[c.m - 1]}${withYear ? ` ${c.y}` : ""}` : "";
+}
+
+/** Ziua săptămânii la București, cu literă mică: „sâmbătă”. Gol pentru o dată invalidă. */
+export function weekdayAtRo(at: Date): string {
+  const c = calendarAt(at);
+  return c ? WEEKDAYS[new Date(Date.UTC(c.y, c.m - 1, c.d)).getUTCDay()] : "";
+}

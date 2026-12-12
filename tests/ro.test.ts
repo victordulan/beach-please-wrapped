@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { plural } from "@/lib/crew";
-import { capRo, dateRo, deRo, durLong, durShort, fmtDec, fmtInt, unitRo, weekdayRo } from "@/lib/ro";
+import { capRo, dateAtRo, dateRo, deRo, durLong, durShort, fmtDec, fmtInt, unitRo, weekdayAtRo, weekdayRo } from "@/lib/ro";
 
 describe("deRo: pluralul cu „de”", () => {
   it("cazurile din spec", () => {
@@ -101,5 +101,23 @@ describe("zilele festivalului (din FESTIVAL.windowStart)", () => {
     expect(capRo("vineri, 01:22")).toBe("Vineri, 01:22");
     expect(capRo("sâmbătă")).toBe("Sâmbătă");
     expect(capRo("")).toBe("");
+  });
+});
+
+describe("data din calendar la București (Intl: iarna UTC+2, vara UTC+3), nu fusul fix al festivalului", () => {
+  it("dateAtRo: „12 decembrie”; trece de miezul nopții la București, nu în UTC; anul la cerere", () => {
+    expect(dateAtRo(new Date("2026-12-12T21:59:00Z"))).toBe("12 decembrie"); // 23:59 la București
+    expect(dateAtRo(new Date("2026-12-12T22:30:00Z"))).toBe("13 decembrie"); // 00:30 la București
+    expect(dateAtRo(new Date("2026-07-10T21:30:00Z"))).toBe("11 iulie"); // 00:30, ora de vară
+    expect(dateAtRo(new Date("2025-12-12T12:00:00Z"), true)).toBe("12 decembrie 2025");
+    expect(dateAtRo(new Date("nu e dată"))).toBe("");
+  });
+
+  it("weekdayAtRo: ziua săptămânii la București, cu literă mică", () => {
+    expect(weekdayAtRo(new Date("2026-12-12T12:00:00Z"))).toBe("sâmbătă");
+    expect(weekdayAtRo(new Date("2026-12-12T22:30:00Z"))).toBe("duminică");
+    expect(weekdayAtRo(new Date("2026-07-11T07:00:00Z"))).toBe("sâmbătă");
+    expect(weekdayAtRo(new Date("2026-12-15T10:00:00Z"))).toBe("marți");
+    expect(weekdayAtRo(new Date("nu e dată"))).toBe("");
   });
 });

@@ -1,11 +1,14 @@
 // WrappedStats → datele în plus pe care le cer machetele (orele seturilor, bara zilei, recap-ul de pe outro) și
 // câmpurile design-v2 (docs/design-v2.md). Regula v2: câmpul există ⇔ poarta lui de date trece ⇔ cardul apare.
 // Nume de festival sau artiști nu se scriu aici: vin din WrappedStats și din data/ (Art. 9.1).
+import titleBlocklist from "@/data/title-blocklist.json";
 import { PERSONAS } from "@/lib/ai/personas";
 import { plural } from "@/lib/crew";
-import { FESTIVAL, FESTIVAL_BRAND, inWindow, localHHMM, OFFSET_MS } from "@/lib/festival";
+import { DEMO } from "@/lib/demo";
+import { FESTIVAL, FESTIVAL_BRAND, festivalDay, inWindow, localHHMM, OFFSET_MS } from "@/lib/festival";
+import { calendarAt, capRo, dateAtRo, dateRo, deRo, fmtDec, weekdayAtRo, weekdayRo } from "@/lib/ro";
 import { slotById } from "@/lib/timetable";
-import type { PersonaId, SetMatch, WrappedStats } from "@/lib/types";
+import type { PersonaId, SetMatch, SongGuess, WrappedStats } from "@/lib/types";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 
 const TZ = "Europe/Bucharest";
@@ -25,7 +28,7 @@ export function setTimesOf(sets: { firstAt: Date | string }[], max = 14): string
 }
 
 /**
- * `now` (opțional): doar pentru „Măsurat azi” (moshToday); apelurile vechi, cu 3 argumente, merg la fel.
+ * `now` (opțional): doar pentru „Măsurat azi” (moshToday și mosh.variant today/other); apelurile vechi, cu 3 argumente, merg la fel.
  * Fără `now`, ceasul se citește abia când chiar e nevoie (vârf live în afara festivalului): /qa/story apelează funcția
  * în render, iar cu cacheComponents un `new Date()` citit în prerender e eroare de build în Next 16.
  * Câmpurile v2 apar doar când trec poarta (fără cheie, nu cu `undefined`).
@@ -50,17 +53,25 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
   const mAt = m ? new Date(m.at) : null;
   const mTime = mAt && valid(mAt) ? ` · ${hm(mAt)}` : ""; // o dată stricată nu mai aruncă din Intl
   const artists = byArtist(s.sets);
+  // ceasul: citit o singură dată și abia când chiar e nevoie (vârf live în afara festivalului), vezi mai sus
+  let clockAt: Date | null = null;
+  const today = () => clockAt ?? (clockAt = now ?? new Date());
 
   const v2: Partial<StoryExtras> = {
     photos: s.inWindowCount > 0 ? s.inWindowCount : undefined,
+    atConcerts: atConcertsOf(s.sets),
     minutes: minutesOf(s),
     minutesByArtist: artists.length ? Object.fromEntries(artists.map((a) => [a.name, a.minutes])) : undefined,
     top5: artists.length >= 3 ? artists.slice(0, 5).map((a) => ({ name: a.name, minutes: a.minutes, label: durShort(a.minutes) })) : undefined,
+    mine: mineOf(s.sets),
     ontime: ontimeOf(s.sets),
     firstLast: firstLastOf(s.sets),
     golden: goldenOf(s),
+    night: nightOf(s),
     clock: clockOf(s.sets),
-    moshToday: moshTodayOf(m, now),
+    moshToday: moshTodayOf(m, today),
+    mosh: moshOf(s, today),
+    personaFacts: personaFactsOf(s, persona),
     edition: FESTIVAL_BRAND.edition || undefined,
     nextEdition: FESTIVAL_BRAND.nextEdition || undefined,
   };
@@ -171,7 +182,13 @@ function ontimeOf(sets: SetMatch[]): StoryExtras["ontime"] {
   if (rows.length < 4 || hits.length / rows.length < 0.5) return undefined;
   // cel mai punctual: |delta| minim; la egalitate, setul mai devreme
   const best = [...hits].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta) || ms(a.x.firstAt) - ms(b.x.firstAt))[0];
-  return { hits: hits.length, eligible: rows.length, best: { artist: best.x.artist, at: localHHMM(new Date(best.x.firstAt)), delta: best.delta } };
+  return {
+    hits: hits.length,
+    eligible: rows.length,
+    best: { artist: best.x.artist, at: localHHMM(new Date(best.x.firstAt)), delta: best.delta },
+    // valul 2: punctele de pe axă, fiecare set eligibil în ordine cronologică (seturile pot veni amestecate)
+    rows: [...rows].sort((a, b) => ms(a.x.firstAt) - ms(b.x.firstAt)).map((r) => ({ delta: r.delta })),
+  };
 }
 
 const WIN_START = ms(FESTIVAL.windowStart);
@@ -238,11 +255,297 @@ const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", mo
  * Ora vine din Intl (decembrie = UTC+2), nu din localHHMM (fix +03:00, ora festivalului din iulie).
  * Un vârf mai vechi (o probă de ieri) nu primește „azi”.
  */
-function moshTodayOf(m: WrappedStats["topMosh"], now: Date | undefined): StoryExtras["moshToday"] {
+function moshTodayOf(m: WrappedStats["topMosh"], today: () => Date): StoryExtras["moshToday"] {
   if (!m || m.source !== "live") return undefined;
   const at = new Date(m.at);
   if (!valid(at) || inWindow(at)) return undefined;
-  const today = now ?? new Date(); // abia aici, nu ca valoare implicită (vezi buildStoryExtras)
-  if (!valid(today) || ymd.format(at) !== ymd.format(today)) return undefined;
+  const t = today(); // abia aici, nu ca valoare implicită (vezi buildStoryExtras)
+  if (!valid(t) || ymd.format(at) !== ymd.format(t)) return undefined;
   return { at: hm(at) };
+}
+
+// ── design-v2, valul 2: intro (atConcerts), constelația (mine), noaptea, mosh, persona (spec §6.1, 6.4, 6.10, 6.13, 6.16) ──
+
+/** Poze și clipuri făcute la concerte: Σ sets[].mediaIds (seturile din lineup n-au). Poarta: > 0. */
+function atConcertsOf(sets: SetMatch[]): number | undefined {
+  const n = sets.reduce((k, x) => k + x.mediaIds.length, 0);
+  return n > 0 ? n : undefined;
+}
+
+/** Ordinea primei poze; o dată stricată merge la coadă (comparatorul nu dă NaN). */
+const byFirstAt = (a: SetMatch, b: SetMatch) => {
+  const ta = ms(a.firstAt);
+  const tb = ms(b.firstAt);
+  return (Number.isFinite(ta) ? ta : Infinity) - (Number.isFinite(tb) ? tb : Infinity) || 0;
+};
+
+/** Seturile omului pe program, în ordinea primei poze. Doar sloturi din SLOTS (altfel n-au pastilă), fără dubluri. */
+function mineOf(sets: SetMatch[]): string[] | undefined {
+  const ids = [...new Set([...sets].sort(byFirstAt).map((x) => x.slotId))].filter((id) => slotById(id));
+  return ids.length ? ids : undefined;
+}
+
+const GUESS_GAP = 20 * MIN; // variantele ghicitorii: la cel puțin 20 de minute una de alta și de răspuns
+
+/**
+ * Cardul nopții (spec §6.10): cea mai lungă zi, axa ei de timp și ghicitoarea „La ce oră ai făcut ultima poză?”.
+ * hours: „11,5” (o zecimală, ca longestDay); o valoare întreagă rămâne fără zecimală („11”, ca slide-ul L1).
+ * from/to/fromMs/toMs, blocks cu fracții și guess: doar când știm sigur capetele zilei (dayRangeOf).
+ */
+function nightOf(s: WrappedStats): StoryExtras["night"] {
+  const ld = s.longestDay;
+  if (!ld || !Number.isInteger(ld.day) || ld.day < 1 || ld.day > 5 || !(ld.hours >= 0)) return undefined;
+  const h = Math.round(ld.hours * 10) / 10;
+  const base = { dateLabel: `${capRo(weekdayRo(ld.day))}, ${dateRo(ld.day)}`, hours: fmtDec(h, Number.isInteger(h) ? 0 : 1), hoursNum: h };
+  const range = dayRangeOf(s, ld);
+  if (!range) return { ...base, blocks: [] };
+  const [fromMs, toMs] = range;
+  const ofDay = s.sets.filter((x) => x.day === ld.day);
+  const guess = guessOf(ofDay, toMs);
+  return {
+    ...base,
+    from: hm(new Date(fromMs)),
+    to: hm(new Date(toMs)),
+    fromMs,
+    toMs,
+    blocks: blocksOf(ofDay, fromMs, toMs),
+    ...(guess ? { guess } : {}),
+  };
+}
+
+/**
+ * Capetele zilei: longestDay.firstAt/lastAt (fluxul real, withDayRange); altfel earliestShot/latestShot, doar dacă
+ * amândouă sunt din ziua lui longestDay (ele sunt extremele din tot festivalul). Fără interval (o singură poză) → null.
+ */
+function dayRangeOf(s: WrappedStats, ld: NonNullable<WrappedStats["longestDay"]>): [number, number] | null {
+  const a = ld.firstAt ? ms(ld.firstAt) : NaN;
+  const b = ld.lastAt ? ms(ld.lastAt) : NaN;
+  if (Number.isFinite(a) && Number.isFinite(b)) return b > a ? [a, b] : null;
+  const e = s.earliestShot ? new Date(s.earliestShot.at) : null;
+  const l = s.latestShot ? new Date(s.latestShot.at) : null;
+  if (!e || !l || festivalDay(e) !== ld.day || festivalDay(l) !== ld.day) return null;
+  return l.getTime() > e.getTime() ? [e.getTime(), l.getTime()] : null;
+}
+
+/**
+ * Seturile zilei pe axă: fracții din [from, to], tăiate la 0..1, în ordine. Sfârșitul unui set = max(lastAt,
+ * firstAt + minutes): minutele estimate din „La concerte” (un set cu o singură poză are tot 15 minute).
+ * Un set (din lineup) cu totul în afara intervalului n-are bloc: ar fi un punct lipit de capăt.
+ */
+function blocksOf(sets: SetMatch[], fromMs: number, toMs: number): { a: number; b: number }[] {
+  const frac = (t: number) => Math.min(1, Math.max(0, (t - fromMs) / (toMs - fromMs)));
+  return sets
+    .map((x) => {
+      const a = ms(x.firstAt);
+      return { a, b: Math.max(ms(x.lastAt), Number.isFinite(x.minutes) ? a + x.minutes * MIN : a) };
+    })
+    .filter(({ a, b }) => Number.isFinite(a) && Number.isFinite(b) && b >= fromMs && a <= toMs)
+    .map(({ a, b }) => ({ a: frac(a), b: frac(b) }))
+    .sort((p, q) => p.a - q.a || p.b - q.b);
+}
+
+/**
+ * Ghicitoarea: răspunsul = `to`. Variantele false = lastAt-ul celor mai târzii două seturi cu poze din ziua aceea,
+ * terminate înainte de răspuns, fiecare la ≥ 20 min de celelalte și de răspuns (un set prea aproape e sărit).
+ * Variantele: în ordinea orei, apoi rotite la stânga cu (suma cifrelor răspunsului) mod 3. Doar cu 2 variante false.
+ */
+function guessOf(sets: SetMatch[], toMs: number): { options: string[]; answer: number } | undefined {
+  const picks: number[] = [];
+  const ends = sets
+    .filter((x) => x.mediaIds.length > 0)
+    .map((x) => ms(x.lastAt))
+    .filter((t) => Number.isFinite(t) && t < toMs)
+    .sort((a, b) => b - a);
+  for (const t of ends) {
+    if (picks.length === 2) break;
+    if ([toMs, ...picks].every((p) => Math.abs(p - t) >= GUESS_GAP)) picks.push(t);
+  }
+  if (picks.length < 2) return undefined;
+  const answer = hm(new Date(toMs));
+  const sorted = [toMs, ...picks].sort((a, b) => a - b).map((t) => hm(new Date(t)));
+  const k = [...answer].reduce((n, c) => n + (/\d/.test(c) ? Number(c) : 0), 0) % 3;
+  const options = [...sorted.slice(k), ...sorted.slice(0, k)];
+  return { options, answer: options.indexOf(answer) };
+}
+
+type MoshCard = NonNullable<StoryExtras["mosh"]>;
+
+/** Scorul afișat: rotunjit, cel mult 100 (gauge-ul are 42 de LED-uri pentru 0–100). */
+const moshScore = (score: number) => Math.round(Math.min(100, score));
+
+/**
+ * Cardul mosh (spec §6.13): varianta, eyebrow-ul cu ora reală, scorul, piesa și eticheta „Simulat”.
+ * festival = vârf live în fereastra festivalului; clip = din clip; today / other = vârf live în afara festivalului,
+ * din ziua de azi la București sau din altă zi; empty = fără vârf sau cu scor sub 1 (ca slide-ul L1, W8).
+ * Orele vin din Intl, cu Europe/Bucharest (decembrie = UTC+2), nu din localHHMM (fix +03:00, pentru iulie).
+ */
+function moshOf(s: WrappedStats, today: () => Date): MoshCard {
+  const m = s.topMosh;
+  if (!m || !(m.score >= 1)) return { variant: "empty", eyebrow: "", simulated: false };
+  const at = new Date(m.at);
+  const ok = valid(at);
+  let variant: MoshCard["variant"];
+  let eyebrow: string;
+  if (m.source === "video") {
+    variant = "clip";
+    eyebrow = ok ? `Din clipul tău · ${inWindow(at) ? dayWordAt(at) : dateAtRo(at)}, ${hm(at)}` : "Din clipul tău";
+  } else if (ok && inWindow(at)) {
+    variant = "festival";
+    eyebrow = `${capRo(dayWordAt(at))} · ${hm(at)}`;
+  } else if (!ok) {
+    variant = "other"; // o dată stricată: nu spunem nici „azi”, nici o dată
+    eyebrow = "Măsurat în Mosh Mode";
+  } else {
+    const c = calendarAt(at);
+    const t = calendarAt(today()); // ceasul, abia aici
+    const same = !!c && !!t && c.y === t.y && c.m === t.m && c.d === t.d;
+    variant = same ? "today" : "other";
+    eyebrow = same
+      ? `Măsurat azi, la ${hm(at)}, în Mosh Mode`
+      : `Măsurat pe ${dateAtRo(at, !!c && !!t && c.y !== t.y)}, la ${hm(at)}, în Mosh Mode`; // alt an: cu anul
+  }
+  const song = songOf(m.song, variant);
+  const peakG = m.source === "live" && Number.isFinite(m.peakG) && m.peakG > 0 ? fmtDec(m.peakG, 1) : undefined;
+  return {
+    variant,
+    eyebrow,
+    score: moshScore(m.score),
+    ...(song ? { song } : {}),
+    ...(peakG ? { peakG } : {}),
+    // „Simulat”: vârful de festival al Wrapped-ului demo e fictiv; un vârf live adăugat de jurat (today/other) e real
+    simulated: variant === "festival" && isDemoStats(s),
+  };
+}
+
+/** „vineri noaptea” (ziua de festival; „noaptea” înainte de 08:00); între două zile de festival, ziua din calendar. */
+function dayWordAt(at: Date): string {
+  const d = festivalDay(at);
+  if (d === null) return weekdayAtRo(at);
+  return `${weekdayRo(d)}${localHour(at.getTime()) < FESTIVAL.dayEndHour ? " noaptea" : ""}`;
+}
+
+/**
+ * Piesa: titlul doar dacă trece de isTitleAllowed (altfel rămâne artistul: „în timpul setului”); exact = melodia de pe
+ * ecranul mare (estimated: false). Azi / altă zi: doar melodia exactă, un vârf de azi nu se leagă de programul din iulie.
+ */
+function songOf(g: SongGuess | null | undefined, variant: MoshCard["variant"]): MoshCard["song"] {
+  if (!g) return undefined;
+  const exact = g.estimated === false;
+  if ((variant === "today" || variant === "other") && !exact) return undefined;
+  const artist = typeof g.artist === "string" ? g.artist.trim() : "";
+  const raw = typeof g.title === "string" ? g.title.trim() : "";
+  const title = raw && isTitleAllowed(raw) ? raw : "";
+  if (!artist && !title) return undefined;
+  return title ? { title, artist, exact } : { artist, exact };
+}
+
+/** Persona-urile fără regulă verificabilă (fețe, grupuri, plajă): fără chip-uri, ca să nu inventăm un motiv. */
+const NO_FACTS: readonly PersonaId[] = ["squad_captain", "main_character", "beach_bum"];
+
+/**
+ * Chip-urile de pe persona (spec §6.16): doar regulile adevărate, cu aceleași praguri și în aceeași ordine ca
+ * personaFromStats (lib/ai/personas.ts); regula persona-ului întâi (own), maxim 3. front_row_warrior n-are regulă proprie.
+ * În modul bilet (0 poze) latestShot e ora ieșirii și goldenHourCount numără zile: fără „Ultima poză”, fără „poze”.
+ */
+function personaFactsOf(s: WrappedStats, persona: PersonaId): StoryExtras["personaFacts"] {
+  if (NO_FACTS.includes(persona)) return undefined;
+  const facts: { rule: PersonaId; label: string }[] = [];
+  const m = s.topMosh;
+  if (m && m.score >= 85) facts.push({ rule: "mosh_pit_menace", label: `Mosh ${moshScore(m.score)}` });
+  const last = s.latestShot;
+  const h = last ? Number(last.label.slice(0, 2)) : NaN; // ca hourOf din personaFromStats
+  if (last && s.inWindowCount > 0 && h >= 3 && h < 8) facts.push({ rule: "night_shift", label: `Ultima poză la ${last.label}` });
+  const g = s.goldenHourCount;
+  if (g >= 5 && g <= s.inWindowCount) facts.push({ rule: "sunset_chaser", label: `${deRo(g, "poză", "poze")} la ora de aur` });
+  if (s.sets.length >= 10) facts.push({ rule: "headliner_hunter", label: deRo(s.sets.length, "set", "seturi") });
+  const out = [...facts.filter((f) => f.rule === persona), ...facts.filter((f) => f.rule !== persona)]
+    .slice(0, 3)
+    .map((f) => ({ label: f.label, own: f.rule === persona }));
+  return out.length ? out : undefined;
+}
+
+const sameSet = (a: SetMatch, b: SetMatch) =>
+  a.slotId === b.slotId &&
+  ms(a.firstAt) === ms(b.firstAt) &&
+  ms(a.lastAt) === ms(b.lastAt) &&
+  a.mediaIds.length === b.mediaIds.length &&
+  a.mediaIds.every((id, k) => id === b.mediaIds[k]);
+
+/**
+ * Statisticile Wrapped-ului demo (date fictive, data/demo-wrapped.json). /qa/story trece DEMO.stats, /wrapped?demo
+ * trece demoRun(…).stats (aceleași seturi, poate alt vârf). O copie (structuredClone, JSON reînviat) se recunoaște
+ * după seturi: aceleași sloturi, aceleași momente, aceleași id-uri fictive „demo-…”. Un set schimbat = nu e demo.
+ */
+export function isDemoStats(s: WrappedStats): boolean {
+  const d = DEMO.stats.sets;
+  if (s.sets === d) return true;
+  return d.length > 0 && Array.isArray(s.sets) && s.sets.length === d.length && s.sets.every((x, k) => sameSet(x, d[k]));
+}
+
+// ── titlurile de piese pe cardul mosh (spec §6.13, data/title-blocklist.json) ──
+
+const TITLE_TERMS: readonly string[] = titleBlocklist.terms;
+const fold = (t: string) => t.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+const split = (t: string) => t.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", $: "s", "@": "a" };
+/** Un cuvânt cenzurat cu steluță („F*ck”, „N****”): blocat oricum, ce ascunde steluța e aproape mereu o înjurătură. */
+const MASKED = /[\p{L}\p{N}]\*|\*[\p{L}\p{N}]/u;
+
+type TitleForm = { words: string[]; text: string };
+type TitleMatcher = (f: TitleForm) => boolean;
+
+/** Literele despărțite, lipite la loc: „F.U.C.K” → „fuck” (doar rânduri de ≥ 2 cuvinte dintr-o literă). */
+function lettersRuns(ws: string[]): string[] {
+  const out: string[] = [];
+  let run = "";
+  for (const w of [...ws, ""]) {
+    if (w.length === 1) run += w;
+    else {
+      if (run.length >= 2) out.push(run);
+      run = "";
+    }
+  }
+  return out;
+}
+
+/** Titlul ca text normalizat (litere mici, fără diacritice) și în citirea „leet” (b!tch, $hit, 5h1t). */
+function titleForms(title: string): TitleForm[] {
+  const base = fold(title);
+  const leet = base.replace(/[013457$@]/g, (c) => LEET[c] ?? c).replace(/!(?=[\p{L}\p{N}])/gu, "i"); // „Pink!” rămâne „pink”
+  return [base, leet].map((t) => {
+    const ws = split(t);
+    return { words: [...ws, ...lettersRuns(ws)], text: ` ${ws.join(" ")} ` };
+  });
+}
+
+/** „x” = cuvânt întreg (cu spații: expresie); „x*” = începe cu x; „*x” = se termină cu x; „*x*” = conține x. */
+function matcherOf(term: string): TitleMatcher | null {
+  const t = fold(term).trim();
+  const inside = t.length > 2 && t.startsWith("*") && t.endsWith("*");
+  const prefix = !inside && t.endsWith("*");
+  const suffix = !inside && t.startsWith("*");
+  const parts = split(t);
+  if (!parts.length) return null;
+  if (parts.length > 1) {
+    const phrase = ` ${parts.join(" ")} `;
+    return (f) => f.text.includes(phrase);
+  }
+  const [w0] = parts;
+  if (inside) return (f) => f.words.some((w) => w.includes(w0));
+  if (prefix) return (f) => f.words.some((w) => w.startsWith(w0));
+  if (suffix) return (f) => f.words.some((w) => w.endsWith(w0));
+  return (f) => f.words.includes(w0);
+}
+
+const compileTerms = (terms: readonly string[]) => terms.map(matcherOf).filter((x): x is TitleMatcher => x !== null);
+const DEFAULT_MATCHERS = compileTerms(TITLE_TERMS);
+
+/**
+ * Titlul unei piese poate apărea pe cardul oficial? Nu, dacă are o înjurătură sau o insultă din blocklist
+ * (data/title-blocklist.json; testele pot injecta alți termeni) sau un cuvânt cenzurat cu steluță.
+ */
+export function isTitleAllowed(title: string, terms: readonly string[] = TITLE_TERMS): boolean {
+  if (MASKED.test(title)) return false;
+  const matchers = terms === TITLE_TERMS ? DEFAULT_MATCHERS : compileTerms(terms);
+  return !titleForms(title).some((f) => matchers.some((match) => match(f)));
 }
