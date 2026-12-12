@@ -10,8 +10,9 @@ import { AftrLogo } from "@/components/brand/Logo";
 import { Tracks } from "@/components/crew/OverlapNight";
 import { type Bar, nightAxis } from "@/components/crew/overlap";
 import { BottomBar, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
-import { DEMO_CREW_CODE, isCrewCode, myCrews, normalizeCrewCode, rememberCreatedCrew } from "@/lib/crew";
+import { DEMO_CREW_CODE, myCrews, rememberCreatedCrew } from "@/lib/crew";
 import { createCrew, pruneCrews } from "@/lib/crewApi";
+import { OFFLINE_CODE_MSG, openCrewCode } from "@/lib/crewRoute";
 
 // Exemplu inventat, fără artiști (Art. 9.1): minute de la 12:00 (540 = 21:00, 780 = 01:00).
 const bar = (id: string, from: number, to: number, on = false): Bar => ({ id, from, to, on });
@@ -23,7 +24,7 @@ export default function CrewHome() {
   const router = useRouter();
   const [crews, setCrews] = useState<{ code: string; name: string }[]>([]);
   const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState(false);
+  const [codeError, setCodeError] = useState<"" | "format" | "offline">("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"" | "not_ready" | "error">("");
@@ -35,14 +36,15 @@ export default function CrewHome() {
   }, []);
 
   function openCode() {
-    const c = normalizeCrewCode(code);
-    if (!isCrewCode(c)) {
+    // fără net: mesaj aici, nu router.push spre pagina de eroare a browserului (CR8)
+    const r = openCrewCode(code, navigator.onLine !== false);
+    if ("error" in r) {
       haptic("error");
-      setCodeError(true);
+      setCodeError(r.error);
       return;
     }
     haptic();
-    router.push(`/crew/${c}`);
+    router.push(r.go);
   }
 
   async function create() {
@@ -150,17 +152,21 @@ export default function CrewHome() {
             spellCheck={false}
             placeholder="ABC234"
             aria-label="Codul crew-ului"
-            aria-invalid={codeError}
+            aria-invalid={codeError === "format"}
             onChange={(e) => {
               setCode(e.target.value);
-              setCodeError(false);
+              setCodeError("");
             }}
           />
           <SecondaryButton type="submit" className="h-14 w-auto shrink-0 px-6">
             Intră
           </SecondaryButton>
         </form>
-        {codeError && <p className="text-[15px] text-white/65">Codul are 6 caractere, de exemplu ABC234.</p>}
+        {codeError && (
+          <p className="text-[15px] text-white/65">
+            {codeError === "offline" ? OFFLINE_CODE_MSG : "Codul are 6 caractere, de exemplu ABC234."}
+          </p>
+        )}
       </section>
 
       <Link
