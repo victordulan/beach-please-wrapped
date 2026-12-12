@@ -315,11 +315,18 @@ describe("fix-uri fx1 (review wrapped)", () => {
     expect(intro?.big.match(/(\d+)\s+poze/i)?.[1]).toBe("287");
   });
 
-  it("W2: un badge câștigat în afara celei mai lungi zile nu se pierde: apare pe slide-ul seturilor", () => {
+  it("W2: un badge câștigat în afara celei mai lungi zile nu se pierde: apare pe slide-ul zilei (NightScene îl desenează)", () => {
     const st = { ...empty, inWindowCount: 5, sets: [set("Carti", 50, 2, 1)], longestDay: { day: 2, hours: 15.5 } };
     const slides = buildSlides(st, "front_row_warrior", null, { ...opts, badges: [], otherBadges: ["Ai rezistat până la Carti"] });
-    expect(slides.find((s) => s.key === "sets")?.badge).toBe("Ai rezistat până la Carti");
-    expect(slides.find((s) => s.key === "night")?.badge).toBeUndefined();
+    expect(slides.find((s) => s.key === "night")?.badge).toBe("Ai rezistat până la Carti");
+    expect(slides.find((s) => s.key === "sets")?.badge).toBeUndefined();
+  });
+
+  it("W2: cu slide-ul zilei ocupat de badge-ul propriu, badge-ul din altă zi merge pe slide-ul seturilor", () => {
+    const st = { ...empty, inWindowCount: 5, sets: [set("Carti", 50, 2, 1)], longestDay: { day: 2, hours: 15.5 } };
+    const slides = buildSlides(st, "front_row_warrior", null, { ...opts, badges: ["N"], otherBadges: ["O"] });
+    expect(slides.find((s) => s.key === "night")?.badge).toBe("N");
+    expect(slides.find((s) => s.key === "sets")?.badge).toBe("O");
   });
 
   it("W2: fără slide de seturi, badge-ul din altă zi ajunge pe slide-ul zilei (mai bine decât pierdut)", () => {

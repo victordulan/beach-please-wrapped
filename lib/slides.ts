@@ -13,7 +13,7 @@ export type SlideOptions = {
   festivalName: string;
   nextEdition: string;
   badges?: string[]; // titluri de badge-uri câștigate în cea mai lungă zi (Task 4 Step 3b)
-  otherBadges?: string[]; // câștigate în alte zile (W2): pe slide-ul seturilor, ca să nu se piardă
+  otherBadges?: string[]; // câștigate în alte zile (W2): pe slide-ul zilei dacă e liber, altfel pe al seturilor
   collage?: Blob[]; // pozele pentru „Momentele tale"
   wristband?: { entries: number; topUps: number; topSpend?: string | null } | null; // Task 9
 };
@@ -97,6 +97,10 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
   const aiMark = (text: string | undefined | null) => (text ? { aiNote: true as const } : {});
   const days = s.daysPresent.length;
   const out: SlideData[] = [];
+  // W2: NightScene (Remotion) desenează badge-ul, SetsScene încă nu: un badge din altă zi stă pe slide-ul zilei
+  // când acesta n-are badge propriu; doar ce nu încape acolo merge pe slide-ul seturilor. Niciun badge nu se pierde.
+  const nightBadge = s.longestDay ? (o.badges?.[0] ?? o.otherBadges?.[0]) : undefined;
+  const setsBadge = o.otherBadges?.find((b) => b !== nightBadge);
 
   // Fără poze de la festival (Wrapped doar din lineup): sărim intro-ul cu „N zile. N poze.”;
   // slide-ul cu seturile deschide story-ul.
@@ -128,15 +132,13 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
         ]
           .filter(Boolean)
           .join(" "),
-      badge: o.otherBadges?.[0],
+      badge: setsBadge,
       ...aiMark(cap?.sets),
       ...setsQuiz(s.sets),
     });
   }
 
   // sub o oră nu e „cea mai lungă zi”; rămâne doar dacă poartă un badge
-  // badge-ul din altă zi ajunge aici doar dacă n-are slide de seturi pe care să stea (W2: nu se pierde)
-  const nightBadge = o.badges?.[0] ?? (s.sets.length ? undefined : o.otherBadges?.[0]);
   if (s.longestDay && (s.longestDay.hours >= 1 || nightBadge)) {
     const { firstAt, lastAt } = s.longestDay;
     const range = firstAt && lastAt ? [localHHMM(firstAt), localHHMM(lastAt)] : null;
