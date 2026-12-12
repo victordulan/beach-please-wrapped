@@ -1,15 +1,20 @@
 // „Toată sala în pit" (issue #7): energia sălii = media scorurilor telefoanelor live, plus recordul sălii.
 // Pur: fără React, fără ceas global (primește `now`), ca să se poată testa.
 
-/** Un telefon intră în medie doar dacă a trimis în ultimele 3,5 s (heartbeat ~2 s + jitter de timer și rețea, #16). */
+/** Gauge-ul (maximul live): doar telefoanele auzite în ultimele 3,5 s (cine sare trimite la ~2 s + jitter, #16). */
 export const CROWD_LIVE_MS = 3500;
+/**
+ * Sala (număr + medie) și „în pit acum”: ultimele 7 s, pentru că un telefon nemișcat trimite doar heartbeat la 5 s.
+ * Pe 3,5 s, telefonul nemișcat apărea și dispărea, iar media sărea peste pragul de rearmare al flash-ului (#23).
+ */
+export const CROWD_ONLINE_MS = 7000;
 /** Peste această medie: flash pe tot ecranul + „SALA FACE MOSH!". */
 export const HYPE_AT = 70;
 
 export type CrowdSample = { score: number; receivedAt: number };
 export type CrowdStats = { live: number; avg: number; max: number };
 
-export function crowdStats(samples: Iterable<CrowdSample>, now: number, liveMs = CROWD_LIVE_MS): CrowdStats {
+export function crowdStats(samples: Iterable<CrowdSample>, now: number, liveMs = CROWD_ONLINE_MS): CrowdStats {
   let sum = 0;
   let live = 0;
   let max = 0;

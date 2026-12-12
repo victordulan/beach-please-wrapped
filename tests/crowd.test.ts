@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CROWD_LIVE_MS, crossedUp, crowdStats, HYPE_AT, hypeStep, HYPE_COOLDOWN_MS, HYPE_REARM_BELOW, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, SHOWCASE_AFTER_MS, showcaseOn, showcaseStep, toggleShowcase } from "@/lib/crowd";
+import { CROWD_LIVE_MS, CROWD_ONLINE_MS, crossedUp, crowdStats, HYPE_AT, hypeStep, HYPE_COOLDOWN_MS, HYPE_REARM_BELOW, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, SHOWCASE_AFTER_MS, showcaseOn, showcaseStep, toggleShowcase } from "@/lib/crowd";
 
 const now = 100_000;
 const p = (score: number, ageMs: number) => ({ score, receivedAt: now - ageMs });
@@ -11,16 +11,17 @@ describe("crowdStats", () => {
     expect(s.live).toBe(3);
     expect(s.max).toBe(90);
   });
-  it("fereastra live e 3,5 s (heartbeat ~2 s + jitter)", () => {
+  it("ferestrele: 3,5 s pentru gauge, 7 s pentru sală (= „în pit acum” din header) (#23)", () => {
     expect(CROWD_LIVE_MS).toBe(3500);
+    expect(CROWD_ONLINE_MS).toBe(7000);
   });
-  it("un telefon cu pauză de 3 s rămâne în medie", () => {
-    const s = crowdStats([p(20, 100), p(40, 3000)], now);
+  it("#23: un telefon nemișcat auzit acum 5 s intră în număr și în medie", () => {
+    const s = crowdStats([p(90, 100), p(2, 5000)], now);
     expect(s.live).toBe(2);
-    expect(s.avg).toBe(30);
+    expect(s.avg).toBe(46);
   });
-  it("un telefon mai vechi de 3,5 s nu intră în medie", () => {
-    const s = crowdStats([p(20, 100), p(40, 500), p(90, 3600)], now);
+  it("un telefon mai vechi de 7 s nu intră în medie", () => {
+    const s = crowdStats([p(20, 100), p(40, 500), p(90, 7100)], now);
     expect(s.avg).toBe(30);
     expect(s.live).toBe(2);
   });
@@ -116,5 +117,25 @@ describe("mod vitrină (#20)", () => {
     s = toggleShowcase(s, 22_000);
     expect(showcaseOn(showcaseStep(s, 0, 30_000))).toBe(false);
     expect(showcaseOn(showcaseStep(s, 0, 42_000))).toBe(true);
+  });
+});
+
+describe("#23: un telefon nemișcat permanent în sală", () => {
+  it("numărul nu pâlpâie și flash-ul nu se rearmează la fiecare 8 s", () => {
+    // A sare (95, trimite la 2 s), B stă (3, heartbeat la 5 s); /stage calculează la 150 ms, timp de 60 s
+    let hype = INITIAL_HYPE;
+    let fired = 0;
+    const lives = new Set<number>();
+    for (let t = 10_000; t <= 70_000; t += 150) {
+      const lastA = Math.floor(t / 2000) * 2000;
+      const lastB = Math.floor(t / 5000) * 5000;
+      const c = crowdStats([{ score: 95, receivedAt: lastA }, { score: 3, receivedAt: lastB }], t);
+      lives.add(c.live);
+      const h = hypeStep(hype, c.avg, t);
+      hype = h.state;
+      if (h.fire) fired++;
+    }
+    expect([...lives]).toEqual([2]);
+    expect(fired).toBeLessThanOrEqual(1);
   });
 });

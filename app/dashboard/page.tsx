@@ -10,6 +10,7 @@ import { FESTIVAL } from "@/lib/festival";
 import { AftrLogo } from "@/components/brand/Logo";
 import { compact, kFactor, reachValue } from "@/lib/dashboard";
 import { eventCounts, type EventType } from "@/lib/events";
+import { supabase } from "@/lib/supabase";
 import ArtistsPanel from "@/components/dashboard/ArtistsPanel";
 
 const REFRESH_MS = 5000;
@@ -43,7 +44,9 @@ function useLiveCounts(): {
         next[k as EventType] = v.n;
         uniq[k as EventType] = v.unique_refs;
       }
-      setOk(Object.keys(c).length > 0);
+      // #23: un tabel gol (după reset, înainte de demo) nu e „fără conexiune”. Până dă L1 `{ ok }` din eventCounts(),
+      // „fără conexiune” = lipsesc cheile Supabase.
+      setOk(supabase !== null);
       setLive(next);
       setUnique(uniq);
       setLoaded(true);
