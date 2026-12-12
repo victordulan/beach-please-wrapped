@@ -1,6 +1,8 @@
 // Imaginea de preview a link-ului (Open Graph / Twitter, #13): ce apare pe WhatsApp, Instagram DM, iMessage.
 // Numele festivalului vine doar din data/festival.json (Art. 9.1). Fără poze, logo-uri sau artiști.
 
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { BRAND as B } from "@/lib/brand";
 import { FESTIVAL_BRAND } from "@/lib/festival";
@@ -10,14 +12,13 @@ export const OG_ALT = `Wrapped-ul tău de la ${FESTIVAL_BRAND.name} ${FESTIVAL_B
 const HEADLINE = ["WRAPPED-UL TĂU", "DE FESTIVAL", "E GATA."];
 const SUB = "Fă-l în 30 de secunde, fără aplicație.";
 
-/** Archivo Black (cu diacritice românești) de la Google Fonts, doar pentru literele folosite. Fără rețea: fontul implicit. */
-async function loadFont(family: string, text: string): Promise<ArrayBuffer | null> {
+/**
+ * Fonturi locale (#23): subset ASCII + diacritice românești, din Google Fonts (licență OFL), în assets/fonts.
+ * Nu mai depindem de rețea la build; dacă fișierul lipsește, rămâne fontul implicit.
+ */
+async function loadFont(path: string): Promise<Buffer | null> {
   try {
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${family}&text=${encodeURIComponent(text)}`)).text();
-    const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
-    if (!url) return null;
-    const res = await fetch(url);
-    return res.ok ? await res.arrayBuffer() : null;
+    return await readFile(path);
   } catch {
     return null;
   }
@@ -25,10 +26,7 @@ async function loadFont(family: string, text: string): Promise<ArrayBuffer | nul
 
 export async function ogImage(): Promise<ImageResponse> {
   const chip = `${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}`;
-  const [black, bold] = await Promise.all([
-    loadFont("Archivo+Black", HEADLINE.join("") + "AFTR"),
-    loadFont("Inter:wght@700", SUB + chip + "WRAPPED · AFTR"),
-  ]);
+  const [black, bold] = await Promise.all([loadFont(join(process.cwd(), "assets/fonts/ArchivoBlack-subset.ttf")), loadFont(join(process.cwd(), "assets/fonts/Inter-Bold-subset.ttf"))]);
   const fonts = [
     ...(black ? [{ name: "Display", data: black, weight: 900 as const, style: "normal" as const }] : []),
     ...(bold ? [{ name: "Text", data: bold, weight: 700 as const, style: "normal" as const }] : []),
