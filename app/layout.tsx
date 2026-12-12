@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Geist, Geist_Mono, Inter } from "next/font/google";
+import { FESTIVAL_BRAND } from "@/lib/festival";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -16,12 +17,27 @@ const geistMono = Geist_Mono({
 const display = Archivo({ variable: "--font-display", subsets: ["latin", "latin-ext"], axes: ["wdth"] });
 const text = Inter({ variable: "--font-text", subsets: ["latin", "latin-ext"] });
 
+// Numele festivalului vine doar din data/festival.json (Art. 9.1): pentru „Demo Fest” se schimbă acolo.
+const APP_NAME = `${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition} Wrapped`;
+
+// Fără openGraph / twitter aici: app/opengraph-image.tsx dă imaginea, iar un `images` explicit ar suprascrie-o.
 export const metadata: Metadata = {
-  title: "AFTR",
-  description: "Wrapped-ul tău de festival + Moshpit Meter",
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: `Wrapped-ul tău de la ${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}, direct din galerie: concertele la care ai fost, cât ai stat, cea mai târzie poză și ce fel de festivalier ești. Plus Moshpit Meter live. Fără instalare.`,
+  applicationName: APP_NAME,
+  // "black", nu "black-translucent": landing-ul și ecranul de alegere nu țin distanța de bara de stare
+  appleWebApp: { capable: true, title: `Wrapped ${FESTIVAL_BRAND.edition}`, statusBarStyle: "black" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#001030", width: "device-width", initialScale: 1, maximumScale: 1 };
+// viewport-fit=cover: conținutul intră sub notch / home indicator, iar ecranele țin distanța cu env(safe-area-inset-*).
+export const viewport: Viewport = {
+  themeColor: "#001030",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
