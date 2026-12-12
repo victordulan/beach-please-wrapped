@@ -73,6 +73,7 @@ export default function MoshPage() {
   function onShareScore() {
     if (!best || !cardFiles) return;
     const of = best;
+    setShareNote(null); // hint-ul de la încercarea trecută nu mai e valabil
     if (!cardFiles.length) {
       setShareNote({ of, text: NO_CARD });
       return;
