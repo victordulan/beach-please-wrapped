@@ -33,7 +33,7 @@ export const DATA_MAP: DataRow[] = [
     erase: "Nu bifezi. Fără bifă nu pleacă nicio poză.",
   },
   {
-    what: "Scorul live din Mosh: id aleator, porecla, scorul",
+    what: "Scorul live din Mosh: id aleator, porecla, scorul, crew-ul (cod hash-uit și numele)",
     where: "Supabase Realtime, spre ecranul mare. Nu se scrie în nicio bază de date.",
     retention: "Doar pe ecranul mare, cât e deschis.",
     basis: "Participi când intri în pit.",
@@ -68,9 +68,9 @@ export const DATA_MAP: DataRow[] = [
     erase: "Închizi pagina.",
   },
   {
-    what: "Id-ul aleator pentru limita la AI",
-    where: "Memoria serverului nostru.",
-    retention: "Cam un minut.",
+    what: "Adresa IP și id-ul aleator, pentru limita la AI",
+    where: "Doar memoria serverului nostru. Nu le scriem nicăieri.",
+    retention: "Câteva minute, cât trăiește instanța serverului.",
     basis: "Protecție împotriva abuzului.",
     erase: "Se șterge singur.",
   },
