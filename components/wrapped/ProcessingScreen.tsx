@@ -72,7 +72,7 @@ function useTicker(target: number) {
 
 const CSS = `
 .proc-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-.proc-handoff{position:fixed;inset:0;pointer-events:none;z-index:0;transition:opacity 900ms cubic-bezier(.23,1,.32,1)}
+.proc-handoff{position:fixed;inset:0;pointer-events:none;z-index:0;background:#001030;transition:opacity 900ms cubic-bezier(.23,1,.32,1)}
 @media (prefers-reduced-motion: reduce){.proc-handoff{transition:none}}
 .proc-blob{position:absolute;border-radius:9999px;will-change:transform;opacity:var(--o,1);transition:opacity 900ms var(--ease)}
 .proc-b1{width:150%;height:62%;left:-55%;top:-14%;background:radial-gradient(closest-side,rgb(238 67 223/.42),rgb(238 67 223/0) 72%);animation:proc-drift1 17s ease-in-out infinite alternate}
@@ -164,14 +164,19 @@ function useStoryBox() {
   const [box, setBox] = useState<{ s: number; left: number; top: number } | null>(null);
   useEffect(() => {
     const measure = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      // clientWidth, nu innerWidth: un element decorativ care iese din ecran lărgește layout viewport-ul pe mobil
+      const w = document.documentElement.clientWidth || window.innerWidth;
+      const h = window.visualViewport?.height ?? window.innerHeight;
       const s = Math.min(w / COMP_W, h / USEFUL_H);
       setBox({ s, left: (w - COMP_W * s) / 2, top: (h - COMP_H * s) / 2 });
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
   }, []);
   return box;
 }
