@@ -39,7 +39,12 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     lastShot: s.latestShot ? short(s.latestShot.label) : undefined,
     setTimes: setTimes.length >= 3 ? setTimes : undefined,
     day,
-    moshMeta: m ? `vârf ${m.peakG.toFixed(1).replace(".", ",")} g · ${hm(new Date(m.at))}` : undefined,
+    // din clip nu avem accelerometru (peakG e mereu 0): „din clip · 01:22”, fără partea cu g
+    moshMeta: m
+      ? m.source === "video"
+        ? `din clip · ${hm(new Date(m.at))}`
+        : `vârf ${m.peakG.toFixed(1).replace(".", ",")} g · ${hm(new Date(m.at))}`
+      : undefined,
     recap: [
       `${s.inWindowCount} poze`,
       s.sets.length ? `${s.sets.length} seturi` : null,
