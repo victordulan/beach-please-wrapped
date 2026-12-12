@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
-import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton } from "@/components/wrapped/ui";
+import Link from "next/link";
+import { TimeMatch } from "@/components/wrapped/TimeMatch";
+import { ErrorDot, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
@@ -260,20 +262,18 @@ export default function WrappedPage() {
   return (
     <Screen className="flex flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-4">
-        <AftrLogo height={32} />
-        <Eyebrow className="text-right">{META.festivalName}</Eyebrow>
+        <Link href="/" aria-label="Înapoi la început" className="press -m-2 rounded-xl p-2">
+          <AftrLogo height={30} />
+        </Link>
+        <p className="text-[13px] font-semibold text-white/48">{META.festivalName}</p>
       </header>
 
-      <div className="space-y-4">
-        <Eyebrow accent>Wrapped</Eyebrow>
-        <h1 className="text-[64px] leading-[0.86] font-black tracking-[-0.02em] text-balance uppercase" style={displayFont(62)}>
-          Vara ta,
-          <br />
-          <span className="text-[#73F94C]">în cifre.</span>
-        </h1>
+      <div className="space-y-6">
+        <Title poster>Vara ta, în cifre</Title>
+        <TimeMatch />
         <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
-          Alege pozele și clipurile de la festival. Le citim ora pe telefonul tău și aflăm la ce concerte ai fost.{" "}
-          <b className="font-semibold text-white">Pozele rămân pe telefon.</b>
+          Alege pozele și clipurile de la festival. Punem ora fiecărei poze lângă programul scenelor și aflăm la ce
+          concerte ai fost. <b className="font-semibold text-white">Pozele rămân pe telefon.</b>
         </p>
       </div>
 

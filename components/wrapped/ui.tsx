@@ -30,7 +30,7 @@ export function Screen({ children, className = "" }: { children: ReactNode; clas
   }, []);
   return (
     <main
-      className={`relative min-h-dvh text-white ${className}`}
+      className="relative min-h-dvh text-white"
       style={{
         background: [
           "radial-gradient(70% 320px at 50% -40px, rgb(115 249 76 / 0.10), transparent)",
@@ -40,21 +40,28 @@ export function Screen({ children, className = "" }: { children: ReactNode; clas
         fontFamily: "var(--font-text), system-ui, sans-serif",
       }}
     >
-      {children}
+      {/* coloana de telefon: pe laptop rămâne centrată, nu se întinde pe tot ecranul */}
+      <div className={`relative mx-auto min-h-dvh w-full max-w-[440px] ${className}`}>{children}</div>
     </main>
   );
 }
 
-/** Titlu de ecran: 44px, leading .9, tracking ușor negativ (textul mare se citește prea rar), rânduri echilibrate. */
-export function Title({ children, className = "" }: { children: ReactNode; className?: string }) {
+/**
+ * Titlu de ecran, ca pe un afiș de festival: Archivo 900 foarte condensat, mare, leading strâns.
+ * `poster` = varianta de pe ecranele de intrare (hub, /wrapped), cu umbra magenta tare din story.
+ */
+export function Title({ children, className = "", poster = false }: { children: ReactNode; className?: string; poster?: boolean }) {
   return (
-    <h1 className={`text-[44px] leading-[0.9] font-black tracking-[-0.01em] text-balance uppercase ${className}`} style={displayFont()}>
+    <h1
+      className={`${poster ? "text-[clamp(64px,19vw,84px)]" : "text-[52px]"} ${poster ? "leading-[0.95]" : "leading-[0.9]"} font-black tracking-[-0.005em] text-balance uppercase ${className}`}
+      style={{ ...displayFont(62), ...(poster ? { textShadow: `3px 3px 0 ${BRAND.magenta}` } : {}) }}
+    >
       {children}
     </h1>
   );
 }
 
-/** Etichetă mică deasupra secțiunilor (11px / 800 / .1em). `accent` = lime, doar pe prima etichetă din ecran. */
+/** Eticheta unei secțiuni: 15px, sentence case, white/65. `accent` = lime. Doar unde chiar numește ce urmează. */
 export function Eyebrow({ children, accent = false, className = "" }: { children: ReactNode; accent?: boolean; className?: string }) {
   return <p className={`label ${accent ? "text-[#73F94C]" : ""} ${className}`}>{children}</p>;
 }
@@ -73,7 +80,7 @@ export function SecondaryButton({ className = "", ...p }: ButtonHTMLAttributes<H
 export function BottomBar({ children }: { children: ReactNode }) {
   return (
     <div className="material fixed inset-x-0 bottom-0 z-20 border-t border-white/[0.09] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      {children}
+      <div className="mx-auto w-full max-w-[400px]">{children}</div>
     </div>
   );
 }
