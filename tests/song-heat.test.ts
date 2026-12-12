@@ -1,5 +1,6 @@
 // F4 Song Heat (lib/songHeat.ts): acumulatorul pe piesă de pe telefon, coada cu jitter, RPC-ul care se oprește
 // singur fără SQL și legarea leneșă de onNowPlaying (abonarea comună, fără conexiune nouă). Date fictive.
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createHeatSender,
@@ -542,5 +543,34 @@ describe("publishScore → Song Heat (integrare cu lib/realtime.ts)", () => {
     stage.deliver("now_playing", B);
     await vi.advanceTimersByTimeAsync(IDLE_MS * 2);
     expect(sb.client.rpc).not.toHaveBeenCalled();
+  });
+});
+
+// supabase/song_heat.sql nu rulează în teste (Victor îl rulează în SQL Editor): păzim textul, ca în tests/privacy.test.ts.
+describe("supabase/song_heat.sql (textul)", () => {
+  const sql = readFileSync("supabase/song_heat.sql", "utf8");
+  const live = sql
+    .split("\n")
+    .filter((l) => !l.trimStart().startsWith("--"))
+    .join("\n");
+
+  it("titlul și artistul afișate sunt ale primului telefon care a raportat piesa: un apel nou nu le poate rescrie", () => {
+    expect(live).not.toMatch(/order by h\.updated_at desc/);
+    expect(live.match(/\(array_agg\(h\.title order by h\.created_at, h\.device_hash\)\)\[1\]/g)).toHaveLength(2);
+    expect(live.match(/\(array_agg\(h\.artist order by h\.created_at, h\.device_hash\)\)\[1\]/g)).toHaveLength(2);
+  });
+
+  it("security definer cu search_path gol; tabelul închis pentru anon; view-urile fără hash-uri, doar select", () => {
+    expect(live).toMatch(/security definer\s+set search_path = ''/);
+    expect(live).toContain("revoke all on table public.song_heat from public, anon, authenticated;");
+    expect(live).toContain("alter table public.song_heat enable row level security;");
+    for (const v of ["song_heat_agg", "song_heat_agg_all"]) {
+      expect(live).toContain(`revoke all on public.${v} from public, anon, authenticated;`);
+      expect(live).toContain(`grant select on public.${v} to anon, authenticated;`);
+    }
+    // device_hash apare în view-uri doar numărat (count distinct) sau ca departajare în ordonare, niciodată ca o coloană
+    const views = live.slice(live.indexOf("create or replace view"), live.indexOf("revoke all on public.song_heat_agg "));
+    expect(views).toContain("count(distinct h.device_hash)");
+    expect(views.replace(/count\(distinct h\.device_hash\)|order by h\.created_at, h\.device_hash\)/g, "")).not.toContain("device_hash");
   });
 });

@@ -116,10 +116,12 @@ $$;
 -- security_invoker = false, INTENȚIONAT (ca event_counts din hardening.sql): anon nu are niciun drept pe tabel, deci
 -- view-ul îl citește ca proprietar. E sigur doar pentru că întoarce exclusiv totaluri pe piesă: fără device_hash,
 -- fără rânduri. Un view nou pe song_heat care ar arăta rânduri sau hash-uri NU are voie să fie creat așa.
+-- Titlul și artistul afișate sunt ale primului telefon care a raportat piesa (created_at nu vine de la client):
+-- oricine are cheia anon poate trimite un rând cu un hash nou, dar nu poate rescrie numele unei piese deja măsurate.
 create or replace view public.song_heat_agg with (security_invoker = false) as
   select h.song_key,
-         (array_agg(h.artist order by h.updated_at desc))[1] as artist,
-         (array_agg(h.title order by h.updated_at desc))[1] as title,
+         (array_agg(h.artist order by h.created_at, h.device_hash))[1] as artist,
+         (array_agg(h.title order by h.created_at, h.device_hash))[1] as title,
          count(distinct h.device_hash)::int as phones,
          round(avg(h.mean), 1) as avg_mean,
          max(h.peak)::int as peak,
@@ -133,8 +135,8 @@ create or replace view public.song_heat_agg with (security_invoker = false) as
 -- La fel, plus rândurile din modul test (comutatorul „Include testele” de pe /label).
 create or replace view public.song_heat_agg_all with (security_invoker = false) as
   select h.song_key,
-         (array_agg(h.artist order by h.updated_at desc))[1] as artist,
-         (array_agg(h.title order by h.updated_at desc))[1] as title,
+         (array_agg(h.artist order by h.created_at, h.device_hash))[1] as artist,
+         (array_agg(h.title order by h.created_at, h.device_hash))[1] as title,
          count(distinct h.device_hash)::int as phones,
          round(avg(h.mean), 1) as avg_mean,
          max(h.peak)::int as peak,
