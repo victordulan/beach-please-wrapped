@@ -172,6 +172,23 @@ describe("clipul abandonat de buget primește abort (review: <video> ținut ocup
   });
 });
 
+describe("semnale: un computeSignals blocat nu blochează fluxul", () => {
+  it("fiecare apel are plafonul rămas din buget, iar bucla se termină", async () => {
+    const seq = [0, SIGNALS_BUDGET_MS - 10, SIGNALS_BUDGET_MS]; // 10 ms pentru prima poză, apoi bugetul s-a dus
+    let k = 0;
+    const deps: PipelineDeps = {
+      now: () => seq[Math.min(k++, seq.length - 1)],
+      readCapturedAt: async (f) => media(f.name, "2026-07-09T22:10:00+03:00"),
+      inWindow: () => true,
+      matchMedia: () => [],
+      buildWrappedStats: () => ({}) as unknown as WrappedStats,
+      computeSignals: () => new Promise<never>(() => {}), // nu se termină niciodată
+    };
+    const r = await runPipeline([new File([""], "p1.jpg"), new File([""], "p2.jpg")], deps, [], () => {});
+    expect(r.signals).toEqual([]);
+  }, 2000);
+});
+
 describe("spreadOrder", () => {
   it("e o permutare, iar orice început acoperă toată lista", () => {
     const o = spreadOrder(16);

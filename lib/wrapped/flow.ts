@@ -98,10 +98,13 @@ export async function runPipeline(
     const t0 = now();
     // în ordine „răspândită”: dacă bugetul se termină, eșantionul acoperă tot festivalul, nu doar începutul
     for (const [i, k] of spreadOrder(photos.length).entries()) {
-      if (now() - t0 >= SIGNALS_BUDGET_MS) break;
+      const left = SIGNALS_BUDGET_MS - (now() - t0);
+      if (left <= 0) break;
       onProgress({ phase: "signals", done: i, total: photos.length });
       try {
-        signals.push(await deps.computeSignals(photos[k], { tiles }));
+        // plafonat cu ce a rămas din buget: o poză la care decodarea sau detectorul se blochează nu oprește fluxul
+        const s = await within(deps.computeSignals(photos[k], { tiles }), left);
+        if (s) signals.push(s);
       } catch {
         // fără semnale pentru poza asta
       }
