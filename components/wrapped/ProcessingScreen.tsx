@@ -72,6 +72,8 @@ function useTicker(target: number) {
 
 const CSS = `
 .proc-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.proc-handoff{position:fixed;inset:0;pointer-events:none;z-index:0;transition:opacity 900ms cubic-bezier(.23,1,.32,1)}
+@media (prefers-reduced-motion: reduce){.proc-handoff{transition:none}}
 .proc-blob{position:absolute;border-radius:9999px;will-change:transform;opacity:var(--o,1);transition:opacity 900ms var(--ease)}
 .proc-b1{width:150%;height:62%;left:-55%;top:-14%;background:radial-gradient(closest-side,rgb(238 67 223/.42),rgb(238 67 223/0) 72%);animation:proc-drift1 17s ease-in-out infinite alternate}
 .proc-b2{width:130%;height:58%;right:-60%;top:8%;background:radial-gradient(closest-side,rgb(58 18 96/.95),rgb(58 18 96/0) 74%);animation:proc-drift2 21s ease-in-out infinite alternate}
@@ -147,6 +149,60 @@ const STARS_A =
 const STARS_B =
   "60px 120px #fff, 170px 30px #fff, 330px 110px #FD7FD2, 240px 210px #fff, 20px 200px #fff, 380px 280px #fff, 150px 330px #fff";
 
+
+// ── Trecerea în story (cadrul 0 al intro-ului): același cer, același soare Ø760 la (540, 1180), orizontul la 1560.
+// Geometria player-ului (RemotionStory): contain pe înălțimea utilă 1720, centrat, ecranul întreg (fixed inset-0).
+const COMP_W = 1080;
+const COMP_H = 1920;
+const USEFUL_H = 1720;
+const HANDOFF_SKY = "linear-gradient(180deg, #001030 0%, #1E1347 25%, #3A1260 55%, #82237B 80%, #D12696 100%)"; // SUNSET din Intro
+const HANDOFF_SUN = "linear-gradient(180deg, #FD7FD2, #F664D9, #EE43DF)";
+const HANDOFF_MASK =
+  "linear-gradient(180deg, #000 0%, #000 52%, transparent 52%, transparent 55.6%, #000 55.6%, #000 68%, transparent 68%, transparent 73.2%, #000 73.2%, #000 84%, transparent 84%, transparent 90.8%, #000 90.8%)";
+
+function useStoryBox() {
+  const [box, setBox] = useState<{ s: number; left: number; top: number } | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const s = Math.min(w / COMP_W, h / USEFUL_H);
+      setBox({ s, left: (w - COMP_W * s) / 2, top: (h - COMP_H * s) / 2 });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  return box;
+}
+
+function StoryHandoff({ on }: { on: boolean }) {
+  const box = useStoryBox();
+  if (!box) return null;
+  const { s, left, top } = box;
+  const horizon = top + 1560 * s;
+  const d = 760 * s;
+  return (
+    <div className="proc-handoff" aria-hidden style={{ opacity: on ? 1 : 0 }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top, height: 1560 * s, background: HANDOFF_SKY }} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: horizon, bottom: 0, background: "#001030" }} />
+      <div
+        style={{
+          position: "absolute",
+          left: left + 540 * s - d / 2,
+          top: top + 1180 * s - d / 2,
+          width: d,
+          height: d,
+          borderRadius: "50%",
+          background: HANDOFF_SUN,
+          WebkitMaskImage: HANDOFF_MASK,
+          maskImage: HANDOFF_MASK,
+        }}
+      />
+    </div>
+  );
+}
+
 export default function ProcessingScreen({
   progress,
   label,
@@ -215,6 +271,9 @@ export default function ProcessingScreen({
         <div className="proc-grain" />
       </div>
 
+      {/* la etapa textelor: cadrul 0 al intro-ului apare în spate, ca procesare → story să fie un singur cadru */}
+      <StoryHandoff on={generating} />
+
       {/* bloc de înălțime fixă: mesajele de 2 sau 4 rânduri nu mută soarele */}
       <div className="relative z-[1] flex min-h-[clamp(8.5rem,24dvh,13rem)] flex-col justify-end">
         {!preparing && (
@@ -255,7 +314,7 @@ export default function ProcessingScreen({
         aria-valuenow={preparing ? undefined : generating ? 100 : pct}
         aria-valuetext={preparing ? waiting : (step?.label ?? label)}
         className="proc-stage relative z-[1] -mx-5 w-[calc(100%+2.5rem)]"
-        style={{ ["--heat" as string]: heat }}
+        style={{ ["--heat" as string]: heat, opacity: generating ? 0 : 1, transition: "opacity 900ms var(--ease)" }}
       >
         <div className="proc-halo" aria-hidden />
         <Horizon
