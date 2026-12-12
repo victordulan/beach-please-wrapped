@@ -185,7 +185,10 @@ export default function ConfirmScreen({
         </PrimaryButton>
         <p className="mt-2.5 text-center text-[13px] text-balance text-white/48">
           {count > 0 ? plural(count, "set", "seturi") : "Fără seturi"}
-          {wristband ? " · cu brățara" : ""} · pozele rămân pe telefon; la AI pleacă doar statistici
+          {wristband ? " · cu brățara" : ""} ·{" "}
+          {consent
+            ? "la AI pleacă statistici și cel mult 24 de poze micșorate, cu fețele blurate"
+            : "pozele rămân pe telefon; la AI pleacă doar statistici"}
         </p>
       </BottomBar>
     </Screen>
