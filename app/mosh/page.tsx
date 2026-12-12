@@ -1,332 +1,249 @@
 "use client";
 
-// Mosh Mode pe telefon (plan, Task 1 Step 5).
-// Senzor → fereastră de 1 s → scor 0–100. Ecranul se actualizează de 10 ori/s,
-// scorul pleacă spre /stage de 2 ori/s cu httpSend. Telefonul ascultă doar canalul `stage`.
-
-import { useCallback, useEffect, useRef, useState } from "react";
-import QrCode from "@/components/QrCode";
+import { useEffect, useRef, useState } from "react";
+import Qr from "@/components/Qr";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
+import { deviceId, track } from "@/lib/events";
 import { saveMoshPeak } from "@/lib/mosh/sessions";
-import { onNowPlaying, publishScore, realtimeMode } from "@/lib/realtime";
-import type { MoshPeak, NowPlaying, Vec3 } from "@/lib/types";
+import { onNowPlaying, publishScore, realtimeAvailable } from "@/lib/realtime";
+import type { NowPlaying, Vec3 } from "@/lib/types";
 
-type Phase = "intro" | "pit" | "denied" | "nosensor" | "done";
+type Phase = "intro" | "pit" | "done";
+type ErrorKind = "denied" | "no-sensor" | null;
 
 const WINDOW_MS = 1000;
-const UI_MS = 100;
-const SEND_MS = 500;
-const NO_SENSOR_MS = 2000;
+const UI_MS = 100; // 10 Hz pe ecran
+const SEND_MS = 500; // 2 Hz spre /stage
 
-function getDeviceId(): string {
-  try {
-    let id = localStorage.getItem("bpw.deviceId");
-    if (!id) {
-      id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2);
-      localStorage.setItem("bpw.deviceId", id);
-    }
-    return id;
-  } catch {
-    return Math.random().toString(36).slice(2);
-  }
-}
 
-type WakeLockLike = { release: () => Promise<void> };
+const toVec = (a: DeviceMotionEventAcceleration | null): Vec3 | null =>
+  a && a.x !== null ? { x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0 } : null;
 
 export default function MoshPage() {
   const [phase, setPhase] = useState<Phase>("intro");
   const [nickname, setNickname] = useState("");
   const [score, setScore] = useState(0);
-  const [peak, setPeak] = useState(0);
-  const [best, setBest] = useState<MoshPeak | null>(null);
+  const [g, setG] = useState(0);
+  const [best, setBest] = useState<{ score: number; peakG: number; song: NowPlaying | null } | null>(null);
   const [song, setSong] = useState<NowPlaying | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [sendOk, setSendOk] = useState<boolean | null>(null);
-  const [wakeOk, setWakeOk] = useState<boolean | null>(null);
-  const [isIOS, setIsIOS] = useState(false);
+  const [error, setError] = useState<ErrorKind>(null);
 
   const samples = useRef<{ t: number; m: number }[]>([]);
-  const gravity = useRef<Vec3>({ x: 0, y: 0, z: 0 });
-  const gravityPrimed = useRef(false);
-  const smoothed = useRef(0);
-  const sessionPeakG = useRef(0);
-  const bestRef = useRef<MoshPeak | null>(null);
+  const gravity = useRef<Vec3>({ x: 0, y: 0, z: 9.81 });
+  const shown = useRef(0);
   const songRef = useRef<NowPlaying | null>(null);
+  const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
   const gotEvent = useRef(false);
-  const wakeLock = useRef<WakeLockLike | null>(null);
-  const deviceId = useRef("");
-  const nickRef = useRef("");
+  const wakeLock = useRef<WakeLockSentinel | null>(null);
+  const timers = useRef<number[]>([]);
 
   useEffect(() => {
-    deviceId.current = getDeviceId();
-    try {
-      setNickname(localStorage.getItem("bpw.nickname") ?? "");
-    } catch {}
-    // Doar pentru textul de ajutor (Chrome 151+ are și el requestPermission, deci nu ne bazăm pe asta).
-    setIsIOS(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
-  }, []);
-
-  // Telefonul ascultă doar melodia curentă.
-  useEffect(() => {
+    setNickname(localStorage.getItem("bpw.nickname") ?? ""); // eslint-disable-line react-hooks/set-state-in-effect
     return onNowPlaying((p) => {
       songRef.current = p;
       setSong(p);
     });
   }, []);
 
-  const onMotion = useCallback((e: DeviceMotionEvent) => {
-    const a = e.acceleration;
-    const g = e.accelerationIncludingGravity;
-    if (!a && !g) return;
-    if (!gotEvent.current) gotEvent.current = true;
-    if (!gravityPrimed.current && g) {
-      gravity.current = { x: g.x ?? 0, y: g.y ?? 0, z: g.z ?? 0 };
-      gravityPrimed.current = true;
-    }
+  // Handler stabil (aceeași referință la add/removeEventListener); folosește doar ref-uri.
+  const onMotion = useRef((e: DeviceMotionEvent) => {
+    gotEvent.current = true;
     const r = linearMagnitude(
-      {
-        acceleration: a ? { x: a.x ?? undefined, y: a.y ?? undefined, z: a.z ?? undefined } : null,
-        accelerationIncludingGravity: g ? { x: g.x ?? undefined, y: g.y ?? undefined, z: g.z ?? undefined } : null,
-      },
+      { acceleration: toVec(e.acceleration), accelerationIncludingGravity: toVec(e.accelerationIncludingGravity) },
       gravity.current,
     );
     gravity.current = r.gravityEstimate;
-    const now = performance.now();
-    samples.current.push({ t: now, m: r.magnitude });
-    const cut = now - WINDOW_MS;
-    while (samples.current.length && samples.current[0].t < cut) samples.current.shift();
-  }, []);
+    samples.current.push({ t: performance.now(), m: r.magnitude });
+  }).current;
 
-  const requestWake = useCallback(async () => {
-    const wl = (navigator as unknown as { wakeLock?: { request: (t: "screen") => Promise<WakeLockLike> } }).wakeLock;
-    if (!wl) {
-      setWakeOk(false);
-      return;
-    }
+  async function requestWakeLock() {
     try {
-      wakeLock.current = await wl.request("screen");
-      setWakeOk(true);
+      wakeLock.current = (await navigator.wakeLock?.request("screen")) ?? null;
     } catch {
-      setWakeOk(false);
+      /* baterie slabă / mod economisire: mergem și fără */
     }
-  }, []);
+  }
 
-  const startPit = useCallback(() => {
-    samples.current = [];
-    smoothed.current = 0;
-    sessionPeakG.current = 0;
-    bestRef.current = null;
-    gotEvent.current = false;
-    gravityPrimed.current = false;
-    setBest(null);
-    setScore(0);
-    setPeak(0);
-    window.addEventListener("devicemotion", onMotion);
-    void requestWake();
-    setPhase("pit");
-  }, [onMotion, requestWake]);
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "visible" && phase === "pit") requestWakeLock();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [phase]);
 
-  // Click: fără await înainte de requestPermission (Safari cere gestul utilizatorului).
-  const enter = () => {
-    const nick = nickname.trim().slice(0, 20) || "anonim";
-    nickRef.current = nick;
-    try {
-      localStorage.setItem("bpw.nickname", nick);
-    } catch {}
+  function startLoops() {
+    const id = deviceId();
+    track("mosh_join", id);
+    const nick = nickname.trim().slice(0, 16) || "Anonim";
+    timers.current.push(
+      window.setInterval(() => {
+        const now = performance.now();
+        samples.current = samples.current.filter((s) => now - s.t <= WINDOW_MS);
+        const mags = samples.current.map((s) => s.m);
+        shown.current = smooth(shown.current, windowScore(mags));
+        const s = Math.round(shown.current);
+        const pg = peakG(mags);
+        setScore(s);
+        setG(pg);
+        if (!bestRef.current || s > bestRef.current.score) {
+          bestRef.current = { score: s, peakG: pg, at: new Date(), song: songRef.current };
+        }
+      }, UI_MS),
+      window.setInterval(() => {
+        publishScore({
+          deviceId: id,
+          nickname: nick,
+          score: Math.round(shown.current),
+          peakG: peakG(samples.current.map((x) => x.m)),
+          at: Date.now(),
+        });
+      }, SEND_MS),
+    );
+    window.setTimeout(() => {
+      if (!gotEvent.current) {
+        stopAll();
+        setError("no-sensor");
+        setPhase("intro");
+      }
+    }, 1500);
+  }
+
+  function enterPit() {
+    // Totul pornește sincron, în handler-ul de click (Safari cere gestul).
+    setError(null);
+    localStorage.setItem("bpw.nickname", nickname.trim());
     const DME = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } })
       .DeviceMotionEvent;
     if (!DME) {
-      setPhase("nosensor");
+      setError("no-sensor");
       return;
     }
+    requestWakeLock();
+    const begin = () => {
+      window.addEventListener("devicemotion", onMotion);
+      setPhase("pit");
+      startLoops();
+    };
     if (typeof DME.requestPermission === "function") {
       DME.requestPermission()
-        .then((state) => (state === "granted" ? startPit() : setPhase("denied")))
-        .catch(() => setPhase("denied"));
+        .then((r) => (r === "granted" ? begin() : setError("denied")))
+        .catch(() => setError("denied"));
     } else {
-      startPit();
+      begin();
     }
-  };
+  }
 
-  const stopPit = useCallback(() => {
+  function stopAll() {
     window.removeEventListener("devicemotion", onMotion);
-    void wakeLock.current?.release().catch(() => {});
+    timers.current.forEach((t) => clearInterval(t));
+    timers.current = [];
+    wakeLock.current?.release().catch(() => {});
     wakeLock.current = null;
-    if (bestRef.current && bestRef.current.score > 0) saveMoshPeak(bestRef.current);
+  }
+
+  function leavePit() {
+    stopAll();
+    const b = bestRef.current;
+    if (b && b.score > 0) {
+      track("mosh_peak");
+      saveMoshPeak({
+        score: b.score,
+        peakG: b.peakG,
+        at: b.at,
+        song: b.song ? { artist: b.song.artist, title: b.song.title, estimated: false } : null,
+        source: "live",
+      });
+    }
+    setBest(b ? { score: b.score, peakG: b.peakG, song: b.song } : null);
+    bestRef.current = null;
+    shown.current = 0;
+    samples.current = [];
+    setScore(0);
     setPhase("done");
-  }, [onMotion]);
+  }
 
-  // Bucla de UI (10/s) și de trimitere (2/s).
-  useEffect(() => {
-    if (phase !== "pit") return;
-    const startedAt = performance.now();
-    const ui = setInterval(() => {
-      if (!gotEvent.current) {
-        if (performance.now() - startedAt > NO_SENSOR_MS) {
-          window.removeEventListener("devicemotion", onMotion);
-          setPhase("nosensor");
-        }
-        return;
-      }
-      const mags = samples.current.map((s) => s.m);
-      const raw = windowScore(mags);
-      smoothed.current = smooth(smoothed.current, raw);
-      const s = Math.round(smoothed.current);
-      const pg = peakG(mags);
-      if (pg > sessionPeakG.current) sessionPeakG.current = pg;
-      setScore(s);
-      setPeak(sessionPeakG.current);
-      if (!bestRef.current || s > bestRef.current.score) {
-        const sp = songRef.current;
-        bestRef.current = {
-          score: s,
-          peakG: Math.max(pg, bestRef.current?.peakG ?? 0),
-          at: new Date(),
-          song: sp ? { artist: sp.artist, title: sp.title, estimated: false } : null,
-          source: "live",
-        };
-        setBest(bestRef.current);
-      }
-    }, UI_MS);
-    const tx = setInterval(() => {
-      if (!gotEvent.current || document.visibilityState !== "visible") return;
-      void publishScore({
-        deviceId: deviceId.current,
-        nickname: nickRef.current,
-        score: Math.round(smoothed.current),
-        peakG: sessionPeakG.current,
-        at: Date.now(),
-      }).then(setSendOk);
-    }, SEND_MS);
-    return () => {
-      clearInterval(ui);
-      clearInterval(tx);
-    };
-  }, [phase, onMotion]);
+  useEffect(() => () => stopAll(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Wake Lock se pierde când tabul e ascuns: îl cerem din nou. Cât e ascuns, nu trimitem zerouri.
-  useEffect(() => {
-    if (phase !== "pit") return;
-    const h = () => {
-      const visible = document.visibilityState === "visible";
-      setPaused(!visible);
-      if (visible) {
-        samples.current = [];
-        void requestWake();
-      }
-    };
-    document.addEventListener("visibilitychange", h);
-    return () => document.removeEventListener("visibilitychange", h);
-  }, [phase, requestWake]);
+  const hue = 280 - score * 2.8; // mov → roșu
 
-  useEffect(() => () => window.removeEventListener("devicemotion", onMotion), [onMotion]);
-
-  const songLine = song ? `${song.artist ? song.artist + " — " : ""}${song.title}` : null;
-
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-black px-6 py-10 text-white">
-      {phase === "intro" && (
-        <div className="flex w-full max-w-sm flex-col items-center gap-6 text-center">
-          <p className="text-sm uppercase tracking-[0.3em] text-pink-400">Mosh Mode</p>
-          <h1 className="text-4xl font-black leading-tight">Sari. Dă din cap. Intră în clasament.</h1>
-          <input
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            maxLength={20}
-            placeholder="Nickname"
-            autoComplete="off"
-            className="w-full rounded-xl border border-white/20 bg-white/5 px-4 py-4 text-center text-xl outline-none focus:border-pink-400"
-          />
-          <button
-            onClick={enter}
-            className="w-full rounded-2xl bg-pink-500 py-6 text-2xl font-black uppercase active:scale-95"
-          >
-            Intru în pit
-          </button>
-          <p className="text-sm opacity-60">
-            Ține telefonul în mână sau în buzunar, <b>cu ecranul aprins</b>. Dacă îl blochezi, scorul se oprește.
-          </p>
-        </div>
-      )}
-
-      {phase === "pit" && (
-        <div className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-          <p className="text-sm uppercase tracking-[0.3em] text-pink-400">{nickRef.current} în pit</p>
-          <div
-            className="font-black tabular-nums leading-none transition-colors"
-            style={{ fontSize: "min(55vw, 16rem)", color: score >= 90 ? "#f472b6" : "#fff" }}
-          >
+  if (phase === "pit") {
+    return (
+      <main
+        className="flex min-h-dvh flex-col items-center justify-between bg-black p-6 text-white"
+        style={{ boxShadow: `inset 0 0 ${score * 2}px hsl(${hue} 100% 55%)` }}
+      >
+        <p className="text-sm uppercase tracking-[0.3em] text-zinc-400">Mosh Mode</p>
+        <div className="text-center">
+          <div className="text-[38vw] font-black leading-none tabular-nums" style={{ color: `hsl(${hue} 100% 60%)` }}>
             {score}
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="h-full bg-pink-500 transition-[width] duration-100" style={{ width: `${score}%` }} />
-          </div>
-          <p className="text-lg">
-            Vârf: <b className="tabular-nums">{peak.toFixed(1)} g</b> · Record: <b>{best?.score ?? 0}</b>
-          </p>
-          <p className="min-h-6 text-base opacity-80">{songLine ? `♪ ${songLine}` : " "}</p>
-          {paused && <p className="text-yellow-300">Pauză: ține ecranul aprins.</p>}
-          {sendOk === false && (
-            <p className="text-sm text-yellow-300">Nu ajung scorurile la ecranul mare. Verifică netul.</p>
+          <p className="mt-2 text-xl text-zinc-300">vârf {g.toFixed(1)} g</p>
+          {song && (
+            <p className="mt-6 text-lg">
+              ♪ {song.title} <span className="text-zinc-400">· {song.artist}</span>
+            </p>
           )}
-          {wakeOk === false && <p className="text-xs opacity-50">Ecranul se poate stinge: atinge-l din când în când.</p>}
-          <button
-            onClick={stopPit}
-            className="mt-4 w-full rounded-2xl border border-white/30 py-5 text-xl font-bold active:scale-95"
-          >
-            Ies din pit
-          </button>
-          {realtimeMode === "local" && <p className="text-xs opacity-40">mod local (fără server realtime)</p>}
+          {!realtimeAvailable() && <p className="mt-4 text-xs text-yellow-400">Fără conexiune la ecranul mare.</p>}
+        </div>
+        <button onClick={leavePit} className="w-full rounded-2xl bg-zinc-800 p-5 text-xl font-bold">
+          Ies din pit
+        </button>
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex min-h-dvh flex-col justify-center gap-6 bg-black p-6 text-white">
+      <h1 className="text-5xl font-black leading-tight">
+        Mosh
+        <br />
+        Mode
+      </h1>
+
+      {phase === "done" && best && (
+        <div className="rounded-2xl bg-zinc-900 p-5">
+          <p className="text-zinc-400">Cel mai mare mosh al tău</p>
+          <p className="text-6xl font-black">{best.score}</p>
+          <p className="text-zinc-300">vârf {best.peakG.toFixed(1)} g</p>
+          {best.song && (
+            <p className="mt-2">
+              la ♪ {best.song.title} · {best.song.artist}
+            </p>
+          )}
         </div>
       )}
 
-      {phase === "done" && (
-        <div className="flex w-full max-w-sm flex-col items-center gap-5 text-center">
-          <p className="text-sm uppercase tracking-[0.3em] text-pink-400">Cel mai mare mosh al tău</p>
-          <div className="text-9xl font-black tabular-nums">{best?.score ?? 0}</div>
-          <p className="text-lg">
-            {peak.toFixed(1)} g{best?.song ? ` · la „${best.song.title}”` : ""}
+      <p className="text-lg text-zinc-300">Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.</p>
+
+      <input
+        value={nickname}
+        onChange={(e) => setNickname(e.target.value)}
+        placeholder="Nickname"
+        maxLength={16}
+        className="rounded-2xl bg-zinc-900 p-5 text-xl outline-none"
+      />
+      <button
+        onClick={enterPit}
+        className="rounded-2xl bg-gradient-to-r from-fuchsia-600 to-orange-500 p-6 text-2xl font-black"
+      >
+        {phase === "done" ? "Încă o dată" : "Intru în pit"}
+      </button>
+
+      {error === "denied" && (
+        <div className="rounded-2xl bg-red-950 p-4 text-red-100">
+          <p className="font-bold">N-avem acces la senzorul de mișcare.</p>
+          <p className="mt-1 text-sm">
+            Pe iPhone: Setări → Apps → Safari → activează „Motion &amp; Orientation Access”, apoi reîncarcă pagina și apasă
+            din nou.
           </p>
-          <p className="text-sm opacity-60">Salvat pe telefon. Apare în Wrapped-ul tău.</p>
-          <button
-            onClick={() => setPhase("intro")}
-            className="w-full rounded-2xl bg-pink-500 py-5 text-xl font-black uppercase active:scale-95"
-          >
-            Încă o dată
-          </button>
         </div>
       )}
-
-      {(phase === "denied" || phase === "nosensor") && (
-        <div className="flex w-full max-w-sm flex-col items-center gap-5 text-center">
-          <h1 className="text-3xl font-black">
-            {phase === "denied" ? "N-am primit acces la mișcare" : "Nu găsesc senzorul de mișcare"}
-          </h1>
-          {phase === "denied" && isIOS && (
-            <p className="text-lg">
-              Pe iPhone: <b>Setări → Apps → Safari → „Motion &amp; Orientation Access”</b> pornit. Apoi închide tabul,
-              deschide din nou linkul și apasă „Permite”.
-            </p>
-          )}
-          {phase === "denied" && !isIOS && (
-            <p className="text-lg">
-              În Chrome: apasă pe iconița din stânga adresei → <b>Permisiuni → Senzori de mișcare</b> → Permite. Apoi
-              reîncarcă pagina.
-            </p>
-          )}
-          {phase === "nosensor" && (
-            <p className="text-lg">
-              Pe laptop nu merge. <b>Deschide pe telefon</b>: scanează codul. Dacă ești deja pe telefon, deschide linkul
-              în Safari sau Chrome, nu în Instagram/TikTok.
-            </p>
-          )}
-          <QrCode path="/mosh" size={200} />
-          <button
-            onClick={() => (phase === "denied" ? window.location.reload() : setPhase("intro"))}
-            className="w-full rounded-2xl border border-white/30 py-4 text-lg font-bold"
-          >
-            {phase === "denied" ? "Reîncarc pagina" : "Încerc din nou"}
-          </button>
+      {error === "no-sensor" && (
+        <div className="rounded-2xl bg-zinc-900 p-4">
+          <p className="font-bold">Dispozitivul ăsta nu are senzor de mișcare.</p>
+          <p className="mb-3 text-sm text-zinc-400">Deschide pe telefon:</p>
+          <Qr path="/mosh" size={180} />
         </div>
       )}
     </main>

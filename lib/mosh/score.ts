@@ -3,9 +3,10 @@
 
 import type { Vec3 } from "@/lib/types";
 
-export const MOSH_RMS_FLOOR = 1.5; // m/s² → scor 0
-export const MOSH_RMS_CEIL = 15; // m/s² → scor 100
+export const MOSH_RMS_FLOOR = 0.5; // m/s² → scor 0 (calibrat pe iPhone, 12 dec)
+export const MOSH_RMS_CEIL = 22; // m/s² → scor 100: doar mosh foarte tare
 export const GRAVITY = 9.81;
+export const G = GRAVITY;
 export const GRAVITY_ALPHA = 0.8;
 
 type MotionLike = {

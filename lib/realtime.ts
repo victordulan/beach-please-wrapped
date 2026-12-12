@@ -14,6 +14,8 @@ const EV_SCORE = "score";
 const EV_NOW = "now_playing";
 
 export const realtimeMode: "supabase" | "local" = supabase ? "supabase" : "local";
+/** true doar cu Supabase (ecranul mare pe alt dispozitiv). */
+export const realtimeAvailable = () => supabase !== null;
 
 // supabase.channel() întoarce canalul existent pe același topic, deci trimiterea și
 // ascultarea pe același topic împart obiectul. Un singur ascultător per topic per pagină.

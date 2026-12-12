@@ -73,13 +73,13 @@ export default function ProbePage() {
   const [motion, setMotion] = useState<MotionState | null>(null);
   const [motionErr, setMotionErr] = useState("");
   const [faces, setFaces] = useState("");
-  const firstImage = useRef<File | null>(null);
+  const images = useRef<File[]>([]);
   const listening = useRef(false);
 
   async function onFiles(list: FileList | null) {
     if (!list) return;
     const files = Array.from(list);
-    firstImage.current = files.find((f) => !f.type.startsWith("video/")) ?? null;
+    images.current = files.filter((f) => !f.type.startsWith("video/"));
     const out: FileRow[] = [];
     for (let i = 0; i < files.length; i++) {
       setBusy(`Citesc ${i + 1}/${files.length}…`);
@@ -136,9 +136,8 @@ export default function ProbePage() {
   }
 
   async function runFaces() {
-    const file = firstImage.current;
-    if (!file) {
-      setFaces("Alege întâi o poză.");
+    if (!images.current.length) {
+      setFaces("Alege întâi poze.");
       return;
     }
     try {
@@ -155,22 +154,45 @@ export default function ProbePage() {
           delegate: "CPU",
         },
         runningMode: "IMAGE",
+        minDetectionConfidence: 0.3,
       });
-      const tLoad = performance.now();
-      const bmp = await createImageBitmap(file);
-      const scale = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(bmp.width * scale);
-      c.height = Math.round(bmp.height * scale);
-      c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-      bmp.close();
-      const res = detector.detect(c);
-      const tRun = performance.now();
-      setFaces(
-        `Fețe: ${res.detections.length} · încărcare model ${Math.round(tLoad - t0)} ms · detecție ${Math.round(
-          tRun - tLoad,
-        )} ms`,
-      );
+      const lines = [`model ${Math.round(performance.now() - t0)} ms`];
+      for (const file of images.current) {
+        const bmp = await createImageBitmap(file);
+        const res: string[] = [];
+        for (const side of [512, 1024]) {
+          const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(bmp.width * scale);
+          c.height = Math.round(bmp.height * scale);
+          c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+          const t = performance.now();
+          const d = detector.detect(c).detections;
+          const biggest = d.length
+            ? Math.max(...d.map((x) => (x.boundingBox?.width ?? 0) / c.width)).toFixed(2)
+            : "-";
+          res.push(`${side}px: ${d.length} fețe (cea mai mare ${biggest}) ${Math.round(performance.now() - t)} ms`);
+        }
+        // 2×2 bucăți cu suprapunere 20%, fiecare la 512px: fețele mici devin „apropiate"
+        {
+          const t = performance.now();
+          const tw = bmp.width * 0.6;
+          const th = bmp.height * 0.6;
+          let total = 0;
+          for (const [ox, oy] of [[0, 0], [0.4, 0], [0, 0.4], [0.4, 0.4]]) {
+            const scale = Math.min(1, 512 / Math.max(tw, th));
+            const c = document.createElement("canvas");
+            c.width = Math.round(tw * scale);
+            c.height = Math.round(th * scale);
+            c.getContext("2d")!.drawImage(bmp, ox * bmp.width, oy * bmp.height, tw, th, 0, 0, c.width, c.height);
+            total += detector.detect(c).detections.length;
+          }
+          res.push(`bucăți: ${total} fețe (cu dubluri) ${Math.round(performance.now() - t)} ms`);
+        }
+        bmp.close();
+        lines.push(`${file.name} · ${res.join(" · ")}`);
+        setFaces(lines.join("\n"));
+      }
       detector.close();
     } catch (e) {
       setFaces(`Eroare: ${e instanceof Error ? e.message : String(e)}`);
@@ -229,11 +251,11 @@ export default function ProbePage() {
       </section>
 
       <section className="mb-6 space-y-2">
-        <h2 className="font-semibold">3. Fețe (prima poză aleasă)</h2>
+        <h2 className="font-semibold">3. Fețe (toate pozele alese)</h2>
         <button onClick={runFaces} className="w-full rounded bg-cyan-700 p-4 text-lg font-bold">
           Fețe
         </button>
-        {faces && <p>{faces}</p>}
+        {faces && <pre className="whitespace-pre-wrap text-xs">{faces}</pre>}
       </section>
 
       <button onClick={copyReport} className="w-full rounded bg-zinc-700 p-4 font-bold">
