@@ -298,23 +298,42 @@ export const canShareFiles = (files: File[]) => {
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
-/** Se apelează SINCRON din handler-ul de click, fără await înainte (Safari pierde gestul). */
-export function shareFiles(files: File[], text: string): Promise<"shared" | "cancelled" | "unsupported"> {
+/**
+ * Browserele din aplicații (Instagram, Facebook, TikTok, Snapchat) și WebView-urile Android („; wv)”):
+ * acolo <a download> cu blob: nu ajunge în galerie, iar navigator.share lipsește de obicei (tehnic-verificat §5a).
+ */
+const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|; wv\)/i;
+export const isInAppBrowser = (ua: string = typeof navigator === "undefined" ? "" : (navigator.userAgent ?? "")) =>
+  IN_APP.test(ua);
+
+/**
+ * Se apelează SINCRON din handler-ul de click, fără await înainte (Safari pierde gestul).
+ * Trimite DOAR fișierele: unele ținte iau textul și aruncă poza (tehnic-verificat §5, Apple Forum 665812),
+ * iar cu text iOS ascunde „Salvează imaginea”. Textul rămâne în semnătură pentru apelanți; linkul e oricum în PNG.
+ */
+export function shareFiles(files: File[], _text?: string): Promise<"shared" | "cancelled" | "unsupported"> {
   if (!canShareFiles(files)) return Promise.resolve("unsupported");
   return navigator
-    .share({ files, text })
+    .share({ files })
     .then(() => "shared" as const)
     .catch((e: unknown) => (isAbort(e) ? "cancelled" : "unsupported"));
 }
 
-/** Pe unde salvează saveToPhotos: foaia nativă de share (telefon) sau descărcare (desktop, browsere din aplicații). */
-export type SaveVia = "sheet" | "download";
-/** sheet = foaia s-a închis cu o acțiune; downloaded = s-a descărcat; cancelled = foaia închisă fără nimic. */
-export type SaveResult = "sheet" | "downloaded" | "cancelled";
+/**
+ * Pe unde salvează saveToPhotos: foaia nativă de share (telefon), descărcare (desktop, Android în Chrome)
+ * sau nicăieri (inapp: browser din aplicație fără foaie, unde descărcarea s-ar pierde fără urmă).
+ */
+export type SaveVia = "sheet" | "download" | "inapp";
+/**
+ * sheet = foaia s-a închis cu o acțiune; downloaded = s-a pornit descărcarea; cancelled = foaia închisă fără nimic;
+ * unsupported = aici nu se poate salva (browser din aplicație): arată SAVE_HINT.inapp, NU „Salvat”.
+ */
+export type SaveResult = "sheet" | "downloaded" | "cancelled" | "unsupported";
 /** Hint-ul de arătat imediat după click, după `via` (foaia acoperă pagina, deci îl vede când o închide). */
 export const SAVE_HINT: Record<SaveVia, string> = {
   sheet: "Apasă «Salvează imaginea» ca s-o pui în galerie.",
   download: "Descărcată.",
+  inapp: "Aici nu pot salva poza. Deschide pagina în Safari sau Chrome (meniul ⋯), apoi apasă Salvează.",
 };
 
 // Telefon/tabletă: ecranul tactil e intrarea principală. Pe desktop „salvează” = fișier, nu foaia sistemului.
@@ -339,14 +358,16 @@ export function saveToPhotos(files: File[]): Promise<SaveResult> & { via: SaveVi
     // doar fișierele, fără text/titlu: cu text, iOS nu mai arată „Salvează imaginea”
     const done = navigator.share({ files }).then(
       () => "sheet" as const,
-      (e: unknown) => {
-        if (isAbort(e)) return "cancelled" as const;
+      (e: unknown): SaveResult => {
+        if (isAbort(e)) return "cancelled";
+        if (isInAppBrowser()) return "unsupported"; // descărcarea dintr-un WebView nu ajunge nicăieri
         download(files); // ex. NotAllowedError (gestul s-a pierdut): măcar descărcăm
-        return "downloaded" as const;
+        return "downloaded";
       },
     );
     return Object.assign(done, { via: "sheet" as const });
   }
+  if (isInAppBrowser()) return Object.assign(Promise.resolve("unsupported" as const), { via: "inapp" as const });
   download(files);
   return Object.assign(Promise.resolve("downloaded" as const), { via: "download" as const });
 }
@@ -364,23 +385,51 @@ function download(files: File[]): void {
   }
 }
 
-/** Link de invitație: /wrapped?ref=<id scurt>. Sincron din click, ca share-ul de fișiere. */
-export function shareInvite(ref: string, text: string): Promise<"shared" | "copied" | "cancelled"> {
+/**
+ * shared = foaia a trimis; copied = linkul e în clipboard; cancelled = utilizatorul a închis foaia (tăcut);
+ * failed = nici foaie, nici clipboard: arată `url` pe ecran, ca să-l poată copia de mână.
+ */
+export type InviteResult = "shared" | "copied" | "cancelled" | "failed";
+
+/**
+ * Link de invitație: /wrapped?ref=<id scurt>. Sincron din click, ca share-ul de fișiere.
+ * `url` e disponibil sincron: la „failed” UI-ul îl afișează (WebView-uri fără share și fără clipboard).
+ */
+export function shareInvite(ref: string, text: string): Promise<InviteResult> & { url: string } {
   const url = `${location.origin}/wrapped?ref=${encodeURIComponent(ref.slice(0, 16))}`;
-  if (navigator.share) {
-    return navigator
-      .share({ url, text })
-      .then(() => "shared" as const)
-      .catch((e: unknown) => (e instanceof DOMException && e.name === "AbortError" ? "cancelled" : copy(url)));
-  }
-  return copy(url);
+  const done: Promise<InviteResult> = navigator.share
+    ? navigator
+        .share({ url, text })
+        .then(() => "shared" as const)
+        .catch((e: unknown) => (isAbort(e) ? ("cancelled" as const) : copy(url)))
+    : copy(url);
+  return Object.assign(done, { url });
 }
 
-function copy(url: string): Promise<"copied" | "cancelled"> {
-  return navigator.clipboard
-    ? navigator.clipboard.writeText(url).then(
-        () => "copied" as const,
-        () => "cancelled" as const,
-      )
-    : Promise.resolve("cancelled" as const);
+function copy(url: string): Promise<"copied" | "failed"> {
+  const writeText = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+  if (!writeText) return Promise.resolve(legacyCopy(url) ? "copied" : "failed");
+  return writeText(url).then(
+    () => "copied" as const,
+    () => (legacyCopy(url) ? ("copied" as const) : ("failed" as const)), // WebView fără permisiune de clipboard
+  );
+}
+
+/** Copiere veche (execCommand), pentru WebView-urile unde navigator.clipboard lipsește sau e refuzat. */
+function legacyCopy(text: string): boolean {
+  let ta: HTMLTextAreaElement | null = null;
+  try {
+    ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    ta?.remove();
+  }
 }
