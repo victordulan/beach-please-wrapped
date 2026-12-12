@@ -63,6 +63,21 @@ afterEach(() => {
 });
 
 describe("realtime cu Supabase", () => {
+  it("publishScore cu crew: pe broadcast pleacă id-ul de grup (sha256), nu codul (cheia de citire, review)", async () => {
+    const sb = fakeSupabase();
+    const rt = await load(sb);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ABC234"));
+    const group = [...new Uint8Array(digest)].slice(0, 4).map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+    await rt.publishScore({ ...score(40), crew: { code: "ABC234", name: "Masa 4" } });
+    await rt.publishScore({ ...score(41), crew: { code: "ABC234", name: "ABC234" } }); // crew fără nume: myCrews dă codul
+    const sent = sb.sender("mosh").httpSend.mock.calls.map((c) => (c[1] as { crew: unknown }).crew);
+    expect(sent).toEqual([
+      { code: group, name: "Masa 4" },
+      { code: group, name: "" },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain("ABC234");
+  });
+
   it("publishScore merge fără SUBSCRIBED (httpSend prin REST) → starea devine live", async () => {
     const sb = fakeSupabase();
     const rt = await load(sb);

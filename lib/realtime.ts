@@ -192,9 +192,33 @@ function listen<T>(topic: string, event: string, cb: (p: T) => void): () => void
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 /** Nu aruncă niciodată. true = a ajuns; false = eșuat sau înlocuit de un scor mai nou înainte să plece. */
+// Codul unui crew e cheia de citire a datelor lui (crew_get), deci nu pleacă pe broadcast (îl văd toți abonații):
+// trimitem un id de grup = primii 4 octeți din sha256(cod), în hex. Același crew → același id pe toate telefoanele.
+const groupIds = new Map<string, Promise<string | null>>();
+function crewGroupId(code: string): Promise<string | null> {
+  let g = groupIds.get(code);
+  if (!g) {
+    const subtle = globalThis.crypto?.subtle;
+    g = subtle
+      ? subtle
+          .digest("SHA-256", new TextEncoder().encode(code))
+          .then((d) => [...new Uint8Array(d)].slice(0, 4).map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase())
+          .catch(() => null)
+      : Promise.resolve(null);
+    groupIds.set(code, g);
+  }
+  return g;
+}
+
 export function publishScore(p: MoshBroadcast): Promise<boolean> {
   wireGlobal();
-  return scoreSender.push(p);
+  if (!p.crew) return scoreSender.push(p);
+  const { code, name } = p.crew;
+  return crewGroupId(code).then((id) =>
+    // fără sha256 (context nesigur): intră solo, niciodată cu codul în clar
+    // crew fără nume: myCrews() dă codul pe post de nume → nu-l trimitem nici acolo
+    scoreSender.push({ ...p, crew: id ? { code: id, name: name === code ? "" : name } : null }),
+  );
 }
 
 /** Validează pe ecranul mare: scor limitat la 0–100, nickname scurt. */

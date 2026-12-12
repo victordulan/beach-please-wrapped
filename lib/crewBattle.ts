@@ -23,7 +23,8 @@ export function cleanCrewTag(raw: unknown): CrewTag | null {
   const code = r.code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (code.length < 4) return null;
   const n = cleanNickname(typeof r.name === "string" ? r.name : "", 20);
-  return { code, name: n === "Anonim" ? `Crew ${code}` : n };
+  // codul nu apare niciodată pe proiector: pe broadcast e oricum un id de grup, nu codul crew-ului (review)
+  return { code, name: n === "Anonim" ? "Crew fără nume" : n };
 }
 
 export function crewStandings(

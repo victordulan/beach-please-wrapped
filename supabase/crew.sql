@@ -6,8 +6,9 @@
 --     poze „HH:MM”, persona. crew_join îl RECONSTRUIEȘTE câmp cu câmp, deci nimic altceva nu ajunge în tabel;
 --   - p_device = cheia crew-ului (aleatorie, din localStorage bpw.crewKey, separată de id-ul din link-urile de
 --     invitație). Nu se salvează: doar sha256 în hex (device_hash). crew_get întoarce doar is_me;
---   - crew-urile expiră după 7 zile (expires_at). Un crew expirat = inexistent pentru toate funcțiile și se
---     șterge (cu membrii, cascade) la următorul crew_create / crew_join. crew_join nu prelungește expirarea;
+--   - crew-urile expiră după 7 zile (expires_at). Un crew expirat = inexistent pentru toate funcțiile (nu mai e vizibil)
+--     și se șterge (cu membrii, cascade) la următorul crew_create / crew_join. crew_join nu prelungește expirarea;
+--   - membrii (crew_get) îi vede doar cine e deja în crew; cu codul singur vezi doar numele și câți sunt (crew_info);
 --   - „Ieși din crew” = crew_leave, care șterge rândul.
 --
 -- Acces: RLS pornit și FĂRĂ politici. Tabelele nu se citesc/scriu direct, doar prin funcțiile `security definer`.
@@ -172,7 +173,8 @@ begin
 end;
 $$;
 
--- ── crew_get: membrii unui crew activ. Fără niciun id/hash de telefon: doar is_me ──────────────────
+-- ── crew_get: membrii unui crew activ, DOAR pentru cine e deja membru (review: codul singur nu ajunge).
+--    Un străin cu codul vede doar crew_info (nume + câți membri) și ecranul de intrare. Fără id/hash: doar is_me ──
 create or replace function public.crew_get(p_code text, p_device text)
 returns table (nickname text, payload jsonb, updated_at timestamptz, is_me boolean)
 language sql
@@ -180,11 +182,18 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select m.nickname, m.payload, m.updated_at,
-         (p_device is not null and m.device_hash = encode(sha256(convert_to(p_device, 'utf8')), 'hex'))
+  with me as (
+    select encode(sha256(convert_to(coalesce(p_device, ''), 'utf8')), 'hex') as h
+  )
+  select m.nickname, m.payload, m.updated_at, (m.device_hash = me.h)
   from public.crew_members m
+  cross join me
   join public.crews c on c.code = m.crew_code and c.expires_at > now()
   where m.crew_code = upper(btrim(coalesce(p_code, '')))
+    and p_device is not null
+    and exists (
+      select 1 from public.crew_members x where x.crew_code = m.crew_code and x.device_hash = me.h
+    )
   order by m.updated_at
   limit 30;
 $$;

@@ -100,6 +100,7 @@ export function makeCrewApi(client: RpcClient | null, device: () => string, time
         name: cleanCrewName(head.name),
         expiresAt: typeof head.expires_at === "string" ? head.expires_at : null,
         members,
+        memberCount: Math.max(members.length, Math.round(Number(head.members) || 0)),
       },
     };
   }
