@@ -29,7 +29,7 @@ import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
 import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
-import { faceWarmer, whenIdle } from "@/lib/wrapped/warm";
+import { faceWarmer, warmShare, whenIdle } from "@/lib/wrapped/warm";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
 
@@ -145,6 +145,7 @@ export default function WrappedPage() {
       loadStoryScreen().catch(() => undefined);
       loadEvents().catch(() => undefined);
       loadCrewApi().catch(() => undefined);
+      void warmShare(); // fz1: chunk-ul qrcode al PNG-urilor, ca „Distribuie” să nu-l mai aștepte
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
 
