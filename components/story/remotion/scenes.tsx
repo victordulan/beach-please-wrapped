@@ -630,7 +630,7 @@ function PersonaReveal({ slide, c, x }: SceneProps) {
 export function OutroScene({ slide, c, x }: SceneProps) {
   const parts = slide.big.trim().split(/\s+/);
   const edition = parts.length > 1 && isNum(parts[parts.length - 1]) ? parts.pop()! : "";
-  const lines = parts.join(" ").toUpperCase().split(/(?<=,)\s+|\s+/);
+  const lines = parts.join(" ").toUpperCase().split(/\s+/); // fără lookbehind: nu se parsează pe iOS < 16.4
   return (
     <Bg css={c.css}>
       <Sunset r={300} horizon={1400} from={B.lime} to={B.pink} line={B.lime} delay={20} />
