@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { reviveSets } from "@/lib/demo";
+import { DEMO, reviveSets } from "@/lib/demo";
+import { FESTIVAL_BRAND } from "@/lib/festival";
 
 const raw = (slotId: string, artist: string, firstAt: string, minutes = 40) => ({
   slotId,
@@ -29,5 +30,13 @@ describe("reviveSets (demo, #9)", () => {
     expect(sets[1].firstAt).toBeInstanceOf(Date);
     expect(sets[1].firstAt.toISOString()).toBe(new Date("2026-07-10T22:30:00+03:00").toISOString());
     expect(sets[1].lastAt.getTime() - sets[1].firstAt.getTime()).toBe(60 * 60_000);
+  });
+});
+
+describe("numele festivalului dintr-un singur loc (#12)", () => {
+  it("demo-ul ia numele, ediția următoare și presale-ul din data/festival.json", () => {
+    expect(DEMO.festivalName).toBe(FESTIVAL_BRAND.name);
+    expect(DEMO.nextEdition).toBe(FESTIVAL_BRAND.nextEdition);
+    expect(DEMO.presaleUrl).toBe(FESTIVAL_BRAND.presaleUrl);
   });
 });

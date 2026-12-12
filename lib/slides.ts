@@ -3,6 +3,7 @@
 import { PERSONAS } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, SlideData, WrappedStats } from "@/lib/types";
+import { localHHMM } from "@/lib/festival";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
 
@@ -45,7 +46,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
       sub:
         cap?.sets ??
         [
-          s.topArtist ? `Pe ${s.topArtist} l-ai văzut cel mai de aproape.` : null,
+          s.topArtist && s.inWindowCount > 0 ? `Pe ${s.topArtist} l-ai pozat cel mai mult.` : null,
           s.mainStageMinutes ? `${hm(s.mainStageMinutes)} la scena principală.` : null,
         ]
           .filter(Boolean)
@@ -54,7 +55,8 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
     });
   }
 
-  if (s.longestDay) {
+  // sub o oră nu e „cea mai lungă zi”; rămâne doar dacă poartă un badge
+  if (s.longestDay && (s.longestDay.hours >= 1 || o.badges?.length)) {
     out.push({
       key: "night",
       title: "Cea mai lungă zi",
@@ -78,7 +80,9 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
               ? `La „${m.song.title}" – ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
               : m.song?.artist
                 ? `În timpul setului ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
-                : `Vârf de ${m.peakG.toFixed(1)} g.`),
+                : m.source === "video"
+                  ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
+                  : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`),
           ...aiMark(cap?.mosh),
         }
       : {

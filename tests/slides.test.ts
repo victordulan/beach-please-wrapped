@@ -70,4 +70,25 @@ describe("buildSlides", () => {
     expect(slides.some((x) => x.key === "intro")).toBe(false);
     expect(slides.map((x) => x.big).join(" ")).not.toContain("0 poze");
   });
+  it("mosh din clip fără melodie: „din clipul tău de la HH:MM”, nu „Vârf de 0.0 g” (review #3, #12)", () => {
+    const at = new Date("2026-07-10T01:12:00+03:00");
+    const slides = buildSlides({ ...empty, topMosh: { score: 77, peakG: 0, at, song: null, source: "video", mediaId: "v" } }, "front_row_warrior", null, opts);
+    const mosh = slides.find((x) => x.key === "mosh")!;
+    expect(mosh.sub).toBe("Din clipul tău de la 01:12.");
+    expect(mosh.sub).not.toContain(" g");
+  });
+  it("„cea mai lungă zi” sub o oră nu apare (decât dacă are un badge de arătat)", () => {
+    const short = { ...empty, inWindowCount: 3, longestDay: { day: 2, hours: 0.4 } };
+    expect(buildSlides(short, "front_row_warrior", null, opts).some((x) => x.key === "night")).toBe(false);
+    const withBadge = buildSlides(short, "front_row_warrior", null, { ...opts, badges: ["B"] });
+    expect(withBadge.some((x) => x.key === "night")).toBe(true);
+  });
+
+  it("artistul de top: „l-ai pozat cel mai mult” doar cu poze; din lineup nu pretindem nimic", () => {
+    const set = { slotId: "A", artist: "X", stageId: "main", day: 2, mediaIds: ["p"], firstAt: new Date(0), lastAt: new Date(0), minutes: 60 };
+    const withPhotos = buildSlides({ ...empty, inWindowCount: 5, sets: [set], topArtist: "X" }, "front_row_warrior", null, opts);
+    expect(withPhotos.find((x) => x.key === "sets")!.sub).toContain("Pe X l-ai pozat cel mai mult.");
+    const lineup = buildSlides({ ...empty, sets: [{ ...set, mediaIds: [] }], topArtist: "X" }, "front_row_warrior", null, opts);
+    expect(lineup.find((x) => x.key === "sets")!.sub ?? "").not.toContain("X");
+  });
 });

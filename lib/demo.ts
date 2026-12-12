@@ -1,5 +1,6 @@
 // Wrapped demo (date fictive din data/demo-wrapped.json), pentru preview și ca plasă de siguranță pe scenă.
 import demo from "@/data/demo-wrapped.json";
+import { FESTIVAL_BRAND } from "@/lib/festival";
 import type { MoshPeak, SetMatch, WrappedStats } from "@/lib/types";
 
 type Raw = typeof demo.stats;
@@ -35,9 +36,10 @@ function revive(raw: Raw): WrappedStats {
 }
 
 export const DEMO = {
-  festivalName: demo.festivalName,
-  nextEdition: demo.nextEdition,
-  presaleUrl: demo.presaleUrl,
+  // numele vine dintr-un singur loc, data/festival.json (#12): „Demo Fest” = editezi un fișier
+  festivalName: FESTIVAL_BRAND.name,
+  nextEdition: FESTIVAL_BRAND.nextEdition,
+  presaleUrl: FESTIVAL_BRAND.presaleUrl,
   badges: demo.badges,
   stats: revive(demo.stats),
 };
