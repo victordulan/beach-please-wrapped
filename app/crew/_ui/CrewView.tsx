@@ -70,8 +70,8 @@ function safeDecode(raw: string): string {
   }
 }
 
-/** Membrii: non-membrii primesc lista goală de la server, deci numărul vine din crew_info (memberCount), dacă există. */
-const memberCount = (d: CrewData) => (d as CrewData & { memberCount?: number }).memberCount ?? d.members.length;
+/** Membrii: non-membrii primesc lista goală de la server, deci numărul vine din crew_info (memberCount). */
+const memberCount = (d: CrewData) => d.memberCount ?? d.members.length;
 
 /** „expiră în 6 zile”: după expires_at crew-ul nu mai e vizibil (verificat la fiecare citire). */
 function expiresIn(expiresAt: string | null, now = Date.now()): string | null {
@@ -410,7 +410,7 @@ function CrewScreen({ data, demo, myPayload }: { data: CrewData; demo: boolean; 
               Date demo
             </span>
           )}
-          <span>{sentence([membersLabel(data.members.length), expiresIn(data.expiresAt)])}</span>
+          <span>{sentence([membersLabel(memberCount(data)), expiresIn(data.expiresAt)])}</span>
         </p>
       </div>
 
