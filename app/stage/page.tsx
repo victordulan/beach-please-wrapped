@@ -6,7 +6,8 @@ import { eventCounts } from "@/lib/events";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
 import type { MoshBroadcast, NowPlaying } from "@/lib/types";
 
-const LIVE_MS = 2000; // gauge = maximul din ultimele 2 s
+const LIVE_MS = 2500; // gauge = maximul din ultimele 2,5 s (telefoanele trimit la 1 Hz)
+const ONLINE_MS = 7000; // „în pit acum”: telefoanele nemișcate trimit un semn de viață la 5 s
 const REBROADCAST_MS = 5000; // telefoanele care intră târziu află melodia
 
 type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
@@ -54,13 +55,14 @@ export default function StagePage() {
     return () => window.clearInterval(t);
   }, []);
 
-  const recent = useRef<Map<string, MoshBroadcast>>(new Map());
+  // receivedAt = ceasul laptopului; ceasul telefonului (p.at) poate fi decalat
+  const recent = useRef<Map<string, MoshBroadcast & { receivedAt: number }>>(new Map());
   const board = useRef<Map<string, Leader>>(new Map());
   const songRef = useRef<NowPlaying | null>(null);
 
   useEffect(() => {
     const off = onScores((p) => {
-      recent.current.set(p.deviceId, p);
+      recent.current.set(p.deviceId, { ...p, receivedAt: Date.now() });
       const prev = board.current.get(p.deviceId);
       if (!prev || p.score > prev.best) {
         board.current.set(p.deviceId, { deviceId: p.deviceId, nickname: p.nickname, best: p.score, song: songRef.current });
@@ -73,12 +75,13 @@ export default function StagePage() {
       let max = 0;
       let n = 0;
       for (const [id, p] of recent.current) {
-        if (now - p.at > LIVE_MS) {
+        const age = now - p.receivedAt;
+        if (age > ONLINE_MS) {
           recent.current.delete(id);
           continue;
         }
         n++;
-        max = Math.max(max, p.score);
+        if (age <= LIVE_MS) max = Math.max(max, p.score);
       }
       setGauge(max);
       setOnline(n);
