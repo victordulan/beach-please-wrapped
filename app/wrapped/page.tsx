@@ -7,9 +7,9 @@ import { fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import { DEMO } from "@/lib/demo";
-import { track } from "@/lib/events";
+import { deviceId, track } from "@/lib/events";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
-import { buildStoryFiles, canShareFiles, saveToPhotos, shareFiles } from "@/lib/share";
+import { buildStoryFiles, canShareFiles, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
 import { buildSlides } from "@/lib/slides";
 import type { WrappedStats } from "@/lib/types";
 
@@ -79,6 +79,21 @@ export default function WrappedPage() {
       }
     });
   }
+  // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune (K-factor pentru dashboard).
+  useEffect(() => {
+    const ref = new URLSearchParams(location.search).get("ref");
+    if (ref && ref !== deviceId() && !sessionStorage.getItem("bpw.invited")) {
+      sessionStorage.setItem("bpw.invited", "1");
+      track("invite_click", ref);
+    }
+  }, []);
+
+  function onInvite() {
+    shareInvite(deviceId(), `Uite-mi Wrapped-ul de la ${DEMO.festivalName}. Fă-l și pe-al tău:`).then((r) => {
+      if (r === "copied") setNote("Link copiat. Trimite-l pe grup.");
+    });
+  }
+
   function onSave(i: number) {
     if (!files[i]) return;
     saveToPhotos([files[i]]);
@@ -109,6 +124,14 @@ export default function WrappedPage() {
               >
                 Presale {DEMO.nextEdition}
               </a>
+            )}
+            {i === slides.length - 1 && (
+              <button
+                onClick={onInvite}
+                className="block w-full rounded-2xl border-2 border-white p-4 text-center text-lg font-black"
+              >
+                Trimite-l gașcii
+              </button>
             )}
             <div className="flex gap-2">
               <button

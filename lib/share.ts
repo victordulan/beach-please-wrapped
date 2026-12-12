@@ -167,3 +167,24 @@ export function saveToPhotos(files: File[]): void {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 }
+
+/** Link de invitație: /wrapped?ref=<id scurt>. Sincron din click, ca share-ul de fișiere. */
+export function shareInvite(ref: string, text: string): Promise<"shared" | "copied" | "cancelled"> {
+  const url = `${location.origin}/wrapped?ref=${encodeURIComponent(ref.slice(0, 16))}`;
+  if (navigator.share) {
+    return navigator
+      .share({ url, text })
+      .then(() => "shared" as const)
+      .catch((e: unknown) => (e instanceof DOMException && e.name === "AbortError" ? "cancelled" : copy(url)));
+  }
+  return copy(url);
+}
+
+function copy(url: string): Promise<"copied" | "cancelled"> {
+  return navigator.clipboard
+    ? navigator.clipboard.writeText(url).then(
+        () => "copied" as const,
+        () => "cancelled" as const,
+      )
+    : Promise.resolve("cancelled" as const);
+}
