@@ -32,10 +32,7 @@ export default function ErrorScreen({
       <p className="text-[17px] leading-relaxed text-white/75">{line}</p>
       <PrimaryButton onClick={() => retry()}>Reîncearcă</PrimaryButton>
       {/* <a>, nu <Link>: reîncărcare completă, ca să nu rămână nimic din starea care a crăpat */}
-      <a
-        href={DEMO_HREF}
-        className="press block w-full rounded-full px-6 py-4 text-center text-lg font-semibold text-white/80 ring-1 ring-white/20 ring-inset"
-      >
+      <a href={DEMO_HREF} className="press btn btn-quiet flex w-full items-center justify-center">
         Vezi Wrapped-ul demo
       </a>
     </Screen>
