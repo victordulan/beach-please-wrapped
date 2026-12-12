@@ -204,13 +204,21 @@ describe("realtime (lib/realtime.ts)", () => {
   });
 });
 
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
+
 describe("events (lib/events.ts)", () => {
   it("track: un rând cu ref mascat; în modul QA nu pleacă nimic, deci nu apare nimic", async () => {
+    // hardening.sql nerulat încă: rpc('track_event') lipsește (PGRST202) → insert direct, ca înainte
     const insert = vi.fn(() => Promise.resolve({ error: null }));
-    vi.doMock("@/lib/supabase", () => ({ supabase: { from: () => ({ insert }) } }));
+    const rpc = vi.fn(() => Promise.resolve({ error: { code: "PGRST202" }, status: 404 }));
+    vi.doMock("@/lib/supabase", () => ({ supabase: { rpc, from: () => ({ insert }) } }));
     vi.stubGlobal("location", { search: "" });
     const ev = await import("@/lib/events");
     ev.track("mosh_join", "abc12345");
+    await flush();
+    expect(rpc).toHaveBeenCalledWith("track_event", { p_type: "mosh_join", p_ref: "abc12345" });
     expect(insert).toHaveBeenCalledWith({ type: "mosh_join", ref: "abc12345" });
     const L = await ledger();
     const rows = L.readLedger();
@@ -221,6 +229,8 @@ describe("events (lib/events.ts)", () => {
     L.clearLedger();
     vi.stubGlobal("location", { search: "?qa" });
     ev.track("mosh_join", "abc12345");
+    await flush();
+    expect(rpc).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledTimes(1);
     expect(L.readLedger()).toHaveLength(0);
   });
@@ -228,10 +238,13 @@ describe("events (lib/events.ts)", () => {
   it("sessionStorage care aruncă: insert pleacă la fel", async () => {
     vi.stubGlobal("sessionStorage", fakeStorage({ throwAll: true }));
     const insert = vi.fn(() => Promise.resolve({ error: null }));
-    vi.doMock("@/lib/supabase", () => ({ supabase: { from: () => ({ insert }) } }));
+    const rpc = vi.fn(() => Promise.resolve({ error: null, status: 204 }));
+    vi.doMock("@/lib/supabase", () => ({ supabase: { rpc, from: () => ({ insert }) } }));
     vi.stubGlobal("location", { search: "" });
     const ev = await import("@/lib/events");
     expect(() => ev.track("story_shared", "abc")).not.toThrow();
-    expect(insert).toHaveBeenCalledWith({ type: "story_shared", ref: "abc" });
+    await flush();
+    expect(rpc).toHaveBeenCalledWith("track_event", { p_type: "story_shared", p_ref: "abc" });
+    expect(insert).not.toHaveBeenCalled(); // funcția există: nimic pe lângă ea
   });
 });

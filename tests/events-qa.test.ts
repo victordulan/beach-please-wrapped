@@ -2,8 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const insert = vi.fn(() => Promise.resolve({ error: null }));
+const rpc = vi.fn((_fn: string, _args?: Record<string, unknown>) => Promise.resolve({ data: null, error: null, status: 204 }));
 const select = vi.fn((): Promise<{ data: unknown[] | null; error: unknown }> => Promise.resolve({ data: [], error: null }));
-vi.mock("@/lib/supabase", () => ({ supabase: { from: () => ({ insert, select }) } }));
+vi.mock("@/lib/supabase", () => ({
+  supabase: { from: () => ({ insert, select }), rpc: (fn: string, args?: Record<string, unknown>) => rpc(fn, args) },
+}));
 
 import { eventCountsStatus, isQA, qaExitHref, readQA, track } from "@/lib/events";
 
@@ -18,19 +21,24 @@ function stubBrowser(search: string, stored: Record<string, string> = {}) {
   return store;
 }
 
-beforeEach(() => insert.mockClear());
+beforeEach(() => {
+  insert.mockClear();
+  rpc.mockClear();
+});
 afterEach(() => vi.unstubAllGlobals());
 
+// Evenimentul pleacă prin rpc('track_event') (tests/events-rpc.test.ts acoperă fallback-ul pe insert).
 describe("track() și modul QA", () => {
   it("normal → trimite evenimentul", () => {
     stubBrowser("");
     track("mosh_join", "abc");
-    expect(insert).toHaveBeenCalledWith({ type: "mosh_join", ref: "abc" });
+    expect(rpc).toHaveBeenCalledWith("track_event", { p_type: "mosh_join", p_ref: "abc" });
   });
 
   it("?qa în URL → nu trimite și ține minte pentru vizitele următoare", () => {
     const store = stubBrowser("?qa");
     track("wrapped_generated", "abc");
+    expect(rpc).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
     expect(store.get("bpw.qa")).toBe("1");
   });
@@ -38,6 +46,7 @@ describe("track() și modul QA", () => {
   it("bpw.qa = 1 salvat, fără ?qa → tot nu trimite", () => {
     stubBrowser("?demo", { "bpw.qa": "1" });
     track("story_shared", "abc");
+    expect(rpc).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
     expect(isQA()).toBe(true);
   });
@@ -47,7 +56,7 @@ describe("track() și modul QA", () => {
     expect(isQA()).toBe(false);
     expect(store.has("bpw.qa")).toBe(false);
     track("mosh_join", "abc");
-    expect(insert).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });
 
