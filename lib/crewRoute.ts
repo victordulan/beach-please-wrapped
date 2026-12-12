@@ -22,3 +22,30 @@ export function crewCodeFromParams(params: Promise<{ code: string }>): Promise<s
     () => "",
   );
 }
+
+/**
+ * CR9, partea a doua: Next 16.5 decodează param-ul încă din router (route-matcher → DecodeError), înainte să ruleze
+ * pagina, deci catch-ul de mai sus nu prinde, iar pe Vercel rămâne doar shell-ul static, fără hidratare.
+ * Ținta pazei: un segment care nu e niciodată un cod (se normalizează la ""), deci CrewView arată „Crew-ul ăsta nu
+ * există”, exact ca la params respins. E bine formată, deci paza nu se repetă pe ea.
+ */
+export const MALFORMED_CREW_TARGET = "/crew/-";
+
+/** true când un „%” din cale nu se poate decoda (decodeURIComponent aruncă): /crew/%E0, /crew/%, UTF-8 tăiat. */
+export function isMalformedPath(pathname: string): boolean {
+  try {
+    decodeURIComponent(pathname);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Scriptul inline din app/crew/[code]/layout.tsx: aceeași regulă ca isMalformedPath, rulată de browser cât parsează
+ * HTML-ul, deci merge și când React nu hidratează. `<` e scăpat, ca ținta să nu poată închide tag-ul <script>.
+ */
+export function malformedPathGuard(target: string): string {
+  const t = JSON.stringify(target).replace(/</g, "\\u003c");
+  return `try{decodeURIComponent(location.pathname)}catch(e){location.replace(${t})}`;
+}
