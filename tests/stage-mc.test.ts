@@ -59,6 +59,10 @@ describe("fillTemplate", () => {
     expect(fillTemplate("{lider} conduce cu {scor}", V)).toBe("Juriul conduce cu 81");
     expect(fillTemplate("{lider} conduce cu {scor}", { ...V, lider: "Anonim" })).toBeNull();
     expect(fillTemplate("{lider} conduce cu {scor}", { ...V, lider: "Crew fără nume" })).toBeNull();
+    // după 3048d0a, crew-urile fără nume au sufix: „Crew fără nume · a3f” (lib/crewBattle.ts)
+    expect(fillTemplate("{lider} conduce cu {scor}", { ...V, lider: "Crew fără nume · a3f" })).toBeNull();
+    expect(fillTemplate("{lider} trece în față", { ...V, lider: "  Crew fără nume · 7d2 " })).toBeNull();
+    expect(fillTemplate("{lider} trece în față", { ...V, lider: "Gașca din spate" })).toBe("Gașca din spate trece în față");
     expect(fillTemplate("{lider} conduce cu {scor}", { ...V, lider: "fuck you" })).toBeNull();
     expect(fillTemplate("{lider} conduce cu {scor}", { ...V, scor: 0 })).toBeNull();
     expect(fillTemplate("{lider} conduce", { ...V, lider: null })).toBeNull();

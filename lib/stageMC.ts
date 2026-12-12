@@ -192,6 +192,9 @@ export function phonesPhrase(n: number): string {
 
 const PH = /\{([^{}]*)\}/g;
 
+/** Crew-urile fără nume apar pe /battle ca „Crew fără nume · a3f” (3048d0a): crainicul nu le anunță ca lider. */
+const isUnnamedCrew = (name: string) => normalizeText(name).startsWith("crew fara nume");
+
 /** Completează locurile libere din datele reale. null dacă unul nu se poate completa cinstit. */
 export function fillTemplate(tpl: string, v: FillValues): string | null {
   let failed = false;
@@ -204,7 +207,7 @@ export function fillTemplate(tpl: string, v: FillValues): string | null {
     else if (k === "lider") {
       const name = v.lider?.trim() ?? "";
       const clean = name ? cleanNickname(name, NAME_MAX) : "Anonim";
-      s = clean === "Anonim" || name === "Crew fără nume" ? null : clean;
+      s = clean === "Anonim" || isUnnamedCrew(name) ? null : clean;
     } else if (k === "melodia") {
       const t = v.melodia?.trim() ?? "";
       s = t ? (t.length > SONG_MAX ? t.slice(0, SONG_MAX) + "…" : t) : null;
