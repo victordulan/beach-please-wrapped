@@ -25,33 +25,82 @@ export function At({ x = PAD, y, w, children, style }: { x?: number; y: number; 
   return <div style={{ position: "absolute", left: x, top: y, width: w, ...style }}>{children}</div>;
 }
 
-/** aRise: urcă 70px și apare. */
+// Animațiile de intrare, după remotion-markup: interpolate() inline, Easing.spring, proprietățile CSS
+// scale / translate / rotate (nu string-uri transform) și output „perceptual-scale" la scală.
+const BOUNCY = Easing.spring({ damping: 10, mass: 0.6, stiffness: 170 });
+const SOFT = Easing.spring({ damping: 14, mass: 0.7 });
+const fade = { ...clamp, easing: Easing.bezier(0.16, 1, 0.3, 1) };
+
+/** aRise: urcă și apare. */
 export function Rise({ delay = 0, y = 90, children, style }: { delay?: number; y?: number; children: ReactNode; style?: CSSProperties }) {
-  const p = useIn(delay);
-  return <div style={{ transform: `translateY(${(1 - p) * y}px)`, opacity: Math.min(1, p * 1.5), ...style }}>{children}</div>;
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <div
+      style={{
+        translate: interpolate(frame, [delay, delay + 0.8 * fps], [`0px ${y}px`, "0px 0px"], { ...clamp, easing: SOFT }),
+        opacity: interpolate(frame, [delay, delay + 0.35 * fps], [0, 1], fade),
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** aPop: intră din mare (1.6) cu overshoot. */
 export function Pop({ delay = 0, from = 1.6, children, style, origin = "50% 50%" }: { delay?: number; from?: number; children: ReactNode; style?: CSSProperties; origin?: string }) {
-  const p = useIn(delay, { damping: 10, mass: 0.6, stiffness: 170 });
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   return (
-    <div style={{ transform: `scale(${interpolate(p, [0, 1], [from, 1])})`, opacity: Math.min(1, p * 3), transformOrigin: origin, ...style }}>{children}</div>
+    <div
+      style={{
+        scale: interpolate(frame, [delay, delay + 0.7 * fps], [from, 1], { ...clamp, easing: BOUNCY, output: "perceptual-scale" }),
+        opacity: interpolate(frame, [delay, delay + 0.15 * fps], [0, 1], fade),
+        transformOrigin: origin,
+        ...style,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
 /** aDrop: cade de sus, rotit, și aterizează. */
 export function Drop({ delay = 0, rotate = 0, children, style }: { delay?: number; rotate?: number; children: ReactNode; style?: CSSProperties }) {
-  const p = useIn(delay, { damping: 11, mass: 0.8 });
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const e = { ...clamp, easing: Easing.spring({ damping: 11, mass: 0.8 }) };
   return (
-    <div style={{ transform: `translateY(${(1 - p) * -420}px) rotate(${rotate + (1 - p) * -25}deg)`, opacity: Math.min(1, p * 2), ...style }}>{children}</div>
+    <div
+      style={{
+        translate: interpolate(frame, [delay, delay + 0.9 * fps], ["0px -420px", "0px 0px"], e),
+        rotate: interpolate(frame, [delay, delay + 0.9 * fps], [`${rotate - 25}deg`, `${rotate}deg`], e),
+        opacity: interpolate(frame, [delay, delay + 0.25 * fps], [0, 1], fade),
+        ...style,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
-/** aFlip: se întoarce ca o carte de joc. */
+/** aFlip: se întoarce ca o carte de joc (perspective + rotateY: aici transform e singura variantă). */
 export function Flip({ delay = 0, children, style }: { delay?: number; children: ReactNode; style?: CSSProperties }) {
-  const p = useIn(delay, { damping: 12, mass: 0.9 });
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const e = { ...clamp, easing: Easing.spring({ damping: 12, mass: 0.9 }) };
   return (
-    <div style={{ transform: `perspective(1400px) rotateY(${(1 - p) * 100}deg) scale(${0.5 + p * 0.5})`, opacity: Math.min(1, p * 2), ...style }}>{children}</div>
+    <div
+      style={{
+        transform: `perspective(1400px) rotateY(${interpolate(frame, [delay, delay + fps], [100, 0], e)}deg)`,
+        scale: interpolate(frame, [delay, delay + fps], [0.5, 1], { ...e, output: "perceptual-scale" }),
+        opacity: interpolate(frame, [delay, delay + 0.3 * fps], [0, 1], fade),
+        ...style,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -116,19 +165,12 @@ export function Footer({ ink, mark, festival, ai = false }: { ink: string; mark:
   );
 }
 
-/** Ieșire scurtă la finalul fiecărei scene, ca trecerea să fie tăiată pe ritm. */
-export function SceneExit({ duration, children }: { duration: number; children: ReactNode }) {
-  const frame = useCurrentFrame();
-  const out = interpolate(frame, [duration - 7, duration], [0, 1], clamp);
-  return <AbsoluteFill style={{ transform: `scale(${1 + out * 0.06})`, opacity: 1 - out * 0.5 }}>{children}</AbsoluteFill>;
-}
-
 /** Fundal cu „respirație" lentă (zoom 1 → 1.04), ca slide-ul să nu stea pe loc. */
 export function Bg({ css, children }: { css: string; children?: ReactNode }) {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#001030" }}>
-      <AbsoluteFill style={{ background: css, transform: `scale(${1 + Math.min(frame, 180) / 4500})` }} />
+      <AbsoluteFill style={{ background: css, scale: interpolate(frame, [0, 180], [1, 1.04], clamp) }} />
       {children}
     </AbsoluteFill>
   );

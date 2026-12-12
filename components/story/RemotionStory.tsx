@@ -1,10 +1,23 @@
 "use client";
 
 import { Player, type PlayerRef } from "@remotion/player";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { SlideData } from "@/lib/types";
 import type { StoryExtras } from "./remotion/scenes";
-import { FPS, STORY_H, STORY_W, timeline, WrappedComposition } from "./remotion/WrappedComposition";
+import {
+  FPS,
+  STORY_H,
+  STORY_W,
+  timeline,
+  WrappedComposition,
+} from "./remotion/WrappedComposition";
 
 /**
  * Story-ul AFTR animat cu Remotion Player: tap dreapta = înainte, stânga = înapoi, ții apăsat = pauză.
@@ -23,18 +36,37 @@ export default function RemotionStory({
 }) {
   const player = useRef<PlayerRef>(null);
   const tl = useMemo(() => timeline(slides), [slides]);
-  const total = tl.length ? tl[tl.length - 1].start + tl[tl.length - 1].frames : 1;
+  const total = tl.length
+    ? tl[tl.length - 1].start + tl[tl.length - 1].frames
+    : 1;
   const [frame, setFrame] = useState(0);
-  const idx = Math.max(0, tl.findLastIndex((t) => frame >= t.start));
+  const idx = Math.max(
+    0,
+    tl.findLastIndex((t) => frame >= t.start),
+  );
   const inputProps = useMemo(() => ({ slides, extras }), [slides, extras]);
+
+  // Cifrele uriașe sunt în Archivo: pornim abia când fonturile sunt încărcate, altfel primul cadru „sare".
+  const [fontsReady, setFontsReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const done = () => alive && setFontsReady(true);
+    const t = setTimeout(done, 2500); // plasă de siguranță pe rețea slabă
+    document.fonts?.ready.then(done, done);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, []);
 
   useEffect(() => {
     const p = player.current;
     if (!p) return;
-    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    const onFrame = (e: { detail: { frame: number } }) =>
+      setFrame(e.detail.frame);
     p.addEventListener("frameupdate", onFrame);
     return () => p.removeEventListener("frameupdate", onFrame);
-  }, []);
+  }, [fontsReady]);
 
   const lastIdx = useRef(-1);
   useEffect(() => {
@@ -66,25 +98,30 @@ export default function RemotionStory({
   const downAt = useRef(0);
 
   return (
-    <div className="fixed inset-0 flex flex-col text-white" style={{ background: "#001030" }}>
+    <div
+      className="fixed inset-0 flex flex-col text-white"
+      style={{ background: "#001030" }}
+    >
       <div className="relative min-h-0 flex-1 select-none">
-        <Player
-          ref={player}
-          component={WrappedComposition}
-          inputProps={inputProps}
-          durationInFrames={total}
-          compositionWidth={STORY_W}
-          compositionHeight={STORY_H}
-          fps={FPS}
-          autoPlay
-          loop={false}
-          moveToBeginningWhenEnded={false}
-          clickToPlay={false}
-          doubleClickToFullscreen={false}
-          spaceKeyToPlayOrPause={false}
-          acknowledgeRemotionLicense
-          style={{ width: "100%", height: "100%" }}
-        />
+        {fontsReady && (
+          <Player
+            ref={player}
+            component={WrappedComposition}
+            inputProps={inputProps}
+            durationInFrames={total}
+            compositionWidth={STORY_W}
+            compositionHeight={STORY_H}
+            fps={FPS}
+            autoPlay
+            loop={false}
+            moveToBeginningWhenEnded={false}
+            clickToPlay={false}
+            doubleClickToFullscreen={false}
+            spaceKeyToPlayOrPause={false}
+            acknowledgeRemotionLicense
+            style={{ width: "100%", height: "100%" }}
+          />
+        )}
         {/* stratul de tap peste player */}
         <div
           className="absolute inset-0 z-10"
@@ -105,13 +142,25 @@ export default function RemotionStory({
         />
         <div className="absolute inset-x-0 top-0 z-20 flex gap-1 p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           {tl.map((t) => (
-            <div key={t.key} className="h-1 flex-1 overflow-hidden rounded bg-white/25">
-              <div className="h-full bg-white" style={{ width: `${Math.max(0, Math.min(1, (frame - t.start) / (t.frames - 1))) * 100}%` }} />
+            <div
+              key={t.key}
+              className="h-1 flex-1 overflow-hidden rounded bg-white/25"
+            >
+              <div
+                className="h-full bg-white"
+                style={{
+                  width: `${Math.max(0, Math.min(1, (frame - t.start) / (t.frames - 1))) * 100}%`,
+                }}
+              />
             </div>
           ))}
         </div>
       </div>
-      {footer && <div className="z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer(idx)}</div>}
+      {footer && (
+        <div className="z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {footer(idx)}
+        </div>
+      )}
     </div>
   );
 }

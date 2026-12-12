@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { AbsoluteFill, Easing, Img, interpolate, interpolateColors, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, interpolateColors, random, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import { AiSpark } from "@/components/brand/Logo";
 import PersonaBadge from "@/components/brand/PersonaBadge";
 import { BRAND as B, display, FONT_TEXT, HEAT } from "@/lib/brand";
@@ -111,7 +111,6 @@ export function IntroScene({ slide, c, x }: SceneProps) {
 export function SetsScene({ slide, c, x }: SceneProps) {
   const [n] = nums(slide.big);
   const times = (x.setTimes ?? []).slice(0, 14);
-  const frame = useCurrentFrame();
   return (
     <Bg css={c.css}>
       <At y={270}>
@@ -153,7 +152,7 @@ export function SetsScene({ slide, c, x }: SceneProps) {
                 {[90, 60, 30].map((r, k) => (
                   <path key={r} d={`M${100 - r} ${120 - k * 8} A${r} ${r} 0 0 1 ${100 + r} ${120 - k * 8}`} fill="none" stroke={k === 2 ? B.magenta : B.night} strokeOpacity={k === 2 ? 1 : 0.18 + k * 0.17} strokeWidth="10" />
                 ))}
-                <circle cx="100" cy={76 + Math.sin(frame / 6) * 4} r="12" fill={B.magenta} />
+                <BobDot />
               </svg>
               <p style={{ ...text(46, 800, B.night), lineHeight: 1.15 }}>{slide.sub}</p>
             </div>
@@ -163,6 +162,11 @@ export function SetsScene({ slide, c, x }: SceneProps) {
       <Footer ink={B.white} mark={B.white} festival={x.festival} ai={!!slide.aiNote} />
     </Bg>
   );
+}
+
+function BobDot() {
+  const frame = useCurrentFrame();
+  return <circle cx="100" cy={76 + Math.sin(frame / 6) * 4} r="12" fill={B.magenta} />;
 }
 
 /* 3 ─ CEA MAI LUNGĂ ZI: cifra uriașă + bara zilei cu pozele ca puncte. */
@@ -250,8 +254,8 @@ export function NightScene({ slide, c, x }: SceneProps) {
         </div>
       </At>
       {slide.badge && (
-        <At x={600} y={300}>
-          <Drop delay={84} rotate={6}>
+        <At x={520} y={1030}>
+          <Drop delay={84} rotate={-4}>
             <div style={{ background: B.lime, borderRadius: 24, padding: "16px 26px", boxShadow: `8px 8px 0 ${B.magenta}`, ...text(30, 800, B.night), maxWidth: 400 }}>{slide.badge}</div>
           </Drop>
         </At>
@@ -356,8 +360,6 @@ export function MoshScene({ slide, c, x }: SceneProps) {
 
 /* 5 ─ BRĂȚARA: banda intră din stânga, cele două cifre. */
 export function WristbandScene({ slide, c, x }: SceneProps) {
-  const frame = useCurrentFrame();
-  const band = useT(4, 30, Easing.bezier(0.2, 0.8, 0.2, 1));
   const [entries] = nums(slide.big);
   const [topUps] = nums(slide.sub ?? "");
   const items = [
@@ -371,34 +373,7 @@ export function WristbandScene({ slide, c, x }: SceneProps) {
           <p style={{ ...display(140), color: c.ink }}>BRĂȚARA TA</p>
         </Rise>
       </At>
-      <div
-        style={{
-          position: "absolute",
-          left: -120,
-          top: 520,
-          width: 1320,
-          height: 230,
-          background: B.night,
-          borderRadius: 115,
-          transform: `translateX(${(1 - band) * -1500}px) rotate(-8deg)`,
-          display: "flex",
-          alignItems: "center",
-          gap: 60,
-          padding: "0 80px",
-          boxSizing: "border-box",
-          overflow: "hidden",
-          boxShadow: "0 30px 0 rgba(0,16,48,0.25)",
-        }}
-      >
-        <div style={{ width: 120, height: 120, borderRadius: 28, background: B.lime, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 ${20 + Math.sin(frame / 4) * 18}px ${B.lime}` }}>
-          <div style={{ width: 64, height: 64, borderRadius: 14, border: `6px solid ${B.night}` }} />
-        </div>
-        {Array.from({ length: 6 }, (_, k) => (
-          <div key={k} style={{ flexShrink: 0, opacity: 0.9 }}>
-            <AftrMarkInline />
-          </div>
-        ))}
-      </div>
+      <Band />
       <At y={900} w={936}>
         <div style={{ display: "flex", justifyContent: items.length > 1 ? "space-between" : "flex-start" }}>
           {items.map((it, k) => (
@@ -422,6 +397,41 @@ export function WristbandScene({ slide, c, x }: SceneProps) {
       </At>
       <Footer ink={c.ink} mark={c.mark} festival={x.festival} ai={!!slide.aiNote} />
     </Bg>
+  );
+}
+function Band() {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: -120,
+        top: 520,
+        width: 1320,
+        height: 230,
+        background: B.night,
+        borderRadius: 115,
+        translate: interpolate(frame, [4, 4 + 0.9 * fps], ["-1500px 0px", "0px 0px"], { ...clamp, easing: Easing.bezier(0.2, 0.8, 0.2, 1) }),
+        rotate: "-8deg",
+        display: "flex",
+        alignItems: "center",
+        gap: 60,
+        padding: "0 80px",
+        boxSizing: "border-box",
+        overflow: "hidden",
+        boxShadow: "0 30px 0 rgba(0,16,48,0.25)",
+      }}
+    >
+      <div style={{ width: 120, height: 120, borderRadius: 28, background: B.lime, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 ${20 + Math.sin(frame / 4) * 18}px ${B.lime}` }}>
+        <div style={{ width: 64, height: 64, borderRadius: 14, border: `6px solid ${B.night}` }} />
+      </div>
+      {Array.from({ length: 6 }, (_, k) => (
+        <div key={k} style={{ flexShrink: 0, opacity: 0.9 }}>
+          <AftrMarkInline />
+        </div>
+      ))}
+    </div>
   );
 }
 function AftrMarkInline() {
@@ -485,54 +495,105 @@ export function MomentsScene({ slide, c, x }: SceneProps) {
 }
 
 /* 7 ─ PERSONA: suspans pe noapte, apoi flash, raze, badge-ul se întoarce, numele literă cu literă. */
-export function PersonaScene({ slide, c, x }: SceneProps) {
+const REVEAL = 42;
+export function PersonaScene(props: SceneProps) {
+  return (
+    <>
+      <Sequence name="Suspans" durationInFrames={REVEAL} layout="none">
+        <PersonaSuspense title={props.slide.title} />
+      </Sequence>
+      <Sequence name="Dezvăluire" from={REVEAL} layout="none">
+        <PersonaReveal {...props} />
+      </Sequence>
+    </>
+  );
+}
+
+function PersonaSuspense({ title }: { title: string }) {
   const frame = useCurrentFrame();
-  const REVEAL = 42;
+  const dots = Math.floor(frame / 7) % 4;
+  return (
+    <Bg css={`radial-gradient(circle at 50% 55%, ${B.plum} 0%, ${B.night} 70%)`}>
+      <At y={760} w={936}>
+        <div style={{ scale: 1 + Math.sin(frame / 3.5) * 0.04, transformOrigin: "0 50%" }}>
+          <Rise delay={0}>
+            <p style={{ ...display(150), color: B.white }}>{title.toUpperCase()}</p>
+          </Rise>
+          <Rise delay={8}>
+            <p style={{ ...display(150), color: B.magenta }}>E{".".repeat(dots)}</p>
+          </Rise>
+        </div>
+      </At>
+    </Bg>
+  );
+}
+
+const RAYS = Array.from({ length: 18 }, (_, k) => {
+  const a = (k * 20 * Math.PI) / 180;
+  const w = (4 * Math.PI) / 180;
+  const P = (ang: number) => `${100 + 120 * Math.cos(ang)} ${100 + 120 * Math.sin(ang)}`;
+  return `M100 100 L${P(a - w)} L${P(a + w)} Z`;
+});
+
+function Halftone() {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundImage: "radial-gradient(circle, rgba(0,16,48,0.12) 3px, rgba(0,16,48,0) 3.5px)",
+        backgroundSize: "28px 28px",
+        backgroundPosition: `${(frame % 56) / 2}px ${(frame % 56) / 2}px`,
+      }}
+    />
+  );
+}
+
+function Rays() {
+  const frame = useCurrentFrame();
+  return (
+    <At x={40} y={300}>
+      <svg
+        viewBox="0 0 200 200"
+        width={1000}
+        height={1000}
+        aria-hidden
+        style={{ rotate: `${frame * 0.5}deg`, scale: interpolate(frame, [0, 20], [0.3, 1], { ...clamp, output: "perceptual-scale" }) }}
+      >
+        {RAYS.map((d) => (
+          <path key={d} d={d} fill={B.white} opacity="0.28" />
+        ))}
+      </svg>
+    </At>
+  );
+}
+
+function Bob({ children }: { children: React.ReactNode }) {
+  const frame = useCurrentFrame();
+  return <div style={{ translate: `0px ${Math.sin(frame / 12) * 10}px`, rotate: `${Math.sin(frame / 20) * 3}deg` }}>{children}</div>;
+}
+
+function Flash() {
+  const frame = useCurrentFrame();
+  return <AbsoluteFill style={{ background: B.white, opacity: interpolate(frame, [0, 14], [1, 0], clamp), pointerEvents: "none" }} />;
+}
+
+function PersonaReveal({ slide, c, x }: SceneProps) {
   const name = slide.big.replace(/^\S+\s+/, ""); // fără emoji
-  const flash = interpolate(frame, [REVEAL - 2, REVEAL, REVEAL + 14], [0, 1, 0], clamp);
-  if (frame < REVEAL) {
-    const dots = Math.floor(frame / 7) % 4;
-    const pulse = 1 + Math.sin(frame / 3.5) * 0.04;
-    return (
-      <Bg css={`radial-gradient(circle at 50% 55%, ${B.plum} 0%, ${B.night} 70%)`}>
-        <At y={760} w={936}>
-          <div style={{ transform: `scale(${pulse})`, transformOrigin: "0 50%" }}>
-            <Rise delay={0}>
-              <p style={{ ...display(150), color: B.white }}>TIPUL TĂU DE FESTIVALIER</p>
-            </Rise>
-            <Rise delay={8}>
-              <p style={{ ...display(150), color: B.magenta }}>E{".".repeat(dots)}</p>
-            </Rise>
-          </div>
-        </At>
-      </Bg>
-    );
-  }
   const words = name.toUpperCase().split(/\s+/);
   return (
     <Bg css={c.css}>
-      {/* halftone care curge (aHalf) */}
-      <AbsoluteFill style={{ backgroundImage: "radial-gradient(circle, rgba(0,16,48,0.12) 3px, rgba(0,16,48,0) 3.5px)", backgroundSize: "28px 28px", backgroundPosition: `${(frame % 56) / 2}px ${(frame % 56) / 2}px` }} />
-      <At x={40} y={300}>
-        <svg viewBox="0 0 200 200" width={1000} height={1000} aria-hidden style={{ transform: `rotate(${frame * 0.5}deg) scale(${interpolate(frame, [REVEAL, REVEAL + 20], [0.3, 1], clamp)})` }}>
-          {Array.from({ length: 18 }, (_, k) => {
-            const a = (k * 20 * Math.PI) / 180;
-            const w = (4 * Math.PI) / 180;
-            const P = (ang: number) => `${100 + 120 * Math.cos(ang)} ${100 + 120 * Math.sin(ang)}`;
-            return <path key={k} d={`M100 100 L${P(a - w)} L${P(a + w)} Z`} fill={B.white} opacity="0.28" />;
-          })}
-        </svg>
-      </At>
+      <Halftone />
+      <Rays />
       <At y={270}>
-        <Pop delay={REVEAL} from={1.8} origin="0 50%">
+        <Pop delay={0} from={1.8} origin="0 50%">
           <p style={{ ...display(120), color: c.ink }}>EȘTI:</p>
         </Pop>
       </At>
       <At x={230} y={420}>
-        <Flip delay={REVEAL + 4}>
-          <div style={{ transform: `translateY(${Math.sin(frame / 12) * 10}px) rotate(${Math.sin(frame / 20) * 3}deg)` }}>
+        <Flip delay={4}>
+          <Bob>
             <PersonaBadge id={x.persona} size={620} />
-          </div>
+          </Bob>
         </Flip>
       </At>
       <At x={0} y={1060} w={1080}>
@@ -540,17 +601,17 @@ export function PersonaScene({ slide, c, x }: SceneProps) {
           <p style={{ ...display(words.join(" ").length > 14 ? 180 : 210, 62), lineHeight: 0.82, color: c.ink, textAlign: "center" }}>
             {words.map((w, k) => (
               <span key={k} style={{ display: "block" }}>
-                <Letters text={k === words.length - 1 ? `${w}.` : w} start={REVEAL + 18 + k * 10} />
+                <Letters text={k === words.length - 1 ? `${w}.` : w} start={18 + k * 10} />
               </span>
             ))}
           </p>
           {slide.sub && (
-            <Rise delay={REVEAL + 44} y={40}>
+            <Rise delay={44} y={40}>
               <p style={{ ...text(42, 700, B.night), textAlign: "center", width: 860 }}>{slide.sub}</p>
             </Rise>
           )}
           {(slide.badge || slide.aiNote) && (
-            <Rise delay={REVEAL + 58} y={30}>
+            <Rise delay={58} y={30}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 12, height: 52, padding: "0 22px", borderRadius: 26, border: "2px solid rgba(0,16,48,0.55)" }}>
                 <AiSpark />
                 <span style={{ ...text(24, 700, B.night) }}>Text generat cu AI</span>
@@ -560,7 +621,7 @@ export function PersonaScene({ slide, c, x }: SceneProps) {
         </div>
       </At>
       <Footer ink={B.night} mark={B.night} festival={x.festival} />
-      <AbsoluteFill style={{ background: B.white, opacity: flash, pointerEvents: "none" }} />
+      <Flash />
     </Bg>
   );
 }
@@ -570,8 +631,6 @@ export function OutroScene({ slide, c, x }: SceneProps) {
   const parts = slide.big.trim().split(/\s+/);
   const edition = parts.length > 1 && isNum(parts[parts.length - 1]) ? parts.pop()! : "";
   const lines = parts.join(" ").toUpperCase().split(/(?<=,)\s+|\s+/);
-  const presale = useIn(90, { damping: 8 });
-  const frame = useCurrentFrame();
   return (
     <Bg css={c.css}>
       <Sunset r={300} horizon={1400} from={B.lime} to={B.pink} line={B.lime} delay={20} />
@@ -611,12 +670,25 @@ export function OutroScene({ slide, c, x }: SceneProps) {
       ) : null}
       {slide.sub && (
         <At y={1470} w={936}>
-          <div style={{ textAlign: "center", transform: `scale(${presale * (1 + Math.sin(frame / 6) * 0.02)})` }}>
-            <span style={{ ...text(44, 800, B.lime) }}>{slide.sub}</span>
-          </div>
+          <PresaleLine text={slide.sub} />
         </At>
       )}
       <Footer ink={c.ink} mark={c.mark} festival={x.festival} ai={!!slide.aiNote} />
     </Bg>
+  );
+}
+
+function PresaleLine({ text: t }: { text: string }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <div
+      style={{
+        textAlign: "center",
+        scale: interpolate(frame, [90, 90 + 0.8 * fps], [0, 1], { ...clamp, easing: Easing.spring({ damping: 8 }), output: "perceptual-scale" }) * (1 + Math.sin(frame / 6) * 0.02),
+      }}
+    >
+      <span style={{ ...text(44, 800, B.lime) }}>{t}</span>
+    </div>
   );
 }
