@@ -9,6 +9,10 @@
 // - Operator: M deschide panoul (Auto / Regie / Oprit, aprobare, jurnal), Esc scoate replica de pe ecran.
 //   ?mc=off|auto|regie în URL fixează modul (ținut minte în bpw.mc.mode).
 // - Mai multe instanțe pe aceeași pagină (ex. /stage + bătălia pe B): vorbește doar ultima montată; deck-ul e comun.
+// - Ceasul evenimentelor e al fiecărei instanțe (lib/stageMC.ts, startClock): pornește din starea sălii la primul
+//   tick activ (montare, reîncărcare, revenire după bătălie / vitrină / QR mare / Oprit) și ascultă 10 s, deci nu
+//   anunță ce era deja pe ecran. Comune rămân modul, deck-ul, jurnalul și bugetul de cereri (un proiector).
+// - Replici noi de la AI doar cu telefoane în pit (roomActive); în regie, cele care așteaptă aprobarea contează.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { fetchMCLines } from "@/lib/ai/mcClient";
 import {
@@ -16,7 +20,6 @@ import {
   afterFetch,
   buildRequest,
   type DeckLine,
-  detectEvent,
   type FetchState,
   INITIAL_CLOCK,
   INITIAL_FETCH,
@@ -30,12 +33,14 @@ import {
   pushSample,
   readMode,
   RECENT_N,
+  roomActive,
   type Sample,
   setStatus,
   SHOW_MS,
   shouldFetch,
   shouldSpeak,
   type Spoken,
+  tickClock,
   trendOf,
   valuesFrom,
   VENUE_KINDS,
@@ -142,6 +147,7 @@ export default function StageMC(props: StageMCProps) {
   // un singur interval de 1 s: evenimente → replică; din când în când, cere șabloane noi
   useEffect(() => {
     let clock = INITIAL_CLOCK;
+    let restart = true; // primul tick activ: ceasul pornește din starea sălii, fără replică
     let samples: Sample[] = [];
     let hideTimer = 0;
     hideRef.current = () => {
@@ -153,7 +159,10 @@ export default function StageMC(props: StageMCProps) {
     const tick = () => {
       const p = propsRef.current;
       const mode = shared.mode;
-      if (owners.at(-1) !== me || !mode || mode === "off" || p.paused) return;
+      if (owners.at(-1) !== me || !mode || mode === "off" || p.paused) {
+        restart = true; // la revenire nu anunță, cu întârziere, ce s-a întâmplat cât nu era pe ecran
+        return;
+      }
       const now = Date.now();
       const input: MCInput = {
         venue: p.venue,
@@ -169,7 +178,8 @@ export default function StageMC(props: StageMCProps) {
       };
       samples = pushSample(samples, now, input.avg);
 
-      const d = detectEvent(clock, input, now);
+      const d = tickClock(clock, input, now, restart);
+      restart = false;
       clock = d.clock;
       if (d.event && shouldSpeak(clock, d.event, now)) {
         const recent = shared.log.slice(-RECENT_N).map((l) => l.tpl);
@@ -188,9 +198,9 @@ export default function StageMC(props: StageMCProps) {
 
       const force = forceRef.current;
       forceRef.current = false;
-      const need = needKinds(shared.deck, input.venue);
+      const need = needKinds(shared.deck, input.venue, mode);
       const kinds = force && !need.length ? VENUE_KINDS[input.venue] : need;
-      const ctx = { mode, active: input.online > 0 || input.leader !== null, visible: document.visibilityState === "visible", need: kinds, force };
+      const ctx = { mode, active: roomActive(input), visible: document.visibilityState === "visible", need: kinds, force };
       if (!shouldFetch(shared.fetch, ctx, now)) return;
       const req = buildRequest(input, trendOf(samples, now), kinds, shared.fetch.round);
       shared.fetch = { ...shared.fetch, inFlight: true };

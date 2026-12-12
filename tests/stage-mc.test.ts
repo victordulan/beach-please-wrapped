@@ -15,6 +15,7 @@ import {
   type MCClock,
   type MCInput,
   type MCKind,
+  type MCMode,
   markSpoke,
   needKinds,
   OPENERS,
@@ -24,13 +25,20 @@ import {
   PROMPT_EXAMPLES,
   pushSample,
   readMode,
+  RECENT_N,
+  roomActive,
   setStatus,
   shouldFetch,
   shouldSpeak,
+  type Spoken,
+  startClock,
+  tickClock,
   toSnapshot,
   trendOf,
   tidyTemplate,
   validateTemplate,
+  valuesFrom,
+  WARMUP_MS,
 } from "@/lib/stageMC";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 import { SLOTS } from "@/lib/timetable";
@@ -422,6 +430,162 @@ describe("detectEvent / shouldSpeak", () => {
   });
 });
 
+describe("startClock / tickClock: ceasul pornește din starea sălii (review 17:20)", () => {
+  const LEAD = { id: "dev-1", name: "Juriul", score: 81 };
+  // seara în toi: record 87, lider, melodie, hype de curând; media sub 70 (altfel „care” vine, pe drept, după 45 s)
+  const MID: MCInput = { ...IN, online: 30, avg: 64, max: 90, record: 87, hypeAt: 95_000, leader: LEAD, song: { key: 7, title: "Piesa de test" } };
+
+  /** Rulează ticks de 1 s ca în StageMC (eveniment → shouldSpeak → markSpoke); întoarce replicile spuse. */
+  function run(c: MCClock, inputAt: (t: number) => MCInput, from: number, to: number, restartAt = from) {
+    const events: [number, MCKind][] = [];
+    for (let t = from; t < to; t += 1000) {
+      const input = inputAt(t);
+      const r = tickClock(c, input, t, t === restartAt);
+      c = r.clock;
+      if (r.event && shouldSpeak(c, r.event, t)) {
+        c = markSpoke(c, r.event, input, t);
+        events.push([t, r.event]);
+      }
+    }
+    return { clock: c, events };
+  }
+
+  it("înainte: cu INITIAL_CLOCK, aceeași sală anunța „Recordul a căzut” și liderul la ~2 s după montare", () => {
+    let r = detectEvent(INITIAL_CLOCK, MID, 100_000);
+    expect(r.event).not.toBeNull(); // hype, lider, melodie: toate „noi”
+    r = detectEvent(r.clock, MID, 102_000);
+    expect(r.event).toBe("record");
+  });
+
+  it("a doua instanță (bătălia pe B) montată în mijlocul serii: nimic din ce e deja pe ecran nu se anunță", () => {
+    const { events } = run(INITIAL_CLOCK, () => MID, 100_000, 160_000);
+    expect(events).toEqual([]);
+  });
+
+  it("primul input pornește ceasul fără replică, iar schimbările de după încălzire se anunță", () => {
+    const at = (t: number): MCInput => (t < 130_000 ? MID : { ...MID, record: 93, leader: t < 160_000 ? LEAD : { id: "dev-2", name: "Ana", score: 95 } });
+    const { events } = run(INITIAL_CLOCK, at, 100_000, 170_000);
+    expect(events.map(([, e]) => e)).toEqual(["record", "leader"]);
+    expect(events[0][0]).toBeGreaterThanOrEqual(131_500); // recordul se așază 1,5 s
+    expect(events[1][0]).toBe(160_000);
+  });
+
+  it("/stage reîncărcat: datele sosesc în primele secunde (0 → 87, lider, melodie, hype) și nu se anunță", () => {
+    const EMPTY: MCInput = { ...IN, online: 0, avg: 0, max: 0, record: 0, hypeAt: 0, leader: null, song: null };
+    const at = (t: number): MCInput => {
+      const s = t - 100_000;
+      if (s < 2000) return EMPTY; // abonarea la realtime
+      if (s < 4000) return { ...EMPTY, online: 12, avg: 52, record: 52 };
+      if (s < 7000) return { ...MID, hypeAt: 104_000 }; // „SALA FACE MOSH!” la reîncărcare
+      return { ...MID, hypeAt: 104_000 };
+    };
+    const { events } = run(INITIAL_CLOCK, at, 100_000, 160_000);
+    expect(events).toEqual([]); // nici „cta” cu sala „goală” din prima secundă
+    // de ce e nevoie de încălzire: pornit doar din primul input (gol), ceasul ar fi anunțat recordul de 87
+    const firstOnly = { ...startClock(at(100_000), 100_000), warmUntil: -Infinity };
+    expect(run(firstOnly, at, 101_000, 160_000, -1).events.map(([, e]) => e)).toContain("record");
+  });
+
+  it("încălzirea ține WARMUP_MS; un hype adevărat după ea se anunță", () => {
+    expect(WARMUP_MS).toBeGreaterThanOrEqual(8000); // un ciclu întreg de semne de viață (5 s) + abonarea
+    const at = (t: number): MCInput => ({ ...MID, hypeAt: t >= 100_000 + WARMUP_MS + 5000 ? 200_000 : MID.hypeAt });
+    const { events } = run(INITIAL_CLOCK, at, 100_000, 130_000);
+    expect(events).toEqual([[100_000 + WARMUP_MS + 5000, "hype"]]);
+  });
+
+  it("reluat după o pauză (bătălia închisă, vitrina gata): pornește din nou de la starea de atunci", () => {
+    // /stage vorbește; apoi e în pauză (bătălia pe B) cât recordul urcă la 93 și începe altă melodie
+    let { clock } = run(INITIAL_CLOCK, () => MID, 100_000, 140_000);
+    clock = markSpoke(clock, "song", MID, 139_000);
+    const after: MCInput = { ...MID, record: 93, song: { key: 8, title: "Alta" }, leader: { id: "dev-2", name: "Ana", score: 95 } };
+    const resumed = run(clock, () => after, 300_000, 360_000); // restart = primul tick după pauză
+    expect(resumed.events).toEqual([]);
+    expect(resumed.clock.lastSpokeAt).toBe(139_000); // ritmul (când a vorbit) rămâne
+    // fără repornire, ceasul vechi ar fi anunțat, cu minute întârziere, ce s-a întâmplat cât era în pauză
+    const stale = run(clock, () => after, 300_000, 360_000, -1);
+    expect(stale.events.map(([, e]) => e)).toContain("record");
+  });
+
+  it("egalitatea deja pe ecran la pornire nu se anunță; se rearmează când diferența crește", () => {
+    const pair = (a: number, b: number): MCInput => ({ ...IN, venue: "battle", online: 6, leader: { id: "A", name: "Masa 4", score: a }, runnerUp: { id: "B", name: "Juriul", score: b } });
+    const at = (t: number) => (t < 130_000 ? pair(60, 58) : t < 140_000 ? pair(66, 58) : pair(61, 59));
+    const { events } = run(INITIAL_CLOCK, at, 100_000, 150_000);
+    expect(events).toEqual([[140_000, "close"]]);
+  });
+
+  it("startClock: crew-ul din frunte și recordul bătăliei sunt „deja știute”; fără ceas comun cu /stage", () => {
+    const battle: MCInput = { ...IN, venue: "battle", online: 5, record: 60, leader: { id: "CREWAA", name: "Masa 4", score: 60 }, runnerUp: { id: "CREWBB", name: "Juriul", score: 40 } };
+    const c = startClock(battle, 1000);
+    expect(c).toMatchObject({ recordSeen: 60, lastAnnouncedRecord: 60, leaderId: "CREWAA", warmUntil: 1000 + WARMUP_MS });
+    // ceasul /stage (alt lider, alt record) nu e atins: fiecare instanță are ceasul ei
+    const stage = startClock(MID, 1000);
+    expect(stage.leaderId).toBe("dev-1");
+    expect(stage.recordSeen).toBe(87);
+  });
+});
+
+describe("cât cere crainicul de la AI (simularea tick-ului din StageMC)", () => {
+  // Aceeași ordine ca în components/StageMC.tsx: eveniment → replică → (poate) cerere de replici noi.
+  function evening(inputAt: (t: number) => MCInput, mode: MCMode, ms: number, opts: { approveEvery?: number; active?: (i: MCInput) => boolean } = {}) {
+    const active = opts.active ?? roomActive;
+    let clock = INITIAL_CLOCK;
+    let deck: DeckLine[] = [];
+    let log: Spoken[] = [];
+    let fetch = INITIAL_FETCH;
+    let calls = 0;
+    let shown = 0;
+    for (let now = 0; now < ms; now += 1000) {
+      const input = inputAt(now);
+      const d = tickClock(clock, input, now, now === 0);
+      clock = d.clock;
+      if (d.event && shouldSpeak(clock, d.event, now)) {
+        const r = pickLine(deck, d.event, valuesFrom(input), log.slice(-RECENT_N).map((l) => l.tpl), mode, now);
+        if (r) {
+          deck = r.deck;
+          log = [...log, r.spoken];
+          shown++;
+          clock = markSpoke(clock, d.event, input, now);
+        }
+      }
+      if (opts.approveEvery && now % opts.approveEvery === 0) {
+        for (const p of deck.filter((x) => x.status === "pending")) deck = setStatus(deck, p.id, "ok");
+      }
+      const need = needKinds(deck, input.venue, mode);
+      if (shouldFetch(fetch, { mode, active: active(input), visible: true, need }, now)) {
+        calls++;
+        // 2 replici noi pe tip, unice (fără locuri libere: se pot spune oricând)
+        deck = addAILines(deck, need.flatMap((k) => [1, 2].map((n) => ({ kind: k, tpl: `Replica ${k} ${calls} ${n}`, mood: "hype" as const }))), mode, now);
+        fetch = afterFetch({ ...fetch, inFlight: true }, { ok: true }, now);
+      }
+    }
+    return { calls, shown };
+  }
+
+  const HOUR = 3_600_000;
+  const STALE = { id: "dev-9", name: "Juriul", score: 77 };
+  const EMPTY_STAGE: MCInput = { ...IN, online: 0, avg: 0, max: 0, record: 77, leader: STALE };
+
+  it("/stage gol toată seara, cu un lider rămas din clasament: zero apeluri (înainte: ~60 pe oră)", () => {
+    expect(roomActive(EMPTY_STAGE)).toBe(false);
+    expect(evening(() => EMPTY_STAGE, "auto", HOUR).calls).toBe(0);
+    // regula veche (online > 0 sau lider) — exact ce a găsit reviewerul
+    const old = evening(() => EMPTY_STAGE, "auto", HOUR, { active: (i) => i.online > 0 || i.leader !== null }).calls;
+    expect(old).toBeGreaterThanOrEqual(50);
+  });
+
+  it("/crainic (sală simulată, mereu cel puțin un telefon) cere în continuare replici", () => {
+    const room = (t: number): MCInput => ({ ...IN, online: 1 + Math.round(12 + 12 * Math.sin(t / 23_000)), avg: 50, leader: STALE });
+    expect(roomActive(room(0))).toBe(true);
+    expect(evening(room, "auto", 10 * 60_000).calls).toBeGreaterThanOrEqual(1);
+  });
+
+  it("regie fără aprobări: o singură cerere, nu una la 30 s; cu aprobări, cere din nou când se golește", () => {
+    const busy = (): MCInput => ({ ...IN, online: 2, avg: 50, leader: STALE });
+    expect(evening(busy, "regie", 10 * 60_000).calls).toBe(1);
+    expect(evening(busy, "regie", 10 * 60_000, { approveEvery: 20_000 }).calls).toBeGreaterThan(1);
+  });
+});
+
 describe("deck (replicile AI pregătite dinainte)", () => {
   const ai = (kind: (typeof AI_KINDS)[number], tpl: string) => ({ kind, tpl, mood: "hype" as const });
 
@@ -473,7 +637,24 @@ describe("deck (replicile AI pregătite dinainte)", () => {
 
   it("needKinds: tipurile scenei cu mai puțin de 2 replici gata", () => {
     const deck = addAILines([], [ai("hype", "Sala arde la {avg}."), ai("hype", "Încă un val: {avg}."), ai("record", "Record nou de tot: {record}")], "auto", 1);
-    expect(needKinds(deck, "stage")).toEqual(["record", "leader", "song", "cta"]);
+    expect(needKinds(deck, "stage", "auto")).toEqual(["record", "leader", "song", "cta"]);
+  });
+
+  it("needKinds în regie: replicile care așteaptă aprobarea contează ca disponibile", () => {
+    const lines = [ai("hype", "Sala arde la {avg}."), ai("hype", "Încă un val: {avg}."), ai("record", "Record nou de tot: {record}"), ai("record", "Recordul serii: {record}.")];
+    const deck = addAILines([], lines, "regie", 1);
+    expect(needKinds(deck, "stage", "regie")).toEqual(["leader", "song", "cta"]);
+    // în auto, cele în așteptare nu se pot folosi: nu contează
+    expect(needKinds(deck, "stage", "auto")).toEqual(["hype", "record", "leader", "song", "cta"]);
+    // respinsă → nu mai contează; aprobată → contează; folosită → nu mai contează
+    expect(needKinds(setStatus(deck, deck[0].id, "rejected"), "stage", "regie")).toEqual(["hype", "leader", "song", "cta"]);
+    expect(needKinds(setStatus(deck, deck[0].id, "ok"), "stage", "regie")).toEqual(["leader", "song", "cta"]);
+    const used = deck.map((d, k) => (k === 0 ? { ...d, status: "used" as const } : d));
+    expect(needKinds(used, "stage", "regie")).toEqual(["hype", "leader", "song", "cta"]);
+    // primite în auto, neaprobate: în regie nu ies pe ecran, deci nu contează (operatorul primește altele de aprobat)
+    const fromAuto = addAILines([], [ai("leader", "{lider} conduce pitul."), ai("leader", "Lider nou: {lider}.")], "auto", 1);
+    expect(needKinds(fromAuto, "stage", "regie")).toContain("leader");
+    expect(needKinds(fromAuto, "stage", "auto")).not.toContain("leader");
   });
 
   it("care e mereu local", () => {

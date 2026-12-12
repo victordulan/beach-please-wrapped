@@ -9,6 +9,8 @@
 // ({online}, {avg}, {lider}...), completate local din datele reale. Numele nu pleacă niciodată la AI (Art. 9.5).
 // Cum nu scapă un nume sau o marcă: o majusculă în mijlocul propoziției respinge replica (QR e excepția), iar la
 // început de propoziție trece doar un cuvânt obișnuit din OPENERS (review 17:20: „Ca Messi…”, „Red Bull…”).
+// Cum nu anunță ce era deja pe ecran: fiecare instanță își pornește ceasul din starea sălii (startClock), la montare
+// și după fiecare pauză, și ascultă WARMUP_MS înainte de prima replică.
 import { cleanNickname } from "@/lib/nickname";
 
 export type MCVenue = "stage" | "battle";
@@ -41,6 +43,13 @@ export const CARE_AFTER_MS = 45_000;
 export const CARE_EVERY_MS = 120_000;
 export const CTA_QUIET_MS = 30_000;
 export const CTA_MAX_ONLINE = 3;
+/**
+ * După montare (bătălia pe B, /stage reîncărcat) sau după o pauză, crainicul doar ascultă atât: ecranul își reface
+ * datele (abonarea la realtime, apoi un ciclu întreg de semne de viață ale telefoanelor, la 5 s), iar recordul,
+ * liderul și melodia care apar acum sunt starea sălii, nu o știre. Mai lung decât MIN_GAP_MS: două instanțe nu
+ * vorbesc una după alta la schimbare.
+ */
+export const WARMUP_MS = 10_000;
 export const MAX_LINE = 72;
 /** Un apel la /api/mc cel mult o dată la 30 s pe proiector (~2/min), plus butonul din panou. */
 export const FETCH_EVERY_MS = 30_000;
@@ -77,6 +86,8 @@ export type MCClock = {
   hotSince: number | null;
   lastCareAt: number;
   closeArmed: boolean;
+  /** Până atunci ceasul doar preia starea sălii, fără replici (vezi startClock). */
+  warmUntil: number;
 };
 export const INITIAL_CLOCK: MCClock = {
   lastSpokeAt: -Infinity,
@@ -89,10 +100,52 @@ export const INITIAL_CLOCK: MCClock = {
   hotSince: null,
   lastCareAt: -Infinity,
   closeArmed: true,
+  warmUntil: -Infinity,
 };
+
+/** Starea de acum a sălii, luată ca deja știută: recordul, liderul, melodia, hype-ul și egalitatea nu se mai anunță. */
+function absorb(c: MCClock, i: MCInput, now: number): MCClock {
+  const gap = i.leader && i.runnerUp ? Math.abs(i.leader.score - i.runnerUp.score) : null;
+  return {
+    ...c,
+    lastAnnouncedRecord: i.record,
+    recordSeen: i.record,
+    recordAt: now,
+    leaderId: i.leader?.id ?? null,
+    songKey: i.song?.key ?? null,
+    hypeAt: i.hypeAt,
+    hotSince: i.avg >= CARE_AVG ? (c.hotSince ?? now) : null,
+    closeArmed: gap === null || gap > CLOSE_MAX_GAP,
+  };
+}
+
+/**
+ * Primul tick activ al unei instanțe (montare, reîncărcare, revenire după o pauză): ceasul pornește din starea de
+ * acum, fără replică, și o ține așa WARMUP_MS. Din ceasul vechi păstrează doar ritmul (când a vorbit ultima dată,
+ * când a dat ultimul mesaj de siguranță).
+ *
+ * Ceasul e al instanței, nu al modulului: /stage și bătălia pun lucruri diferite în aceleași câmpuri (liderul e un
+ * telefon, respectiv un crew; recordul e al sălii, respectiv al celui mai bun crew). Un ceas comun ar vedea la
+ * fiecare B un „lider nou” și un record mai mic (= reset), deci exact anunțurile false pe care le evităm.
+ */
+export function startClock(i: MCInput, now: number, prev: MCClock = INITIAL_CLOCK): MCClock {
+  return { ...absorb({ ...prev, hotSince: null }, i, now), warmUntil: now + WARMUP_MS };
+}
+
+/** Un tick al crainicului. `restart` = primul tick activ după montare sau după o pauză (vezi startClock). */
+export function tickClock(c: MCClock, i: MCInput, now: number, restart: boolean): { clock: MCClock; event: MCKind | null } {
+  return restart ? { clock: startClock(i, now, c), event: null } : detectEvent(c, i, now);
+}
+
+/**
+ * Replici noi de la AI se cer doar cu telefoane în pit. Un lider rămas în clasament pe un /stage gol nu e un motiv:
+ * altfel, cu sala goală toată seara, invitațiile ar consuma replici AI și ar cere altele (~60 de apeluri pe oră).
+ */
+export const roomActive = (i: Pick<MCInput, "online">): boolean => i.online > 0;
 
 /** Actualizează urmăritorii la fiecare tick și întoarce evenimentul cu prioritatea cea mai mare. */
 export function detectEvent(c: MCClock, i: MCInput, now: number): { clock: MCClock; event: MCKind | null } {
+  if (now < c.warmUntil) return { clock: absorb(c, i, now), event: null };
   const next: MCClock = { ...c };
   const fired = new Set<MCKind>();
 
@@ -411,8 +464,14 @@ export function setStatus(deck: DeckLine[], id: string, s: "ok" | "rejected"): D
   return deck.map((d) => (d.id === id ? { ...d, status: s, approved: s === "ok" } : d));
 }
 
-export function needKinds(deck: DeckLine[], venue: MCVenue): AIKind[] {
-  return VENUE_KINDS[venue].filter((k) => deck.filter((d) => d.kind === k && d.status === "ok").length < DECK_LOW);
+/**
+ * Tipurile scenei cu mai puțin de DECK_LOW replici gata. În regie contează și cele care așteaptă aprobarea: altfel,
+ * cât operatorul nu apucă să aprobe, am cere alte replici la fiecare 30 s. Cele primite în auto și neaprobate nu ies
+ * pe ecran în regie, deci acolo nu contează (operatorul primește altele de aprobat).
+ */
+export function needKinds(deck: DeckLine[], venue: MCVenue, mode: MCMode): AIKind[] {
+  const ready = (d: DeckLine) => (mode === "regie" ? d.status === "pending" || (d.status === "ok" && d.approved === true) : d.status === "ok");
+  return VENUE_KINDS[venue].filter((k) => deck.filter((d) => d.kind === k && ready(d)).length < DECK_LOW);
 }
 
 export type Spoken = { text: string; tpl: string; kind: MCKind; source: "ai" | "local"; approved: boolean; at: number };
