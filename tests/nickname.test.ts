@@ -21,4 +21,18 @@ describe("cleanNickname", () => {
     expect(cleanNickname("   ")).toBe("Anonim");
     expect(cleanNickname("a".repeat(40))).toHaveLength(16);
   });
+  it("prinde compusele lipite și variantele decorate (QR public → proiector)", () => {
+    for (const bad of ["dickhead", "cocksucker", "pornhub", "rapist", "nazi4life", "muiepsd", "xXpulaXx", "d i c k", "p u l a", "pulamea"])
+      expect(cleanNickname(bad), bad).toBe("Anonim");
+  });
+  it("prinde și cu spații, cifre sau simboluri între litere", () => {
+    for (const bad of ["d.i.c.k", "p_u_l_a", "d1ck head", "Dick-Head", "c0ck sucker", "porn hub", "r@pist", "XxRapistxX"])
+      expect(cleanNickname(bad), bad).toBe("Anonim");
+  });
+  it("cuvintele nevinovate trec în continuare (inclusiv therapist ≠ rapist)", () => {
+    for (const ok of ["grape", "cocktail", "Dickens", "Scunthorpe", "future", "Hancock", "therapist", "Therapists", "xXtherapistXx"])
+      expect(cleanNickname(ok), ok).toBe(ok);
+  });
+  it("„the rapist” (cu spațiu) e tot blocat, chiar dacă lipit dă „therapist”", () =>
+    expect(cleanNickname("the rapist")).toBe("Anonim"));
 });

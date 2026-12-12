@@ -105,6 +105,7 @@ export function detectFaces(detector: FaceDetector, img: ImageBitmap, tiles = tr
 /**
  * Decodează poza. Cu `resizeWidth`, browserul o micșorează la decodare (12 MP → ~1 MP), deci memorie
  * și timp mult mai mici; unde opțiunea nu e suportată, e ignorată și primim poza întreagă.
+ * Dacă browserul respinge opțiunile (Safari), reîncercăm fără ele: poza întreagă, o micșorează apelantul.
  */
 export async function decode(file: File, resizeWidth?: number): Promise<ImageBitmap | null> {
   try {
@@ -113,7 +114,11 @@ export async function decode(file: File, resizeWidth?: number): Promise<ImageBit
       resizeWidth ? { imageOrientation: "from-image", resizeWidth, resizeQuality: "high" } : { imageOrientation: "from-image" },
     );
   } catch {
-    return null;
+    try {
+      return await createImageBitmap(file);
+    } catch {
+      return null;
+    }
   }
 }
 

@@ -13,5 +13,5 @@ export const realDeps: PipelineDeps = {
   matchMedia,
   buildWrappedStats,
   computeSignals,
-  analyzeVideoMosh: (m) => analyzeVideoMosh(m, guessSongAt),
+  analyzeVideoMosh: (m, signal) => analyzeVideoMosh(m, guessSongAt, signal),
 };
