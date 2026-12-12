@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import Qr from "@/components/Qr";
-import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
-import { HEAT } from "@/lib/brand";
+import { AftrLogo } from "@/components/brand/Logo";
+import { CrewPicker } from "@/components/mosh/CrewPicker";
+import { HeatGauge, heatStep, scoreInk } from "@/components/mosh/HeatGauge";
+import { SensorError, type SensorErrorKind } from "@/components/mosh/SensorError";
+import { displayFont, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
@@ -19,7 +22,6 @@ import {
   sessionStats,
   shouldBuzz,
   startSession,
-  statsLine,
   tickSession,
 } from "@/lib/mosh/session";
 import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
@@ -30,7 +32,7 @@ import { myCrews } from "@/lib/crew";
 import type { CrewTag, NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
-type ErrorKind = "denied" | "no-sensor" | null;
+type ErrorKind = SensorErrorKind | null;
 type Best = MoshBest; // recordul afișat sub „Cel mai mare mosh al tău” și pe cardul de share
 /** Rezultatul sesiunii abia încheiate (QA: după o sesiune de 0, titlul „Cel mai mare” nu mai arată 0). */
 type SessionResult = { score: number; stats: MoshSessionStats; newRecord: boolean };
@@ -58,6 +60,7 @@ export default function MoshPage() {
   const [score, setScore] = useState(0);
   const [g, setG] = useState(0);
   const [best, setBest] = useState<Best | null>(null);
+  const [saved, setSaved] = useState(0); // recordul de pe telefonul ăsta, marcat pe scală înainte de pit
   const [result, setResult] = useState<SessionResult | null>(null);
   const [pocket, setPocket] = useState(false);
   const [elapsed, setElapsed] = useState(0); // ms în pit, afișat în buzunar (1 Hz)
@@ -130,8 +133,9 @@ export default function MoshPage() {
     setNickname(localStorage.getItem("bpw.nickname") ?? ""); // eslint-disable-line react-hooks/set-state-in-effect
     const mine = myCrews();
     setCrews(mine);
-    const saved = localStorage.getItem("bpw.moshCrew") ?? "";
-    setTeam(mine.some((c) => c.code === saved) ? saved : "");
+    const savedCrew = localStorage.getItem("bpw.moshCrew") ?? "";
+    setTeam(mine.some((c) => c.code === savedCrew) ? savedCrew : "");
+    setSaved(bestMoshPeak()?.score ?? 0);
     return onNowPlaying((p) => {
       songRef.current = p;
       setSong(p);
@@ -257,7 +261,11 @@ export default function MoshPage() {
     if (starting.current) return;
     starting.current = true;
     setError(null);
-    localStorage.setItem("bpw.nickname", nickname.trim());
+    try {
+      localStorage.setItem("bpw.nickname", nickname.trim());
+    } catch {
+      /* Safari privat / stocare plină: intrăm în pit și fără să ținem minte numele */
+    }
     const DME = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } })
       .DeviceMotionEvent;
     if (!DME) {
@@ -374,11 +382,12 @@ export default function MoshPage() {
 
   useEffect(() => () => stopAll(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // scala de căldură AFTR (rece → maxim), aceeași ca pe /stage și în story
-  const heat = HEAT[Math.min(HEAT.length - 1, Math.floor((score / 100) * HEAT.length))];
+  // scala de căldură AFTR (rece → maxim), aceeași ca pe /stage și în story: lumina din margini și LED-urile
+  const heat = heatStep(score);
   const displayNum = displayFont(62);
   // scorul e singurul lucru care se schimbă pe ecran: tranziție scurtă, cu easing-ul comun
   const scoreEase = "var(--dur-press) var(--ease)";
+  const crewName = crews.find((c) => c.code === team)?.name ?? null;
 
   if (phase === "pit" && pocket) {
     // OLED: negru pur = pixeli stinși. Doar o cifră mică, palidă, și timpul; restul ecranului e zona de ieșire.
@@ -463,58 +472,70 @@ export default function MoshPage() {
 
   if (phase === "pit") {
     return (
-      <Screen className="flex flex-col items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {/* lumina din margini crește cu scorul (doar opacitate/umbră, fără mișcare de fundal) */}
+      <Screen className="flex flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {/* lumina din margini crește cu scorul (doar umbră, fără mișcare de fundal) */}
         <div
           aria-hidden
           className="pointer-events-none fixed inset-0"
-          style={{ boxShadow: `inset 0 0 ${24 + score * 2.2}px ${heat}`, transition: `box-shadow ${scoreEase}` }}
+          style={{ boxShadow: `inset 0 0 ${20 + score * 1.6}px ${heat}`, transition: `box-shadow ${scoreEase}` }}
         />
-        <div className="flex w-full items-center justify-between">
-          <Eyebrow accent>Mosh Mode</Eyebrow>
-          {link !== "offline" ? (
-            <span className="edge inline-flex h-8 items-center gap-2 rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/80 uppercase">
-              <span aria-hidden className={`h-2 w-2 rounded-full ${link === "live" ? "bg-[#73F94C]" : "bg-white/50"}`} />{" "}
-              {link === "live" ? "live pe ecranul mare" : "se conectează…"}
-            </span>
-          ) : (
-            <span className="edge inline-flex h-8 items-center gap-2 rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/65 uppercase">
-              <span aria-hidden className="h-2 w-2 rounded-full bg-[#FD7FD2]" /> fără ecranul mare
-            </span>
-          )}
+        <div className="flex min-h-11 items-center justify-between gap-4 text-[15px] font-semibold">
+          <p className="flex items-center gap-2 text-white/65">
+            <span
+              aria-hidden
+              className={`h-2.5 w-2.5 rounded-full ${link === "live" ? "bg-[#73F94C]" : link === "offline" ? "bg-[#FD7FD2]" : "bg-white/50"}`}
+            />
+            {link === "live" ? "Live pe ecranul mare" : link === "offline" ? "Fără ecranul mare" : "Se conectează…"}
+          </p>
+          {crewName && <p className="min-w-0 truncate text-white/48">Pentru {crewName}</p>}
         </div>
-        <div className="w-full text-center">
-          <div
-            aria-live="off"
-            className="text-[44vw] leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
-            style={{ ...displayNum, color: heat, textShadow: score >= 85 ? `0 0 40px ${heat}` : "none", transition: `color ${scoreEase}` }}
-          >
-            {score}
-          </div>
-          <p className="mt-4 text-[17px] text-white/65 tabular-nums">vârf {g.toFixed(1).replace(".", ",")} g</p>
+
+        <div className="flex flex-1 flex-col justify-center py-4">
+          <HeatGauge value={score} className="-mx-3">
+            <span
+              aria-live="off"
+              className="block leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
+              style={{
+                ...displayNum,
+                fontSize: "46cqw",
+                color: scoreInk(score),
+                textShadow: score >= 85 ? `0 0 40px ${heat}` : "none",
+                transition: `color ${scoreEase}`,
+              }}
+            >
+              {score}
+            </span>
+            <span className="mt-[6cqw] text-[17px] font-semibold text-white/65 tabular-nums">
+              vârf {g.toFixed(1).replace(".", ",")} g
+            </span>
+          </HeatGauge>
           {song && (
-            <p className="edge mx-auto mt-8 flex max-w-full items-center gap-2 rounded-[20px] bg-white/[0.06] px-4 py-3 text-left text-[15px]">
-              <span aria-hidden className="text-[#FD7FD2]">
-                ♪
+            <p className="mt-6 text-center">
+              <span className="block truncate text-[20px] font-semibold tracking-[-0.01em]">
+                <span aria-hidden className="mr-2 text-[#FD7FD2]">
+                  ♪
+                </span>
+                {song.title}
               </span>
-              <span className="truncate font-semibold">{song.title}</span>
-              <span className="truncate text-white/65">· {song.artist}</span>
+              <span className="mt-0.5 block truncate text-[15px] text-white/65">{song.artist}</span>
             </p>
           )}
           {gapNote && (
-            <p role="status" className="mx-auto mt-4 max-w-[34ch] text-[13px] leading-snug text-pretty text-white/48">
+            <p role="status" className="mx-auto mt-4 max-w-[34ch] text-center text-[13px] leading-snug text-pretty text-white/48">
               {gapNote}
             </p>
           )}
         </div>
-        <div className="w-full space-y-2">
+
+        <div className="space-y-1">
           <button
             type="button"
             onClick={enterPocket}
-            className="press h-12 w-full rounded-full text-[15px] font-bold text-white/65 underline underline-offset-4"
+            className="press h-12 w-full rounded-full text-[15px] font-bold text-white/65 underline decoration-white/30 underline-offset-4"
           >
             Pune-l în buzunar
           </button>
+          {/* fără lime aici: lime e capătul scalei HEAT, iar ochiul trebuie să rămână pe scor */}
           <SecondaryButton onClick={leavePit} className="material h-16">
             Ies din pit
           </SecondaryButton>
@@ -523,147 +544,179 @@ export default function MoshPage() {
     );
   }
 
-  return (
-    <Screen className="flex flex-col justify-center gap-6 px-5 py-[max(2rem,env(safe-area-inset-top))]">
-      <div className="space-y-3">
-        <Eyebrow accent>Moshpit Meter</Eyebrow>
-        <Title>
-          Mosh
-          <br />
-          <span className="text-[#EE43DF]">Mode</span>
-        </Title>
-      </div>
+  const header = (
+    <header className="flex items-center justify-between gap-4">
+      <Link href="/" aria-label="Înapoi la început" className="press -m-2 rounded-xl p-2">
+        <AftrLogo height={30} />
+      </Link>
+      <p className="text-[13px] font-semibold text-white/48">
+        {FESTIVAL_BRAND.name} {FESTIVAL_BRAND.edition}
+      </p>
+    </header>
+  );
+  const sensorError = error && <SensorError kind={error} />;
 
-      {phase === "done" && result && (
-        <div className="rise depth rounded-[20px] bg-[#0B1B45] p-5">
-          {best && best.score > 0 ? (
-            <>
-              <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
-              <p
-                className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
-                style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
-              >
-                {best.score}
-              </p>
-              <p className="mt-2 text-[15px] text-white/65 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
+  if (phase === "done" && result) {
+    const hasRecord = !!best && best.score > 0;
+    const big = hasRecord && best ? best.score : result.score;
+    const st = result.stats;
+    const min = Math.round(st.measuredMs / 60_000);
+    const longest = Math.round(st.longestMoshMs / 1000);
+    const gaps = gapLine(st);
+    const rows: [string, string][] = [
+      ["Scor", String(result.score)],
+      ["Timp măsurat", min < 1 ? "sub 1 min" : `${min} min`],
+      ...(longest > 0 ? [["Cel mai lung mosh", `${longest} s`] as [string, string]] : []),
+      ["Valuri", String(st.waves)],
+    ];
+    return (
+      <Screen className="flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {header}
+        <Title className="rise">
+          {result.newRecord ? "Record nou" : hasRecord ? "Recordul tău" : "N-am prins mișcare"}
+        </Title>
+
+        <HeatGauge value={big} className="rise -mx-1" label={`${big} din 100`}>
+          <span
+            className="block leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
+            style={{ ...displayNum, fontSize: "40cqw", color: scoreInk(big) }}
+          >
+            {big}
+          </span>
+          {hasRecord && best ? (
+            <span className="mt-[5cqw] max-w-[70cqw] text-[15px] leading-snug text-white/65 tabular-nums">
+              vârf {best.peakG.toFixed(1).replace(".", ",")} g
               {best.song && (
-                <p className="mt-3 text-[15px] text-white/65">
-                  la ♪ <b className="font-semibold text-white">{best.song.title}</b> · {best.song.artist}
-                </p>
+                <span className="block truncate">
+                  la <b className="font-semibold text-white">{best.song.title}</b>, {best.song.artist}
+                </span>
               )}
-            </>
+            </span>
           ) : (
-            <>
-              <Eyebrow>Sesiunea asta</Eyebrow>
-              <p
-                className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
-                style={{ ...displayNum, color: HEAT[0] }}
-              >
-                {result.score}
-              </p>
-            </>
+            <span className="mt-[5cqw] max-w-[60cqw] text-[15px] leading-snug text-pretty text-white/65">
+              Ține telefonul în mână și sari.
+            </span>
           )}
-          <div className="mt-4 space-y-1 border-t border-white/[0.09] pt-3 text-[13px] leading-snug text-white/65 tabular-nums">
-            {best && best.score > 0 && (
-              <p>
-                <b className="font-semibold text-white">Sesiunea asta: {result.score}</b>
-                {result.newRecord && " · record nou"}
-              </p>
-            )}
-            <p>{statsLine(result.stats)}</p>
-            {gapLine(result.stats) && <p className="text-white/48">{gapLine(result.stats)}</p>}
-          </div>
-          {best && best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
-          {best && best.score > 0 && (
+        </HeatGauge>
+
+        <section className="edge rounded-[20px] bg-white/[0.03] px-4">
+          <h2 className="label pt-4 pb-1">Sesiunea asta</h2>
+          <dl>
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex min-h-12 items-center justify-between gap-4 [&+&]:border-t [&+&]:border-white/[0.09]">
+                <dt className="text-[15px] text-white/65">{k}</dt>
+                <dd className="text-[17px] font-semibold tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {gaps && <p className="border-t border-white/[0.09] py-3 text-[13px] leading-snug text-white/48">{gaps}</p>}
+        </section>
+
+        <div className="space-y-3">
+          {sensorError}
+          {hasRecord ? (
             <>
-              <SecondaryButton onClick={onShareScore} disabled={!cardFiles} aria-busy={!cardFiles} className="mt-4">
+              <PrimaryButton onClick={onShareScore} disabled={!cardFiles} aria-busy={!cardFiles}>
                 Distribuie scorul
-              </SecondaryButton>
+              </PrimaryButton>
               {shareNote?.of === best && (
-                <p role="status" className="mt-3 text-center text-[13px] text-white/65">
+                <p role="status" className="text-center text-[13px] text-white/65">
                   {shareNote.text}
                 </p>
               )}
+              <SecondaryButton onClick={enterPit}>Încă o dată</SecondaryButton>
             </>
+          ) : (
+            <PrimaryButton onClick={enterPit}>Încă o dată</PrimaryButton>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setPhase("intro");
+            }}
+            className="press flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-white/65 underline decoration-white/30 underline-offset-4"
+          >
+            {crews.length ? "Schimbă numele sau crew-ul" : "Schimbă numele"}
+          </button>
+          {hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
         </div>
-      )}
+      </Screen>
+    );
+  }
+
+  // Înainte de pit: instrumentul e eroul. Scala întreagă, de la rece la maxim, cu recordul tău marcat pe ea.
+  const record = best?.score ?? saved;
+  return (
+    <Screen className="flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      {header}
+      <Title>Cât de tare sari?</Title>
+
+      <HeatGauge
+        value={null}
+        marker={record || null}
+        ticks
+        intro
+        className="-mx-1"
+        label={record ? `Scala de la 0 la 100. Recordul tău: ${record}.` : "Scala de la 0 la 100."}
+      >
+        {record ? (
+          <>
+            <span
+              className="block leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
+              style={{ ...displayNum, fontSize: "26cqw", color: scoreInk(record) }}
+            >
+              {record}
+            </span>
+            <span className="mt-[3cqw] text-[15px] font-semibold text-white/65">recordul tău</span>
+          </>
+        ) : (
+          <span className="max-w-[44cqw] text-[15px] leading-snug font-semibold text-pretty text-white/65">
+            Scorul tău apare aici, live
+          </span>
+        )}
+      </HeatGauge>
 
       <div className="space-y-2">
         <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
-          Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.
+          Ține telefonul în mână, cu ecranul aprins, și sari. Peste 50 e mosh, peste 70 e un val. Scorul tău apare live
+          pe ecranul mare.
         </p>
         <p className="text-[15px] leading-[1.4] text-pretty text-white/48">
           Merge și cu telefonul în buzunar: ecranul rămâne aprins, noi măsurăm.
         </p>
       </div>
 
-      <div className="space-y-3">
-        <input
-          value={nickname}
-          onChange={(e) => setNickname(e.target.value)}
-          placeholder="Nickname (apare pe ecranul mare)"
-          aria-label="Nickname"
-          maxLength={16}
-          autoCorrect="off"
-          enterKeyHint="go"
-          className="field"
-        />
+      <div className="space-y-4">
+        <label className="block">
+          <span className="label mb-2 block">Numele tău pe ecranul mare</span>
+          <input
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="Anonim"
+            maxLength={16}
+            autoCorrect="off"
+            enterKeyHint="go"
+            className="field"
+          />
+        </label>
         {crews.length > 0 && (
-          <fieldset>
-            <legend className="mb-2 text-[15px] text-white/65">Pentru cine sari</legend>
-            <div className="flex flex-wrap gap-2">
-              {[{ code: "", name: "Doar pentru mine" }, ...crews].map((c) => (
-                <button
-                  key={c.code || "solo"}
-                  type="button"
-                  aria-pressed={team === c.code}
-                  onClick={() => {
-                    setTeam(c.code);
-                    localStorage.setItem("bpw.moshCrew", c.code);
-                  }}
-                  className={`press min-h-11 rounded-full px-4 text-[15px] font-semibold ${
-                    team === c.code ? "bg-white text-[#001030]" : "edge text-white/80"
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <CrewPicker
+            crews={crews}
+            value={team}
+            onChange={(code) => {
+              setTeam(code);
+              try {
+                localStorage.setItem("bpw.moshCrew", code);
+              } catch {
+                /* Safari privat / stocare plină: alegerea ține cât e deschisă pagina */
+              }
+            }}
+          />
         )}
-        <PrimaryButton onClick={enterPit}>{phase === "done" ? "Încă o dată" : "Intru în pit"}</PrimaryButton>
+        {sensorError}
+        <PrimaryButton onClick={enterPit}>Intru în pit</PrimaryButton>
       </div>
-
-      {error === "denied" && (
-        <div role="alert" className="rise edge rounded-[20px] bg-[#0B1B45] p-4">
-          <div className="flex gap-3">
-            <ErrorDot />
-            <div>
-              <p className="text-[17px] font-semibold tracking-[-0.01em]">N-avem acces la senzorul de mișcare.</p>
-              <p className="mt-1 text-[15px] leading-snug text-white/65">
-                Pe iPhone: Setări → Apps → Safari → activează „Motion &amp; Orientation Access”, apoi reîncarcă pagina și
-                apasă din nou.
-              </p>
-              {/* Safari pe desktop ajunge tot aici (are requestPermission, dar nu are senzor) */}
-              <p className="mt-3 mb-3 text-[15px] text-white/65">Sau deschide pe telefon:</p>
-            </div>
-          </div>
-          <Qr path="/mosh" size={180} />
-        </div>
-      )}
-      {error === "no-sensor" && (
-        <div role="alert" className="rise edge rounded-[20px] bg-[#0B1B45] p-4">
-          <div className="flex gap-3">
-            <ErrorDot />
-            <div>
-              <p className="text-[17px] font-semibold tracking-[-0.01em]">Dispozitivul ăsta nu are senzor de mișcare.</p>
-              <p className="mt-1 mb-3 text-[15px] text-white/65">Deschide pe telefon:</p>
-            </div>
-          </div>
-          <Qr path="/mosh" size={180} />
-        </div>
-      )}
     </Screen>
   );
 }
