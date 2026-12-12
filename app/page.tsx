@@ -63,6 +63,13 @@ export default function Home() {
         >
           Vezi un Wrapped demo
         </Link>
+
+        <Link
+          href="/crew"
+          className="press flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65 underline decoration-white/30 underline-offset-4"
+        >
+          Crew-ul tău
+        </Link>
       </nav>
     </Screen>
   );

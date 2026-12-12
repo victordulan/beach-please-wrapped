@@ -1,0 +1,187 @@
+{
+ "_note": "Date fictive pentru demo (Art. 9.5): poreclele nu sunt oameni reali. Seturile sunt slotId-uri din data/bp2026-timetable.json.",
+ "code": "DEMO42",
+ "name": "Gașca de la gard",
+ "members": [
+  {
+   "nickname": "Ana",
+   "updatedAt": "2026-07-13T11:20:00+03:00",
+   "payload": {
+    "v": 1,
+    "sets": [
+     {
+      "slotId": "d1-essence-2135",
+      "minutes": 35
+     },
+     {
+      "slotId": "d2-main-1930",
+      "minutes": 40
+     },
+     {
+      "slotId": "d2-main-2320",
+      "minutes": 47
+     },
+     {
+      "slotId": "d3-main-2225",
+      "minutes": 50
+     },
+     {
+      "slotId": "d3-main-2335",
+      "minutes": 46
+     },
+     {
+      "slotId": "d3-main-0100",
+      "minutes": 70
+     },
+     {
+      "slotId": "d4-main-2205",
+      "minutes": 45
+     },
+     {
+      "slotId": "d4-main-2325",
+      "minutes": 51
+     },
+     {
+      "slotId": "d4-main-0120",
+      "minutes": 60
+     },
+     {
+      "slotId": "d5-essence-2220",
+      "minutes": 40
+     },
+     {
+      "slotId": "d5-main-2305",
+      "minutes": 58
+     }
+    ],
+    "topMosh": 72,
+    "daysPresent": 5,
+    "latestShot": "03:05",
+    "persona": "front_row_warrior"
+   }
+  },
+  {
+   "nickname": "Mihai",
+   "updatedAt": "2026-07-13T12:05:00+03:00",
+   "payload": {
+    "v": 1,
+    "sets": [
+     {
+      "slotId": "d2-nibiru-2220",
+      "minutes": 50
+     },
+     {
+      "slotId": "d3-main-2015",
+      "minutes": 45
+     },
+     {
+      "slotId": "d3-main-2225",
+      "minutes": 55
+     },
+     {
+      "slotId": "d3-main-0100",
+      "minutes": 60
+     },
+     {
+      "slotId": "d4-main-2105",
+      "minutes": 35
+     },
+     {
+      "slotId": "d4-main-2325",
+      "minutes": 40
+     },
+     {
+      "slotId": "d4-main-0120",
+      "minutes": 67
+     },
+     {
+      "slotId": "d5-main-0105",
+      "minutes": 55
+     },
+     {
+      "slotId": "d5-main-0235",
+      "minutes": 40
+     }
+    ],
+    "topMosh": 81,
+    "daysPresent": 4,
+    "latestShot": "02:40",
+    "persona": "headliner_hunter"
+   }
+  },
+  {
+   "nickname": "Ioana",
+   "updatedAt": "2026-07-13T14:40:00+03:00",
+   "payload": {
+    "v": 1,
+    "sets": [
+     {
+      "slotId": "d1-essence-2220",
+      "minutes": 35
+     },
+     {
+      "slotId": "d3-main-2335",
+      "minutes": 30
+     },
+     {
+      "slotId": "d3-main-0100",
+      "minutes": 50
+     },
+     {
+      "slotId": "d3-essence-0310",
+      "minutes": 40
+     },
+     {
+      "slotId": "d3-main-0445",
+      "minutes": 50
+     },
+     {
+      "slotId": "d5-main-2130",
+      "minutes": 45
+     },
+     {
+      "slotId": "d5-nibiru-0425",
+      "minutes": 45
+     }
+    ],
+    "topMosh": null,
+    "daysPresent": 3,
+    "latestShot": "05:20",
+    "persona": "night_shift"
+   }
+  },
+  {
+   "nickname": "Vlad",
+   "updatedAt": "2026-07-13T16:10:00+03:00",
+   "payload": {
+    "v": 1,
+    "sets": [
+     {
+      "slotId": "d2-main-2320",
+      "minutes": 40
+     },
+     {
+      "slotId": "d2-nibiru-2330",
+      "minutes": 60
+     },
+     {
+      "slotId": "d3-main-0100",
+      "minutes": 70
+     },
+     {
+      "slotId": "d4-nibiru-0040",
+      "minutes": 50
+     },
+     {
+      "slotId": "d4-main-0120",
+      "minutes": 30
+     }
+    ],
+    "topMosh": 97,
+    "daysPresent": 2,
+    "latestShot": "01:55",
+    "persona": "squad_captain"
+   }
+  }
+ ]
+}

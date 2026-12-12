@@ -9,6 +9,7 @@ import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, Secondar
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
+import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
 import { preloadFaceDetector } from "@/lib/media/signals";
@@ -33,6 +34,9 @@ const StoryScreen = dynamic(loadStoryScreen, {
 });
 const loadEvents = () => import("@/lib/events");
 const track = (type: EventType, ref?: string) => void loadEvents().then((e) => e.track(type, ref), () => undefined);
+// Crew (lib/crewApi trage tot supabase-js): la cerere. Salvează payload-ul local și intră în fundal în crew-uri.
+const crewAfterWrapped = (...a: Parameters<typeof CrewAfterWrapped>) =>
+  void import("@/lib/crewApi").then((c) => c.crewAfterWrapped(...a), () => undefined);
 
 type Phase = "pick" | "processing" | "confirm" | "generating" | "story";
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
@@ -98,6 +102,7 @@ export default function WrappedPage() {
       ai = await Promise.race([req, new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
     }
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
+    crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
       buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
         festivalName: DEMO.festivalName,
@@ -189,6 +194,7 @@ export default function WrappedPage() {
         onStatus: setStatus,
       });
       setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
+      crewAfterWrapped(out.stats, out.persona); // Crew: payload local + intrare în fundal
       setSlides(out.slides);
       track("wrapped_generated");
       setTiming((t) => ({ files: t?.files ?? 0, processMs: t?.processMs, generateMs: performance.now() - tg }));

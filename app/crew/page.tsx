@@ -1,0 +1,159 @@
+"use client";
+
+// „Crew-ul tău”: creezi un crew (nume opțional) sau intri cu un cod; lista crew-urilor tale (localStorage bpw.crews);
+// link spre crew-ul demo. Acordul se dă abia pe /crew/CODE, pe ecranul de intrare.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AftrLogo } from "@/components/brand/Logo";
+import { BottomBar, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
+import { DEMO_CREW_CODE, isCrewCode, myCrews, normalizeCrewCode } from "@/lib/crew";
+import { createCrew } from "@/lib/crewApi";
+
+export default function CrewHome() {
+  const router = useRouter();
+  const [crews, setCrews] = useState<{ code: string; name: string }[]>([]);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<"" | "not_ready" | "error">("");
+
+  useEffect(() => setCrews(myCrews()), []); // eslint-disable-line react-hooks/set-state-in-effect
+
+  function openCode() {
+    const c = normalizeCrewCode(code);
+    if (!isCrewCode(c)) {
+      haptic("error");
+      setCodeError(true);
+      return;
+    }
+    haptic();
+    router.push(`/crew/${c}`);
+  }
+
+  async function create() {
+    if (busy) return;
+    haptic();
+    setBusy(true);
+    setStatus("");
+    const r = await createCrew(name);
+    if (r.status === "ok") {
+      router.push(`/crew/${r.data}`);
+      return; // rămâne „busy” până se schimbă pagina
+    }
+    setBusy(false);
+    haptic("error");
+    setStatus(r.status === "not_ready" ? "not_ready" : "error");
+  }
+
+  return (
+    <Screen className="flex flex-col gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(8rem+env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-4">
+        <Link href="/" aria-label="Acasă" className="press -m-1 p-1">
+          <AftrLogo height={32} />
+        </Link>
+      </header>
+
+      <div className="space-y-4">
+        <Eyebrow accent>Crew</Eyebrow>
+        <Title>Crew-ul tău</Title>
+        <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+          Vezi cu cine ai stat cel mai mult la festival. Fără cont: doar o poreclă și seturile la care ați fost.
+        </p>
+      </div>
+
+      {crews.length > 0 && (
+        <section className="space-y-3">
+          <Eyebrow>Crew-urile tale</Eyebrow>
+          <nav className="edge rounded-[20px] bg-[#0B1B45] px-4 py-1">
+            {crews.map((c) => (
+              <Link
+                key={c.code}
+                href={`/crew/${c.code}`}
+                className="press flex min-h-14 items-center gap-3 px-1 [&+&]:border-t [&+&]:border-white/[0.09]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[17px] font-semibold tracking-[-0.01em]">{c.name}</span>
+                  {c.name !== c.code && <span className="block text-[13px] text-white/48 tabular-nums">{c.code}</span>}
+                </span>
+                <span aria-hidden className="text-white/48">
+                  →
+                </span>
+              </Link>
+            ))}
+          </nav>
+        </section>
+      )}
+
+      <section className="space-y-3">
+        <Eyebrow>Ai un cod?</Eyebrow>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            openCode();
+          }}
+        >
+          <input
+            className="field flex-1 font-bold tracking-[0.12em] uppercase tabular-nums"
+            value={code}
+            maxLength={8}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="ABC234"
+            aria-label="Codul crew-ului"
+            aria-invalid={codeError}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setCodeError(false);
+            }}
+          />
+          <SecondaryButton type="submit" className="h-14 w-auto shrink-0 px-6">
+            Intră
+          </SecondaryButton>
+        </form>
+        {codeError && <p className="text-[13px] text-white/65">Codul are 6 caractere, de exemplu ABC234.</p>}
+      </section>
+
+      <section className="space-y-3">
+        <Eyebrow>Crew nou</Eyebrow>
+        <input
+          className="field"
+          value={name}
+          maxLength={32}
+          placeholder="Numele crew-ului (opțional)"
+          aria-label="Numele crew-ului"
+          onChange={(e) => setName(e.target.value)}
+        />
+        {status === "not_ready" && (
+          <div role="alert" className="rise edge rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+            <p className="font-semibold">Crew-urile pornesc în curând.</p>
+            <p className="mt-1 text-white/65">Până atunci, vezi cum arată unul în crew-ul demo.</p>
+          </div>
+        )}
+        {status === "error" && (
+          <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+            <ErrorDot />
+            <span>N-am putut crea crew-ul. Verifică netul și mai încearcă.</span>
+          </p>
+        )}
+      </section>
+
+      <Link
+        href={`/crew/${DEMO_CREW_CODE}`}
+        className="press flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65 underline decoration-white/30 underline-offset-4"
+      >
+        Vezi un crew demo
+      </Link>
+
+      <BottomBar>
+        <PrimaryButton disabled={busy} onClick={create}>
+          {busy ? "Creez…" : "Creează crew-ul"}
+        </PrimaryButton>
+      </BottomBar>
+    </Screen>
+  );
+}
