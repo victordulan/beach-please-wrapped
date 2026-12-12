@@ -29,4 +29,13 @@ Variabile de mediu (`.env.local`, nu se pun în git): `ANTHROPIC_API_KEY`, `NEXT
 
 ## Note din Task 0 (ce dau telefoanele)
 
-(se completează după verificarea pe telefoane)
+**iPhone, Safari 27.2 (UA raportează „iPhone OS 18_7”, înghețat), 12 dec:**
+- **Poze (JPEG, Options → Location pornit):** vin `DateTimeOriginal`, `OffsetTimeOriginal` și GPS. `lastModified` = exact ora pozei, deci e un fallback bun la poze.
+- **Clip `.mov`:** iOS dă o copie cu nume aleator (`<hash>.mov`).
+  - `creationTime` (mvhd) = **momentul selecției**, deci e greșit. `date` (Apple) lipsește.
+  - `lastModified` = ora reală a filmării.
+  - Regula pentru clipuri: se ignoră `creationTime`/`date` dacă sunt la ±10 min de „acum”; atunci se folosește `lastModified`.
+- **Senzor:** `acceleration` (fără gravitație) există, 60 Hz. `interval` vine în **secunde** (0.0167), nu în ms. La scuturat tare: ~48 m/s² (~5 g).
+- **Fețe (MediaPipe, short range, CPU):** modelul se încarcă în ~100 ms, detecția durează ~160 ms. Pe prima poză: 0 fețe (de verificat pe selfie și pe poză de grup).
+
+**Android:** de testat.

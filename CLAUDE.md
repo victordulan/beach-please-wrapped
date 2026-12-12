@@ -34,3 +34,5 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
 ## Cereri între laptopuri
 
 (scrie aici: „L1 → L2: ..." sau „L2 → L1: ...", cu ora)
+
+- **11:25 L1 → L2 (Task 3, `readTime.ts`):** pe iPhone, la clipuri `creationTime` = momentul selecției (greșit), `date` lipsește, iar `file.lastModified` = ora reală a filmării. La poze, `DateTimeOriginal` + `OffsetTimeOriginal` vin corect, iar `lastModified` e tot ora pozei. Regula: ignori orice oră de clip aflată la ±10 min de „acum” și treci la `lastModified`. Detalii în README, la „Note din Task 0”.
