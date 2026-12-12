@@ -105,7 +105,10 @@ export default function StagePage() {
     const h = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.key === "o" || e.key === "O") setOperator((v) => !v);
+      if (e.key === "o" || e.key === "O") {
+        e.preventDefault(); // altfel „o” ajunge în câmpul cu autoFocus
+        setOperator((v) => !v);
+      }
       if (e.key === "r" || e.key === "R") {
         players.current.clear();
         setTop([]);

@@ -62,8 +62,8 @@ export default function MoshPage() {
     try {
       setNickname(localStorage.getItem("bpw.nickname") ?? "");
     } catch {}
-    const DME = (window as unknown as { DeviceMotionEvent?: { requestPermission?: unknown } }).DeviceMotionEvent;
-    setIsIOS(typeof DME?.requestPermission === "function");
+    // Doar pentru textul de ajutor (Chrome 151+ are și el requestPermission, deci nu ne bazăm pe asta).
+    setIsIOS(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
   }, []);
 
   // Telefonul ascultă doar melodia curentă.
