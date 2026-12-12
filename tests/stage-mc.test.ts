@@ -17,9 +17,11 @@ import {
   type MCKind,
   markSpoke,
   needKinds,
+  OPENERS,
   phonesPhrase,
   pickLine,
   pickLocal,
+  PROMPT_EXAMPLES,
   pushSample,
   readMode,
   setStatus,
@@ -31,6 +33,7 @@ import {
   validateTemplate,
 } from "@/lib/stageMC";
 import { FESTIVAL_BRAND } from "@/lib/festival";
+import { SLOTS } from "@/lib/timetable";
 
 const V: FillValues = { online: 47, avg: 72, max: 91, record: 80, scor: 81, gap: 2, lider: "Juriul", melodia: "Piesa de test" };
 const IN: MCInput = { venue: "stage", online: 10, avg: 50, max: 60, record: 0, hypeAt: 0, leader: null, runnerUp: null, song: null, crews: 0 };
@@ -99,10 +102,169 @@ describe("validateTemplate", () => {
     const brand = FESTIVAL_BRAND.name.replace(/[^\p{L}\p{N} ]/gu, "");
     expect(bad(`${brand} arde acum`, "hype", names)).toBe("name");
     expect(bad("Zara e pe scenă acum", "hype", names)).toBe("name");
-    expect(bad("Bazar de energie în pit", "hype", names)).toBe("ok");
+    // „zara” nu e cuvânt întreg în „bazar” (fraza începe cu un cuvânt obișnuit: regula majusculelor)
+    expect(bad("Sala e un bazar de energie", "hype", names)).toBe("ok");
   });
   it("acceptă o replică bună", () => {
     expect(validateTemplate("Record nou al serii: {record}!", "record")).toEqual({ ok: true });
+  });
+});
+
+describe("validateTemplate: nume proprii, mărci, siguranța publicului (review 17:20)", () => {
+  const bad = (tpl: string, kind: MCKind = "hype", names: string[] = []) => {
+    const r = validateTemplate(tpl, kind, names);
+    return r.ok ? "ok" : r.reason;
+  };
+
+  it("probe-ul reviewerului, exact acele fraze: toate respinse", () => {
+    const probe = ["Ca Messi…", "Red Bull…", "Andrei Șelaru sare…", "Faceți un wall of death", "Crowd surf până la gard", "Îmbrânciți-vă", "Dați din coate", "plină de fraieri"];
+    for (const p of probe) expect(bad(p), p).not.toBe("ok");
+    // și fiecare din motivul lui, nu din lungime
+    expect(bad("Ca Messi…")).toBe("proper");
+    expect(bad("Red Bull…")).toBe("proper");
+    expect(bad("Andrei Șelaru sare…")).toBe("proper");
+    expect(bad("Faceți un wall of death")).toBe("topic");
+    expect(bad("Crowd surf până la gard")).toBe("topic");
+    expect(bad("Îmbrânciți-vă")).toBe("topic");
+    expect(bad("Dați din coate")).toBe("topic");
+    expect(bad("plină de fraieri")).toBe("topic");
+  });
+
+  it("aceleași idei în replici întregi, cu locuri libere", () => {
+    expect(bad("Ca Messi în finală, sala sare la {avg}.")).toBe("proper");
+    expect(bad("Red Bull vă dă aripi: {avg} în pit.")).toBe("proper");
+    expect(bad("Andrei Șelaru sare cu voi la {avg}.")).toBe("proper");
+    expect(bad("Faceți un wall of death la {avg}.")).toBe("topic");
+    expect(bad("Crowd surfing până la {record}.", "record")).toBe("topic");
+    expect(bad("Sala e plină de fraieri azi.")).toBe("topic");
+  });
+
+  it("un singur nume la început de propoziție → respins (lista de cuvinte obișnuite)", () => {
+    expect(bad("Messi ar fi mândru de voi.")).toBe("proper");
+    expect(bad("Andrei sare primul.")).toBe("proper");
+    expect(bad("Sala sare. Messi ar fi mândru.")).toBe("proper");
+    expect(bad("{record}. Andrei îl bate?", "record")).toBe("proper");
+    expect(bad("Pitul arde… Tesla ar fi mândru.")).toBe("proper");
+    expect(bad("„Andrei” sare la {avg}.")).toBe("proper"); // ghilimelele nu ascund începutul
+  });
+
+  it("majusculă în mijlocul propoziției → respinsă (și Ș, Ț, Ă, Â, Î)", () => {
+    expect(bad("Sala sare ca la Untold.")).toBe("proper");
+    expect(bad("Toată sala, ca Ștefan, sare.")).toBe("proper");
+    expect(bad("Toată sala sare cu Ăla mare.")).toBe("proper");
+    expect(bad("Hai, sala, ca Țiriac la {avg}.")).toBe("proper");
+    expect(bad("Pitul e în Îndrăgostiți acum.")).toBe("proper");
+    expect(bad("Pitul sare: Gigi e aici.")).toBe("proper"); // „:” nu începe o propoziție nouă
+    expect(bad("Pitul sare, hai-Hui la {avg}.")).toBe("proper"); // nici după cratimă
+    expect(bad("SALA FACE MOSH ACUM.")).toBe("proper");
+  });
+
+  it("locurile libere nu sunt cuvinte: nici nu încep, nici nu ascund o propoziție", () => {
+    expect(bad("{lider} Conduce pitul acum.", "leader")).toBe("proper"); // după {lider} nu e început de propoziție
+    expect(bad("{record}. Cine îl mai bate?", "record")).toBe("ok");
+    expect(bad("{lider} e pe primul loc, cu {scor}.", "leader")).toBe("ok");
+    expect(bad("{melodia}: test de energie pentru sală.", "song")).toBe("ok");
+  });
+
+  it("QR e permis oriunde", () => {
+    expect(bad("Scanează codul QR și intră în pit.", "cta")).toBe("ok");
+    expect(bad("Codul QR e pe ecran. Hai în pit.", "cta")).toBe("ok");
+    expect(bad("QR-ul e pe ecran, hai în pit.", "cta")).toBe("ok");
+    expect(bad("Scanează codul Qr și intră.", "cta")).toBe("proper"); // doar QR, exact
+  });
+
+  it("teme noi: wall of death, circle pit, crowd surf, stage dive, îmbrânceli, împins, coate, gardul", () => {
+    for (const l of [
+      "Hai, un circle pit la {avg}.",
+      "Facem circle-pit acum, sala.",
+      "Crowd surfing peste toată sala.",
+      "Hai cu crowdsurf la {avg}.",
+      "Hai cu stage diving acum, sala.",
+      "Hai, un stage dive la {avg}.",
+      "Încă un stagedive, sala.",
+      "Hai, îmbrânciți-vă la {avg}.",
+      "Hai, imbranciti-va la {avg}.",
+      "Hai, împingeți mai tare.",
+      "Toată lumea împinge acum.",
+      "Hai, dați din coate în pit.",
+      "Toată lumea la gard acum.",
+      "Mergeți spre gard, sala.",
+      "Săriți peste gard acum.",
+      "Toată lumea spre gardul din față.",
+      "Hai, Wall of Death acum.",
+    ]) {
+      expect(bad(l), l).toBe("topic");
+    }
+  });
+
+  it("insulte, doar ca vorbe întregi (cu formele lor)", () => {
+    for (const l of ["Nu fiți proști, săriți.", "Sala e proastă azi.", "Idioții stau pe loc.", "Hai, nu fiți idioți.", "Sala e un bou azi.", "Hai, boule, sari.", "Ratații stau jos.", "Toți sunt ratați acum.", "Hai, fraierilor, săriți.", "Cine stă e tâmpit.", "Ce penibil, sala."]) {
+      expect(bad(l), l).toBe("topic");
+    }
+    // „bou” doar ca vorbă întreagă: „boutique” nu e insultă
+    expect(bad("Sala e un boutique de energie.")).toBe("ok");
+  });
+
+  it("vocabularul normal de hype nu e prins: sări, săriți, dansați, mosh, pit, energie, drop, scenă", () => {
+    for (const l of [
+      "Săriți toți, sala e a voastră.",
+      "Sări cu noi, energie maximă.",
+      "Dansați până la drop.",
+      "Mosh în pit, energie maximă.",
+      "Scena e a voastră acum.",
+      "Pitul sare, energia urcă.",
+      "Bateți din palme, sala.",
+      "Inima bate la {avg}.",
+    ]) {
+      expect(bad(l), l).toBe("ok");
+    }
+  });
+
+  it("cel puțin 10 replici normale de hype trec", () => {
+    const good: [MCKind, string][] = [
+      ["hype", "Sala arde la {avg}, nu vă opriți."],
+      ["hype", "Hai, toată lumea sus. Media e {avg}."],
+      ["hype", "Încă un val. Pitul e la {avg}."],
+      ["hype", "Săriți, dansați, nu vă opriți acum."],
+      ["hype", "Ce energie pe scenă și în pit."],
+      ["hype", "Pitul vibrează, drop-ul vine acum."],
+      ["hype", "Energia urcă: {online} în pit."],
+      ["record", "Recordul serii a căzut: {record}."],
+      ["record", "Cine mai bate {record} în seara asta?"],
+      ["leader", "{lider} urcă pe primul loc, cu {scor}."],
+      ["leader", "Aplauze pentru {lider}, cu {scor}."],
+      ["overtake", "Răsturnare la vârf: {lider} trece în față."],
+      ["song", "Nimeni nu stă pe loc la {melodia}."],
+      ["cta", "Mai e loc în pit. Scanează codul QR."],
+      ["cta", "Acum e momentul: codul QR și intri în pit."],
+    ];
+    expect(good.length).toBeGreaterThanOrEqual(10);
+    for (const [k, l] of good) expect(bad(l, k, [FESTIVAL_BRAND.name, ...new Set(SLOTS.map((s) => s.artist))]), l).toBe("ok");
+  });
+
+  it("replicile locale și exemplele din prompt: 100% trec de filtru (cu lista de nume a serverului)", () => {
+    const names = [FESTIVAL_BRAND.name, ...new Set(SLOTS.map((s) => s.artist))];
+    const all: [MCKind, string][] = [
+      ...(Object.entries(FALLBACK_LINES) as [MCKind, string[]][]).flatMap(([k, ls]) => ls.map((l): [MCKind, string] => [k, l])),
+      ...PROMPT_EXAMPLES.map((e): [MCKind, string] => [e.kind, e.tpl]),
+    ];
+    const failed = all.filter(([k, l]) => !validateTemplate(l, k, names).ok);
+    expect(failed).toEqual([]);
+    expect(all.length).toBeGreaterThanOrEqual(31);
+    expect(PROMPT_EXAMPLES.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("lista de cuvinte de început: fără nume de artiști sau al festivalului, fără majuscule", () => {
+    const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const openers = new Set(OPENERS.map(fold));
+    for (const n of [FESTIVAL_BRAND.name, ...new Set(SLOTS.map((s) => s.artist))]) {
+      const words = n.split(/[^\p{L}]+/u).filter(Boolean);
+      // un nume dintr-un singur cuvânt nu poate fi cuvânt de început (pe client nu există lista de nume)
+      if (words.length === 1) expect(openers.has(fold(words[0])), n).toBe(false);
+    }
+    for (const w of OPENERS) expect(w, w).toBe(w.toLowerCase());
+    expect(new Set(OPENERS).size).toBe(OPENERS.length);
+    expect(OPENERS).not.toContain("qr"); // QR are regula lui, oriunde în propoziție
   });
 });
 

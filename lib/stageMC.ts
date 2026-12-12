@@ -7,6 +7,8 @@
 // ia unul pe loc. Dacă deck-ul e gol, ia o replică scrisă de oameni (FALLBACK_LINES).
 // Cum nu inventează nimic: un șablon cu orice cifră e respins; cifrele și numele vin doar din locurile libere
 // ({online}, {avg}, {lider}...), completate local din datele reale. Numele nu pleacă niciodată la AI (Art. 9.5).
+// Cum nu scapă un nume sau o marcă: o majusculă în mijlocul propoziției respinge replica (QR e excepția), iar la
+// început de propoziție trece doar un cuvânt obișnuit din OPENERS (review 17:20: „Ca Messi…”, „Red Bull…”).
 import { cleanNickname } from "@/lib/nickname";
 
 export type MCVenue = "stage" | "battle";
@@ -222,7 +224,7 @@ export function tidyTemplate(tpl: string): string {
     .trim();
 }
 
-export type Invalid = "length" | "digits" | "placeholder" | "link" | "topic" | "vulgar" | "name";
+export type Invalid = "length" | "digits" | "placeholder" | "link" | "topic" | "vulgar" | "name" | "proper";
 
 export function normalizeText(s: string): string {
   return s
@@ -233,12 +235,89 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
-// Rădăcini căutate la început de cuvânt (normalizat): „bere” prinde „berea”, nu „libere”.
-// Cele cu spațiu sunt expresii întregi („bate l” = „bate-l”).
+// În textul normalizat (fără diacritice și majuscule; semnele devin spații), deci „Împingeți” = „impingeti”.
+// Rădăcini căutate la început de cuvânt: „bere” prinde „berea”, nu „libere”; „crowd surf” prinde „crowd surfing”.
 const TOPIC_BANNED = [
-  "alcool", "bere", "vodc", "tequila", "shot", "beat", "beti", "bautur", "drog", "iarba", "joint", "tigar", "vape",
-  "sange", "mort", "moarte", "omor", "sinucid", "imping", "impins", "calca", "lovi", "bataie", "bate l", "rani",
-  "accident", "ambulant", "sex", "nud", "politic", "religi", "umeri", "urcati pe scena",
+  "alcool", "bere", "vodc", "votc", "tequila", "shot", "beat", "beti", "bautur", "drog", "iarba", "joint", "tigar", "vape",
+  "sange", "mort", "moarte", "omor", "sinucid", "imping", "impins", "calca", "lovi", "bataie", "rani",
+  "accident", "ambulant", "sex", "nud", "politic", "religi", "umeri",
+  // siguranța publicului (review 17:20): mosh = sărit, nu împins; nimeni spre gard, nimeni pe deasupra mulțimii
+  "wall of death", "circle pit", "circlepit", "crowd surf", "crowdsurf", "surf", "stage div", "stagediv",
+  "imbranc", "imbulz", "inghesu", "strivi", "coate", "gardul", "garduri", "barier", "aruncati va", "va aruncati",
+  "sariti in multim", "sari in multim", "plonj",
+  // insulte (cu formele lor: „proști”, „idioată”, „ratații”, „fraierilor”)
+  "fraier", "prost", "proast", "idiot", "idioat", "ratat", "tampit", "cretin", "dobito", "penibil", "jalnic", "loser",
+  "retard", "handicap", "nesimtit", "tigan", "bozgor", "jidan",
+];
+// Doar cuvinte sau expresii întregi: „bate l” (bate-l) nu prinde „bate la”, „bou” nu prinde „boutique”.
+// „gard” acoperă „la gard”, „spre gard”, „peste gard”, „până la gard”.
+const TOPIC_WHOLE = [
+  "bate l", "urcati pe scena", "sariti de pe scena", "gard",
+  "bou", "boule", "boul", "porc", "porci", "porcule", "magar", "magarule", "gras", "grasa", "grasi", "grase", "grasule",
+  "urat", "urata", "urati", "urate", "uratule", "chel", "chelule", "pitic", "pitici", "pitica", "piticule",
+];
+
+/**
+ * Cu ce cuvânt (cu majusculă) poate începe o propoziție. Un nume sau o marcă singur la început („Messi ar fi
+ * mândru”, „Andrei sare primul”) nu e aici, deci replica pică; AI-ul primește lista în prompt (app/api/mc/route.ts).
+ * Pe client nu există lista de artiști, deci aici nu intră niciun nume de artist dintr-un cuvânt (testat).
+ */
+export const OPENERS: readonly string[] = [
+  // ce spune un MC cel mai des
+  "hai", "haideți", "sala", "pitul", "pit", "mosh", "toată", "toți", "toate", "tot", "totul", "încă", "acum", "cine", "ce", "cât",
+  "câtă", "câți", "câte", "mai", "nimeni", "nimic", "recordul", "record", "energia", "energie", "aplauze", "săriți", "sări", "sărim",
+  "sare", "dansați", "dansăm", "ridicați", "ridică", "bateți", "strigați", "cântați", "faceți", "facem", "dați", "dă", "veniți",
+  "vino", "intrați", "intră", "scanează", "scanați", "arătați", "arată", "mișcați", "mișcă", "țineți", "ține", "respirați",
+  "pregătiți", "ascultați", "simțiți", "aduceți", "adu", "fă", "verificați", "rămâneți", "continuăm", "continuați", "urmează",
+  "puneți", "lăsați", "priviți", "vedeți", "auziți", "fiți", "începe", "începem", "pornim", "vine", "hidratați", "uite", "iată",
+  "atenție", "gata", "bravo", "felicitări", "super", "uau", "bum", "hei", "alo", "da", "nu", "iar", "deja", "aici", "așa", "asta",
+  "deci", "doar", "rar",
+  "numai", "aproape", "apoi", "dacă", "după", "până", "spre", "la", "în", "pe", "cu", "de", "din", "pentru", "și", "dar", "că",
+  "ca", "un", "o", "una", "unu", "doi", "două", "trei", "primul", "prima", "ultimul", "ultima", "următorul", "noul", "nou", "nouă",
+  "marele", "alt",
+  "altă", "e", "este", "sunt", "suntem", "sunteți", "avem", "aveți", "am", "ai", "au", "vrem", "mergem", "urcăm", "urcă", "se",
+  "ne", "vă", "voi", "noi", "fiecare", "oricine", "unde", "când", "cum", "care", "oare", "împreună", "bine", "frumos", "perfect",
+  "incredibil", "sus", "jos", "mâinile", "mulțumim", "respect",
+  // ce se vede pe ecran
+  "publicul", "lumea", "oamenii", "mulțimea", "clasamentul", "liderul", "scorul", "media", "ritmul", "basul", "drop", "refrenul",
+  "piesa", "melodia", "muzica", "scena", "ecranul", "telefonul", "telefoanele", "codul", "crew", "gașca", "echipa", "bătălia",
+  "diferența", "diferență", "egalitate", "răsturnare", "schimbare", "surpriză", "umăr", "valul", "val", "pământul", "podeaua",
+  "nisipul", "aerul", "inima", "seara", "noaptea", "istorie", "pauză", "apă", "loc", "locuri",
+  // stilurile din prompt: știri, documentar, meteo, gală, pilot
+  "vești", "știre", "știri", "alertă", "natura", "specia", "observați", "prognoza", "vremea", "temperatura", "cod", "doamnelor",
+  "domnilor", "centurile", "turbulențe", "pilotul", "comandantul", "altitudine", "decolăm", "aterizăm",
+];
+
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const OPENER_SET = new Set(OPENERS.map(fold));
+const SLOT = "\uE000"; // un loc liber ({lider}, {avg}...): nu e cuvânt, nici început de propoziție
+const TOKEN = /\uE000|[\p{L}\p{M}]+|[.!?…]/gu;
+const CAPITAL = /^[\p{Lu}\p{Lt}]/u;
+
+/**
+ * Primul cuvânt care arată a nume propriu sau a marcă, sau null. Cuvânt = literele dintre semne, deci „Fă-ți” are
+ * două cuvinte. Propoziția începe la începutul textului sau după . ! ? … (ghilimelele și spațiile nu contează).
+ */
+function properNoun(tpl: string): string | null {
+  let start = true;
+  for (const [tok] of tpl.replace(PH, SLOT).matchAll(TOKEN)) {
+    if (tok === SLOT) start = false;
+    else if (tok.length === 1 && ".!?…".includes(tok)) start = true;
+    else {
+      if (CAPITAL.test(tok) && tok !== "QR" && !(start && OPENER_SET.has(fold(tok)))) return tok;
+      start = false;
+    }
+  }
+  return null;
+}
+
+/** Exemplele din prompt (app/api/mc/route.ts). Trec toate de filtru (testat), ca și FALLBACK_LINES. */
+export const PROMPT_EXAMPLES: readonly { kind: AIKind; tpl: string }[] = [
+  { kind: "hype", tpl: "Sala arde la {avg}. Nu vă opriți acum." },
+  { kind: "record", tpl: "Recordul serii a căzut: {record}. Cine urmează?" },
+  { kind: "leader", tpl: "{lider} urcă pe primul loc, cu {scor}." },
+  { kind: "song", tpl: "La {melodia} nimeni nu stă pe loc." },
+  { kind: "cta", tpl: "Mai e loc în pit. Scanează codul QR." },
 ];
 
 const SAFE_WORDS = new Set(["pornit", "pornim", "pornita", "pornite"]);
@@ -256,7 +335,7 @@ const WORST: Record<(typeof PLACEHOLDERS)[number], string> = {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Filtrul comun server + client. În ordine: locuri libere, lungime, cifre, link-uri, teme, vulgar, nume. */
+/** Filtrul comun server + client. În ordine: locuri libere, lungime, cifre, link-uri, teme, vulgar, nume, majuscule. */
 export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[] = []): { ok: true } | { ok: false; reason: Invalid } {
   const bad = (reason: Invalid) => ({ ok: false as const, reason });
   const t = tpl.trim();
@@ -277,7 +356,7 @@ export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[
   if (low.includes("@") || low.includes("#") || low.includes("http") || low.includes("www.")) return bad("link");
 
   const norm = ` ${normalizeText(bare)} `;
-  if (TOPIC_BANNED.some((r) => (r.includes(" ") ? norm.includes(` ${r} `) : norm.includes(` ${r}`)))) return bad("topic");
+  if (TOPIC_BANNED.some((r) => norm.includes(` ${r}`)) || TOPIC_WHOLE.some((w) => norm.includes(` ${w} `))) return bad("topic");
 
   // filtrul de nickname-uri e făcut pentru nume scurte: „pornit” (porn + 2 litere) ar ieși vulgar
   const forVulgar = bare.split(/\s+/).filter((w) => !SAFE_WORDS.has(normalizeText(w))).join(" ");
@@ -287,6 +366,9 @@ export function validateTemplate(tpl: string, kind: MCKind, bannedNames: string[
     const nn = normalizeText(n);
     if (nn.length >= 3 && new RegExp(`(^| )${escapeRe(nn)}( |$)`).test(norm.trim())) return bad("name");
   }
+
+  // ultima: nume proprii și mărci pe care nu le avem pe listă (sportivi, oameni de pe internet, branduri)
+  if (properNoun(t) !== null) return bad("proper");
   return { ok: true };
 }
 
