@@ -178,6 +178,17 @@ describe("validateTemplate: nume proprii, mărci, siguranța publicului (review 
     expect(bad("{melodia}: test de energie pentru sală.", "song")).toBe("ok");
   });
 
+  it("o majusculă oriunde în cuvânt arată a nume sau marcă (iPhone, eMAG); după un loc liber nu începe o propoziție", () => {
+    expect(bad("Sala vibrează ca un iPhone pe silențios.")).toBe("proper");
+    expect(bad("Hai, comandați energie de pe eMAG.")).toBe("proper");
+    expect(bad("Hai, ridicați iPhone-urile sus.")).toBe("proper");
+    expect(bad("SALA FACE MOSH ACUM.")).toBe("proper");
+    // un cuvânt obișnuit (din OPENERS) cu majusculă în mijlocul propoziției tot pică
+    expect(bad("Sala sare Acum.")).toBe("proper");
+    expect(bad("{lider} Urcă pe primul loc.", "leader")).toBe("proper");
+    expect(bad("{lider} urcă pe primul loc.", "leader")).toBe("ok");
+  });
+
   it("QR e permis oriunde", () => {
     expect(bad("Scanează codul QR și intră în pit.", "cta")).toBe("ok");
     expect(bad("Codul QR e pe ecran. Hai în pit.", "cta")).toBe("ok");
@@ -215,6 +226,33 @@ describe("validateTemplate: nume proprii, mărci, siguranța publicului (review 
     }
     // „bou” doar ca vorbă întreagă: „boutique” nu e insultă
     expect(bad("Sala e un boutique de energie.")).toBe("ok");
+  });
+
+  it("probe-ul reviewerului c35: bătaie, circle pit în română, scena la singular, insulte la plural → teme interzise", () => {
+    for (const l of [
+      "Bateți-vă în pit, e mosh.",
+      "Hai, bateti-va la {avg}.",
+      "Faceți un cerc mare la {avg}.",
+      "Hai, alergați în cerc prin pit.",
+      "Hai, urcă pe scenă.",
+      "Hai, urcați-vă pe scenă acum.",
+      "Hai, sari de pe scenă.",
+      "Hai, săriți în public de sus.",
+      "Hai, săriți unii pe alții la {avg}.",
+      "Hai, boilor, săriți.",
+      "Hai, porcilor, săriți.",
+      "Hai, grașilor, mișcați-vă.",
+      "Hai, urâților, sus.",
+      "Hai, măgarilor, săriți.",
+      "Hai, piticilor, sus.",
+      "Hai, leneșilor, sus.",
+    ]) {
+      expect(bad(l), l).toBe("topic");
+    }
+    // fără prinderi false pe vocabularul de hype din jur
+    for (const l of ["Bateți din palme, sala.", "Săriți pe ritm, sala.", "Mulțimea sare la {avg}.", "Ce energie pe scenă și în pit.", "Hai cu pumnii în aer, sala."]) {
+      expect(bad(l), l).toBe("ok");
+    }
   });
 
   it("vocabularul normal de hype nu e prins: sări, săriți, dansați, mosh, pit, energie, drop, scenă", () => {

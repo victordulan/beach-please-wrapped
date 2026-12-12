@@ -305,16 +305,20 @@ const TOPIC_BANNED = [
   "wall of death", "circle pit", "circlepit", "crowd surf", "crowdsurf", "surf", "stage div", "stagediv",
   "imbranc", "imbulz", "inghesu", "strivi", "coate", "gardul", "garduri", "barier", "aruncati va", "va aruncati",
   "sariti in multim", "sari in multim", "plonj",
-  // insulte (cu formele lor: „proști”, „idioată”, „ratații”, „fraierilor”)
+  // circle pit spus în română („faceți un cerc”, „alergați în cerc”)
+  "cerc",
+  // insulte (cu formele lor: „proști”, „idioată”, „ratații”, „fraierilor”, „porcilor”, „grașilor”, „leneșilor”)
   "fraier", "prost", "proast", "idiot", "idioat", "ratat", "tampit", "cretin", "dobito", "penibil", "jalnic", "loser",
-  "retard", "handicap", "nesimtit", "tigan", "bozgor", "jidan",
+  "retard", "handicap", "nesimtit", "tigan", "bozgor", "jidan", "porc", "magar", "gras", "pitic", "lenes",
 ];
 // Doar cuvinte sau expresii întregi: „bate l” (bate-l) nu prinde „bate la”, „bou” nu prinde „boutique”.
 // „gard” acoperă „la gard”, „spre gard”, „peste gard”, „până la gard”.
 const TOPIC_WHOLE = [
-  "bate l", "urcati pe scena", "sariti de pe scena", "gard",
-  "bou", "boule", "boul", "porc", "porci", "porcule", "magar", "magarule", "gras", "grasa", "grasi", "grase", "grasule",
-  "urat", "urata", "urati", "urate", "uratule", "chel", "chelule", "pitic", "pitici", "pitica", "piticule",
+  "bate l", "bateti va", "va bateti", "gard",
+  "urcati pe scena", "urca pe scena", "urca te pe scena", "urcati va pe scena",
+  "sariti de pe scena", "sari de pe scena", "sariti in public", "sari in public", "sariti unii pe altii", "unii peste altii",
+  "bou", "boule", "boul", "boi", "boii", "boilor",
+  "urat", "urata", "urati", "urate", "uratule", "uratii", "uratilor", "chel", "chelule", "chelii", "chelilor",
 ];
 
 /**
@@ -352,11 +356,13 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u
 const OPENER_SET = new Set(OPENERS.map(fold));
 const SLOT = "\uE000"; // un loc liber ({lider}, {avg}...): nu e cuvânt, nici început de propoziție
 const TOKEN = /\uE000|[\p{L}\p{M}]+|[.!?…]/gu;
-const CAPITAL = /^[\p{Lu}\p{Lt}]/u;
+const UPPER = /[\p{Lu}\p{Lt}]/u;
 
 /**
- * Primul cuvânt care arată a nume propriu sau a marcă, sau null. Cuvânt = literele dintre semne, deci „Fă-ți” are
- * două cuvinte. Propoziția începe la începutul textului sau după . ! ? … (ghilimelele și spațiile nu contează).
+ * Primul cuvânt care arată a nume propriu sau a marcă, sau null: o majusculă oriunde în cuvânt (Messi, iPhone, eMAG),
+ * în afară de QR și de un cuvânt din OPENERS care începe o propoziție, scris cu majusculă doar la prima literă.
+ * Cuvânt = literele dintre semne, deci „Fă-ți” are două cuvinte. Propoziția începe la începutul textului sau după
+ * . ! ? … (ghilimelele și spațiile nu contează); un loc liber nu începe una.
  */
 function properNoun(tpl: string): string | null {
   let start = true;
@@ -364,7 +370,8 @@ function properNoun(tpl: string): string | null {
     if (tok === SLOT) start = false;
     else if (tok.length === 1 && ".!?…".includes(tok)) start = true;
     else {
-      if (CAPITAL.test(tok) && tok !== "QR" && !(start && OPENER_SET.has(fold(tok)))) return tok;
+      const opener = start && OPENER_SET.has(fold(tok)) && !UPPER.test(tok.slice(1));
+      if (UPPER.test(tok) && tok !== "QR" && !opener) return tok;
       start = false;
     }
   }
