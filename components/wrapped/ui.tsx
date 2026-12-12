@@ -31,7 +31,7 @@ export function Screen({ children, className = "" }: { children: ReactNode; clas
   }, []);
   return (
     <main
-      className="relative min-h-dvh text-white"
+      className="relative min-h-dvh overflow-x-clip text-white"
       style={{
         background: [
           "radial-gradient(70% 320px at 50% -40px, rgb(115 249 76 / 0.10), transparent)",
