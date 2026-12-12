@@ -12,7 +12,7 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
 | Fișiere proprii | `app/mosh`, `app/stage`, `app/wrapped`, `app/api`, `app/page.tsx`, `app/layout.tsx`, `app/probe`, `components/` (fără `components/dashboard`), `lib/mosh/score.ts`, `lib/mosh/sessions.ts`, `lib/realtime.ts`, `lib/media/signals.ts`, `lib/media/downscale.ts`, `lib/media/videoMosh.ts`, `lib/ai/`, `lib/share.ts`, `lib/events.ts` | `lib/festival.ts`, `lib/timetable.ts`, `lib/stats.ts`, `lib/media/readTime.ts`, `lib/mosh/song.ts`, `scripts/`, `data/`, `app/dashboard`, `components/dashboard/` |
 | Teste | `tests/mosh-*.test.ts`, `tests/personas.test.ts`, `tests/signals.test.ts`, `tests/video-mosh.test.ts` | `tests/timetable.test.ts`, `tests/stats.test.ts`, `tests/song.test.ts` |
 
-**Fișiere noi ale laptopului 2 (după 13:45):** `app/stage/page.tsx`, `lib/crowd.ts` + `tests/crowd.test.ts`, `lib/storyExtras.ts`, `lib/ogImage.tsx`, `app/opengraph-image.tsx`, `app/twitter-image.tsx`.
+**Fișiere noi ale laptopului 2 (după 13:45):** `app/stage/page.tsx`, `lib/crowd.ts` + `tests/crowd.test.ts`, `lib/storyExtras.ts`, `lib/ogImage.tsx`, `app/opengraph-image.tsx`, `app/twitter-image.tsx`, `lib/artists.ts` + `tests/artists.test.ts`, `components/dashboard/ArtistsPanel.tsx`, `scripts/gen-artists.mjs`, `data/artists-sim.json`.
 
 **Fișiere comune** (`lib/types.ts`, `package.json`, `CLAUDE.md`, `README.md`):
 - Doar adaugi, nu ștergi și nu redenumești ce există.
