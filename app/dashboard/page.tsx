@@ -36,6 +36,12 @@ function useLiveCounts(): {
     const tick = async () => {
       const { ok: connected, counts: c } = await eventCountsStatus();
       if (stop) return;
+      if (!connected) {
+        // #22 review: un query picat (Wi-Fi-ul din sală) nu aduce contoarele la 0; păstrăm ultima valoare live
+        setOk(false);
+        setLoaded(true);
+        return;
+      }
       const next: Live = {};
       const uniq: Live = {};
       for (const [k, v] of Object.entries(c)) {
