@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Qr from "@/components/Qr";
+import { Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import { HEAT } from "@/lib/brand";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
 import { saveMoshPeak } from "@/lib/mosh/sessions";
@@ -38,6 +40,7 @@ export default function MoshPage() {
   const gotEvent = useRef(false);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const timers = useRef<number[]>([]);
+  const noSensorTimer = useRef<number | null>(null);
 
   useEffect(() => {
     setNickname(localStorage.getItem("bpw.nickname") ?? ""); // eslint-disable-line react-hooks/set-state-in-effect
@@ -108,7 +111,7 @@ export default function MoshPage() {
         });
       }, SEND_MS),
     );
-    window.setTimeout(() => {
+    noSensorTimer.current = window.setTimeout(() => {
       if (!gotEvent.current) {
         stopAll();
         setError("no-sensor");
@@ -129,6 +132,7 @@ export default function MoshPage() {
     }
     requestWakeLock();
     const begin = () => {
+      haptic("success");
       window.addEventListener("devicemotion", onMotion);
       setPhase("pit");
       startLoops();
@@ -146,6 +150,8 @@ export default function MoshPage() {
     window.removeEventListener("devicemotion", onMotion);
     timers.current.forEach((t) => clearInterval(t));
     timers.current = [];
+    if (noSensorTimer.current !== null) window.clearTimeout(noSensorTimer.current); // review: nu rămâne agățat la ieșire
+    noSensorTimer.current = null;
     wakeLock.current?.release().catch(() => {});
     wakeLock.current = null;
   }
@@ -173,87 +179,116 @@ export default function MoshPage() {
 
   useEffect(() => () => stopAll(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hue = 280 - score * 2.8; // mov → roșu
+  // scala de căldură AFTR (rece → maxim), aceeași ca pe /stage și în story
+  const heat = HEAT[Math.min(HEAT.length - 1, Math.floor((score / 100) * HEAT.length))];
+  const displayNum = { fontFamily: "var(--font-display)", fontStretch: "62%", fontVariationSettings: '"wdth" 62' } as const;
 
   if (phase === "pit") {
     return (
-      <main
-        className="flex min-h-dvh flex-col items-center justify-between bg-black p-6 text-white"
-        style={{ boxShadow: `inset 0 0 ${score * 2}px hsl(${hue} 100% 55%)` }}
-      >
-        <p className="text-sm uppercase tracking-[0.3em] text-zinc-400">Mosh Mode</p>
+      <Screen className="flex flex-col items-center justify-between px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        {/* lumina din margini crește cu scorul (doar opacitate/umbră, fără mișcare de fundal) */}
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0"
+          style={{ boxShadow: `inset 0 0 ${24 + score * 2.2}px ${heat}`, transition: "box-shadow 150ms linear" }}
+        />
+        <div className="flex w-full items-center justify-between">
+          <Eyebrow>Mosh Mode</Eyebrow>
+          {realtimeAvailable() ? (
+            <span className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+              <span className="h-2 w-2 rounded-full bg-[#73F94C]" /> live pe ecranul mare
+            </span>
+          ) : (
+            <span className="rounded-full bg-[#D12696]/30 px-3 py-1 text-xs font-semibold">fără ecranul mare</span>
+          )}
+        </div>
         <div className="text-center">
-          <div className="text-[38vw] font-black leading-none tabular-nums" style={{ color: `hsl(${hue} 100% 60%)` }}>
+          <div
+            aria-live="off"
+            className="text-[44vw] leading-[0.8] font-black tabular-nums"
+            style={{ ...displayNum, color: heat, textShadow: score >= 85 ? `0 0 40px ${heat}` : "none", transition: "color 150ms linear" }}
+          >
             {score}
           </div>
-          <p className="mt-2 text-xl text-zinc-300">vârf {g.toFixed(1)} g</p>
+          <p className="mt-3 text-lg text-white/70 tabular-nums">vârf {g.toFixed(1).replace(".", ",")} g</p>
           {song && (
-            <p className="mt-6 text-lg">
-              ♪ {song.title} <span className="text-zinc-400">· {song.artist}</span>
+            <p className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[15px]">
+              <span aria-hidden>♪</span>
+              <span className="truncate font-semibold">{song.title}</span>
+              <span className="truncate text-white/60">· {song.artist}</span>
             </p>
           )}
-          {!realtimeAvailable() && <p className="mt-4 text-xs text-yellow-400">Fără conexiune la ecranul mare.</p>}
         </div>
-        <button onClick={leavePit} className="w-full rounded-2xl bg-zinc-800 p-5 text-xl font-bold">
+        <button onClick={leavePit} className="press material w-full rounded-full border border-white/15 p-5 text-xl font-bold">
           Ies din pit
         </button>
-      </main>
+      </Screen>
     );
   }
 
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-6 bg-black p-6 text-white">
-      <h1 className="text-5xl font-black leading-tight">
-        Mosh
-        <br />
-        Mode
-      </h1>
+    <Screen className="flex flex-col justify-center gap-6 px-6 py-[max(2rem,env(safe-area-inset-top))]">
+      <div className="space-y-3">
+        <Eyebrow>Moshpit Meter</Eyebrow>
+        <Title className="text-6xl">
+          Mosh
+          <br />
+          <span className="text-[#EE43DF]">Mode</span>
+        </Title>
+      </div>
 
       {phase === "done" && best && (
-        <div className="rounded-2xl bg-zinc-900 p-5">
-          <p className="text-zinc-400">Cel mai mare mosh al tău</p>
-          <p className="text-6xl font-black">{best.score}</p>
-          <p className="text-zinc-300">vârf {best.peakG.toFixed(1)} g</p>
+        <div className="rise rounded-3xl bg-[#0B1B45] p-5 ring-1 ring-white/10">
+          <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
+          <p
+            className="mt-1 text-8xl leading-[0.85] font-black tabular-nums"
+            style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
+          >
+            {best.score}
+          </p>
+          <p className="mt-2 text-white/70 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
           {best.song && (
-            <p className="mt-2">
-              la ♪ {best.song.title} · {best.song.artist}
+            <p className="mt-2 text-[15px]">
+              la ♪ <b>{best.song.title}</b> · {best.song.artist}
             </p>
           )}
+          <p className="mt-3 text-sm text-white/50">Intră automat în Wrapped-ul tău.</p>
         </div>
       )}
 
-      <p className="text-lg text-zinc-300">Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.</p>
+      <p className="text-[17px] leading-relaxed text-white/75">
+        Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.
+      </p>
 
       <input
         value={nickname}
         onChange={(e) => setNickname(e.target.value)}
-        placeholder="Nickname"
+        placeholder="Nickname (apare pe ecranul mare)"
         maxLength={16}
-        className="rounded-2xl bg-zinc-900 p-5 text-xl outline-none"
+        autoCorrect="off"
+        enterKeyHint="go"
+        className="rounded-2xl bg-[#0B1B45] px-5 py-4 text-xl outline-none ring-[#EE43DF] placeholder:text-base placeholder:text-white/40 focus:ring-2"
       />
-      <button
-        onClick={enterPit}
-        className="rounded-2xl bg-gradient-to-r from-fuchsia-600 to-orange-500 p-6 text-2xl font-black"
-      >
+      <PrimaryButton onClick={enterPit} className="py-6 text-2xl">
         {phase === "done" ? "Încă o dată" : "Intru în pit"}
-      </button>
+      </PrimaryButton>
 
       {error === "denied" && (
-        <div className="rounded-2xl bg-red-950 p-4 text-red-100">
+        <div role="alert" className="rise rounded-3xl bg-[#D12696]/25 p-4 ring-1 ring-[#FD7FD2]/50">
           <p className="font-bold">N-avem acces la senzorul de mișcare.</p>
-          <p className="mt-1 text-sm">
+          <p className="mt-1 text-sm text-white/80">
             Pe iPhone: Setări → Apps → Safari → activează „Motion &amp; Orientation Access”, apoi reîncarcă pagina și apasă
             din nou.
           </p>
         </div>
       )}
       {error === "no-sensor" && (
-        <div className="rounded-2xl bg-zinc-900 p-4">
+        <div role="alert" className="rise rounded-3xl bg-[#0B1B45] p-4">
           <p className="font-bold">Dispozitivul ăsta nu are senzor de mișcare.</p>
-          <p className="mb-3 text-sm text-zinc-400">Deschide pe telefon:</p>
+          <p className="mb-3 text-sm text-white/60">Deschide pe telefon:</p>
           <Qr path="/mosh" size={180} />
         </div>
       )}
-    </main>
+    </Screen>
   );
 }

@@ -2,7 +2,7 @@
 
 // Fluxul Wrapped: selecție → procesare pe telefon → „Am ghicit bine?” → generare (AI cu fallback) → story.
 import { useEffect, useRef, useState } from "react";
-import ConfirmScreen from "@/components/wrapped/ConfirmScreen";
+import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
 import StoryScreen from "@/components/wrapped/StoryScreen";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
@@ -16,7 +16,8 @@ import { buildSlides } from "@/lib/slides";
 import { buildStoryExtras } from "@/lib/storyExtras";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { AftrLogo } from "@/components/brand/Logo";
-import type { SetSlot, SlideData } from "@/lib/types";
+import type { SlideData } from "@/lib/types";
+import { lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
@@ -41,6 +42,7 @@ export default function WrappedPage() {
   const [slides, setSlides] = useState<SlideData[]>([]);
   const [extras, setExtras] = useState<StoryExtras | null>(null);
   const [error, setError] = useState("");
+  const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
 
   async function showDemo() {
@@ -61,6 +63,7 @@ export default function WrappedPage() {
         festivalName: DEMO.festivalName,
         nextEdition: DEMO.nextEdition,
         badges: DEMO.badges,
+        wristband: lookupWristband("BP26-DEMO"), // demo = un festivalier complet, cu brățara conectată
       }),
     );
     setPhase("story");
@@ -84,6 +87,7 @@ export default function WrappedPage() {
     if (input.current) input.current.value = "";
     if (!files.length) return;
     setError("");
+    setDraft(EMPTY_DRAFT);
     setProgress(null);
     setPhase("processing");
     try {
@@ -97,6 +101,8 @@ export default function WrappedPage() {
   }
 
   function lineupOnly() {
+    setError("");
+    setDraft(EMPTY_DRAFT);
     setResult({
       media: [],
       inWindowMedia: [],
@@ -108,11 +114,13 @@ export default function WrappedPage() {
     setPhase("confirm");
   }
 
-  async function onConfirm(removed: Set<string>, added: SetSlot[], consent: boolean) {
+  async function onConfirm(d: ConfirmDraft) {
     if (!result) return;
+    setDraft(d);
+    setError("");
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
-    const matches = applyEdits(result.matches, removed, added);
+    const matches = applyEdits(result.matches, new Set(d.removed), d.added);
     const peaks = [...loadMoshPeaks(), ...result.videoPeaks].sort((a, b) => b.score - a.score);
     try {
       const out = await generateStory({
@@ -122,7 +130,8 @@ export default function WrappedPage() {
         signals: result.signals,
         peaks,
         buildWrappedStats: realDeps.buildWrappedStats,
-        consentImages: consent,
+        consentImages: d.consent,
+        wristband: d.wristband,
         onStatus: setStatus,
       });
       setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
@@ -130,7 +139,8 @@ export default function WrappedPage() {
       track("wrapped_generated");
       setPhase("story");
     } catch {
-      setError("N-am reușit să generăm Wrapped-ul. Mai încearcă o dată.");
+      // rămânem pe „Am ghicit bine?”, cu alegerile păstrate (draft) și eroarea afișată acolo
+      setError("N-am reușit să generăm Wrapped-ul. Alegerile tale sunt păstrate: mai apasă o dată.");
       setPhase("confirm");
     }
   }
@@ -159,8 +169,13 @@ export default function WrappedPage() {
         totalCount={result.media.length}
         windowLabel={windowLabel()}
         showConsent={AI_IMAGES_ENABLED}
+        initial={draft}
+        error={error || undefined}
         onDone={onConfirm}
-        onBack={() => setPhase("pick")}
+        onBack={() => {
+          setError("");
+          setPhase("pick");
+        }}
       />
     );
   }

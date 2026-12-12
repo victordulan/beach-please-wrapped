@@ -34,13 +34,16 @@ export default function LineupPicker({
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
+        type="search"
+        enterKeyHint="search"
+        autoCorrect="off"
         placeholder="Caută un artist…"
-        className="w-full rounded-2xl bg-zinc-900 p-4 text-lg outline-none ring-fuchsia-500 focus:ring-2"
+        className="w-full rounded-2xl bg-[#0B1B45] px-4 py-3.5 text-[17px] outline-none ring-[#EE43DF] placeholder:text-white/40 focus:ring-2"
       />
-      {byDay.length === 0 && <p className="text-zinc-500">Niciun artist găsit.</p>}
+      {byDay.length === 0 && <p className="text-white/50">Niciun artist găsit.</p>}
       {byDay.map(([day, slots]) => (
         <div key={day} className="space-y-2">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-zinc-400">Ziua {day}</p>
+          <p className="text-xs font-semibold tracking-[0.18em] text-[#A9A6C0] uppercase">Ziua {day}</p>
           <div className="flex flex-wrap gap-2">
             {slots.map((s) => {
               const on = selected.has(s.id);
@@ -48,13 +51,14 @@ export default function LineupPicker({
                 <button
                   key={s.id}
                   onClick={() => onToggle(s)}
-                  className={`rounded-full px-4 py-2 text-left text-sm font-bold transition ${
-                    on ? "bg-fuchsia-600 text-white" : "bg-zinc-900 text-zinc-200"
+                  aria-pressed={on}
+                  className={`press rounded-full px-4 py-2.5 text-left text-[15px] font-bold ${
+                    on ? "bg-[#73F94C] text-[#001030]" : "bg-[#0B1B45] text-white"
                   }`}
                 >
                   {on ? "✓ " : ""}
                   {s.artist}
-                  <span className="ml-2 font-normal opacity-60">
+                  <span className="ml-2 font-normal tabular-nums opacity-60">
                     {hhmm(s.start)} · {stageById(s.stageId)?.name ?? s.stageId}
                   </span>
                 </button>
