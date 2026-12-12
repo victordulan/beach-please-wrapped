@@ -5,16 +5,19 @@
 //   1. plasă pe IP (~60/min: toată sala și juriul pot sta pe același IP de Wi-Fi);
 //   2. body citit cu plafon, înainte de parsare (25 KB doar text, 4 MB cu poze) → 413;
 //   3. schemă + poze (doar cu NEXT_PUBLIC_AI_IMAGES=on, max 24, base64 JPEG < 200 KB);
-//   4. limita pe telefon (~10/min pe deviceId; fără deviceId, pe IP) → 429.
+//   4. la Claude pleacă doar valori cunoscute: artiști din program, ora HH:MM (fără text liber, fără injecție);
+//   5. limita pe telefon (~10/min pe IP + deviceId; fără deviceId, pe IP) → 429;
+//   6. buget global pe instanță (~100 apeluri AI/min) → 429. Plafonul real de cost e limita lunară din Anthropic Console.
 // Orice eroare iese ca JSON scurt { error, message }, fără stack. Clientul (lib/ai/client.ts) cade atunci pe
 // textele locale, deci omul nu vede niciun ecran de eroare.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { MAX_IMAGES_BODY, MAX_TEXT_BODY, clientIp, imagesProblem, readBodyCapped, stripJpegPrefix } from "@/lib/ai/guards";
+import { MAX_IMAGES_BODY, MAX_TEXT_BODY, clientIp, imagesProblem, readBodyCapped, sanitizeStats, stripJpegPrefix } from "@/lib/ai/guards";
 import { PERSONA_IDS, PERSONAS } from "@/lib/ai/personas";
 import { createRateLimiter } from "@/lib/ai/rateLimit";
 import { AnalyzeRequest, PHOTO_TAGS, WrappedAI } from "@/lib/ai/schema";
+import { SLOTS } from "@/lib/timetable";
 
 export const maxDuration = 30;
 
@@ -26,6 +29,10 @@ const TIMEOUT_IMAGES_MS = 18_000;
 // Best-effort: memoria nu e comună între instanțele serverless (vezi lib/ai/rateLimit.ts).
 const PER_IP = createRateLimiter({ limit: 60, windowMs: 60_000 });
 const PER_DEVICE = createRateLimiter({ limit: 10, windowMs: 60_000 });
+// Toate apelurile la Claude de pe instanța asta: oprește un flood cu IP-uri rotite să ardă creditul peste noapte.
+const GLOBAL = createRateLimiter({ limit: 100, windowMs: 60_000 });
+
+const KNOWN_ARTISTS: ReadonlySet<string> = new Set(SLOTS.map((s) => s.artist));
 
 const ERRORS = {
   bad_request: [400, "Cerere invalidă."],
@@ -62,6 +69,9 @@ const Loose = z.object({
   photoTags: z.array(z.object({ index: z.number().int(), tags: z.array(z.enum(PHOTO_TAGS)) })).optional(),
   highlightIndexes: z.array(z.number().int()).optional(),
 });
+
+// Doar schema JSON: funcția `parse` a helper-ului nu pleacă în cerere (validăm noi, cu Loose).
+const { parse: _parse, ...OUTPUT_FORMAT } = betaZodOutputFormat(Loose);
 
 const cut = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
 
@@ -120,9 +130,14 @@ async function analyze(req: Request): Promise<Response> {
     if (problem) return fail(problem === "bad_image" ? "bad_image" : "bad_request");
   }
 
-  // Numărăm pe telefon doar cererile care chiar ajung la Claude.
-  const perDevice = PER_DEVICE.hit(body.deviceId ? `d:${body.deviceId}` : `ip:${ip}`);
+  // Numărăm pe telefon doar cererile care chiar ajung la Claude. Cheia ține și IP-ul: un deviceId luat de
+  // altcineva, de pe altă rețea, nu consumă limita telefonului adevărat.
+  const perDevice = PER_DEVICE.hit(body.deviceId ? `ip:${ip}|d:${body.deviceId}` : `ip:${ip}`);
   if (!perDevice.ok) return tooMany(perDevice.retryAfterMs);
+  const budget = GLOBAL.hit("all");
+  if (!budget.ok) return tooMany(budget.retryAfterMs);
+
+  const stats = sanitizeStats(body.stats, KNOWN_ARTISTS);
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
     ...images.map(
@@ -131,24 +146,36 @@ async function analyze(req: Request): Promise<Response> {
         source: { type: "base64", media_type: "image/jpeg", data: stripJpegPrefix(data) },
       }),
     ),
-    { type: "text", text: `Statisticile (JSON):\n${JSON.stringify(body.stats)}` },
+    { type: "text", text: `Statisticile (JSON):\n${JSON.stringify(stats)}` },
   ];
 
   try {
     const client = new Anthropic({ timeout: images.length ? TIMEOUT_IMAGES_MS : TIMEOUT_TEXT_MS, maxRetries: 0 });
-    const res = await client.beta.messages.parse({
+    // create(), nu parse(): parse() aruncă pe un refuz cu text ne-JSON înainte să vedem stop_reason (AI6).
+    const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 4000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(Loose) },
+      output_config: { effort: "low", format: OUTPUT_FORMAT },
       system: SYSTEM,
       messages: [{ role: "user", content }],
     });
 
     if (res.stop_reason === "refusal") return fail("refusal");
-    const out = res.parsed_output;
-    if (!out) return fail("upstream");
+    if (res.stop_reason === "max_tokens") return fail("upstream"); // JSON tăiat
+    // Ultimul bloc text: după un bloc „fallback", textul e al modelului care a preluat.
+    const textBlock = res.content.findLast((b) => b.type === "text");
+    if (!textBlock) return fail("upstream");
+    let rawOut: unknown;
+    try {
+      rawOut = JSON.parse(textBlock.text);
+    } catch {
+      return fail("upstream");
+    }
+    const loose = Loose.safeParse(rawOut);
+    if (!loose.success) return fail("upstream");
+    const out = loose.data;
 
     const base = {
       persona: out.persona,

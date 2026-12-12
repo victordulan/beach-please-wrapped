@@ -21,7 +21,7 @@ export function createRateLimiter(opts: {
   /** Memorie mărginită: peste atâtea chei, o uităm pe cea folosită cel mai demult. */
   maxKeys?: number;
 }): RateLimiter {
-  const { limit, windowMs, now = Date.now, maxKeys = 10_000 } = opts;
+  const { limit, windowMs, now = () => Date.now(), maxKeys = 10_000 } = opts; // citit la fiecare apel (ceas fals în teste)
   const log = new Map<string, number[]>(); // ordinea de inserare = ordinea folosirii (LRU)
 
   return {

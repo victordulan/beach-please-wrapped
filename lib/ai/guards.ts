@@ -1,4 +1,5 @@
 // Gărzile pentru /api/analyze (endpoint public care plătește apeluri la Claude). Funcții pure, testate.
+import type { AnalyzeRequest } from "@/lib/ai/schema";
 
 /** Body-ul doar cu statistici: ~5 KB în practică. */
 export const MAX_TEXT_BODY = 25 * 1024;
@@ -68,4 +69,20 @@ export function imagesProblem(images: string[]): ImagesProblem | null {
   if (!images.length) return "no_images";
   if (images.length > MAX_IMAGES) return "too_many_images";
   return images.every(isJpegBase64) ? null : "bad_image";
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * La Claude pleacă doar valori cunoscute (Art. 9.5, fără prompt injection): artiștii din `sets` și `topArtist`
+ * trebuie să fie din program (`known`), `latestShot` doar HH:MM. Restul dispare (topArtist / latestShot → null).
+ * Clientul normal trimite exact numele din program, deci pentru el nu se schimbă nimic.
+ */
+export function sanitizeStats(stats: AnalyzeRequest["stats"], known: ReadonlySet<string>): AnalyzeRequest["stats"] {
+  return {
+    ...stats,
+    sets: [...new Set(stats.sets.filter((a) => known.has(a)))],
+    topArtist: stats.topArtist !== null && known.has(stats.topArtist) ? stats.topArtist : null,
+    latestShot: stats.latestShot !== null && HHMM.test(stats.latestShot) ? stats.latestShot : null,
+  };
 }
