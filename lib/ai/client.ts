@@ -4,7 +4,7 @@ import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, WrappedStats } from "@/lib/types";
 
 export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalSummary): AnalyzeRequest["stats"] {
-  // în ordinea în care le-ai văzut (QA: „De la Quavo la B.U.G. Mafia” ieșea invers), fiecare artist o dată
+  // în ordinea în care le-ai văzut (QA: ordinea ieșea inversă), fiecare artist o dată
   const sets = [...new Set([...s.sets].sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime()).map((m) => m.artist.slice(0, 80)))].slice(0, 60);
   return {
     sets,
