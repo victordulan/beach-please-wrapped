@@ -106,6 +106,7 @@ export type SlideData = {
   sub?: string;
   photos?: Blob[];
   badge?: string;
+  aiNote?: boolean; // textul de pe slide e scris de AI → etichetă mică „text generat cu AI” (Art. 9.2)
 };
 
 // Realtime (Task 1)

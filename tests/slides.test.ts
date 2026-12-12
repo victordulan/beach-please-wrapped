@@ -56,4 +56,11 @@ describe("buildSlides", () => {
     expect(p?.sub).toBe("Text AI");
     expect(p?.badge).toMatch(/AI/);
   });
+  it("fiecare slide cu caption AI e etichetat (Art. 9.2); fără AI, niciunul", () => {
+    const captions = { intro: "a", sets: "b", night: "c", mosh: "d", moments: "e", outro: "f" };
+    const withAi = buildSlides(empty, "night_shift", { personaLine: "p", captions }, opts);
+    for (const k of ["intro", "outro"]) expect(withAi.find((s) => s.key === k)?.aiNote).toBe(true);
+    const none = buildSlides(empty, "night_shift", null, opts);
+    expect(none.some((s) => s.aiNote)).toBe(false);
+  });
 });

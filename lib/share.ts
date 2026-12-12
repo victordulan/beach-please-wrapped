@@ -125,6 +125,14 @@ export async function drawSlide(
     ctx.fill();
     ctx.fillStyle = t.ink;
     ctx.fillText(slide.badge, PAD + 28, y + 16);
+    y += 72 + 24;
+  }
+
+  if (slide.aiNote && slide.badge !== "text generat cu AI") {
+    ctx.globalAlpha = 0.7;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText("✦ TEXT GENERAT CU AI", PAD, y);
+    ctx.globalAlpha = 1;
   }
 
   // Jos: de unde își face și privitorul Wrapped-ul (link + QR mic în colț).

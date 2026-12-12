@@ -36,6 +36,9 @@ export default function SlideView({ slide }: { slide: SlideData }) {
       {slide.badge && (
         <span className="self-start rounded-full bg-black/25 px-3 py-1 text-sm font-semibold">{slide.badge}</span>
       )}
+      {slide.aiNote && slide.badge !== "text generat cu AI" && (
+        <span className="self-start text-xs font-semibold uppercase tracking-wider opacity-70">✦ text generat cu AI</span>
+      )}
     </div>
   );
 }
