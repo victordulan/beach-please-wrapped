@@ -25,7 +25,7 @@ import {
   tickSession,
 } from "@/lib/mosh/session";
 import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
-import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
+import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
 import { myCrews } from "@/lib/crew";
@@ -77,6 +77,9 @@ export default function MoshPage() {
   const lastSent = useRef<number | null>(null);
   const lastSentAt = useRef(0);
   const maxSent = useRef<number | null>(null); // cel mai mare scor trimis în sesiunea asta (shouldSend)
+  const peakSinceSend = useRef<number | null>(null); // vârful de la ultima trimitere (e2e M2: tick-ul de 1 Hz îl rata)
+  const pubCtx = useRef<{ deviceId: string; nickname: string; crew: CrewTag | null } | null>(null);
+  const lastMotionT = useRef<number | null>(null); // performance.now() al ultimului eșantion (dt pentru gravitație)
   const songRef = useRef<NowPlaying | null>(null);
   const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
   const gotEvent = useRef(false);
@@ -152,21 +155,35 @@ export default function MoshPage() {
     // Chrome pe desktop trimite un eveniment cu valori null: nu e senzor, deci nu oprește timer-ul „no-sensor”.
     if (!isRealMotion(e)) return;
     gotEvent.current = true;
+    const t = performance.now();
+    const prevT = lastMotionT.current;
+    lastMotionT.current = t;
     const r = linearMagnitude(
       { acceleration: toVec(e.acceleration), accelerationIncludingGravity: toVec(e.accelerationIncludingGravity) },
       gravity.current,
+      prevT === null ? undefined : (t - prevT) / 1000,
+      prevT === null, // primul eșantion din sesiune: gravitația pornește din el
     );
     gravity.current = r.gravityEstimate;
-    samples.current.push({ t: performance.now(), m: r.magnitude });
+    samples.current.push({ t, m: r.magnitude });
     lastSampleAt.current = Date.now();
   }).current;
 
   async function requestWakeLock() {
     try {
       const lock = (await navigator.wakeLock?.request("screen")) ?? null;
+      if (!starting.current) {
+        // review-mosh M5: am ieșit din pit (sau s-a refuzat senzorul) cât așteptam: nu-l lăsăm agățat
+        lock?.release().catch(() => {});
+        return;
+      }
+      if (wakeLock.current && wakeLock.current !== lock) wakeLock.current.release().catch(() => {}); // fără două
       wakeLock.current = lock;
       setAwake(!!lock);
-      lock?.addEventListener("release", () => setAwake(false)); // sistemul îl poate lua (ecran ascuns, baterie)
+      // sistemul îl poate lua (ecran ascuns, baterie); unul înlocuit de noi nu mai schimbă starea
+      lock?.addEventListener("release", () => {
+        if (wakeLock.current === lock || wakeLock.current === null) setAwake(false);
+      });
     } catch {
       /* baterie slabă / mod economisire: mergem și fără */
       setAwake(false);
@@ -193,6 +210,9 @@ export default function MoshPage() {
     track("mosh_join", id);
     lastSent.current = null;
     maxSent.current = null;
+    peakSinceSend.current = null;
+    gotEvent.current = false; // review-phones M6 / e2e M8: verificarea „no-sensor” la fiecare intrare în pit
+    lastMotionT.current = null;
     session.current = startSession(Date.now());
     lastSampleAt.current = null;
     lastBuzz.current = null;
@@ -201,6 +221,7 @@ export default function MoshPage() {
     setGapNote(null);
     const nick = nickname.trim().slice(0, 16) || "Anonim";
     const crew = crews.find((c) => c.code === team) ?? null;
+    pubCtx.current = { deviceId: id, nickname: nick, crew };
     timers.current.push(
       window.setInterval(() => {
         const now = performance.now();
@@ -208,6 +229,7 @@ export default function MoshPage() {
         const mags = samples.current.map((s) => s.m);
         shown.current = smooth(shown.current, windowScore(mags));
         const s = Math.round(shown.current);
+        peakSinceSend.current = Math.max(peakSinceSend.current ?? s, s);
         const pg = peakG(mags);
         const at = Date.now();
         const gapsBefore = session.current.gapCount;
@@ -230,9 +252,12 @@ export default function MoshPage() {
         }
       }, UI_MS),
       window.setInterval(() => {
-        const sc = Math.round(shown.current);
+        // review-phones M5: pagina ascunsă (Android ține timer-ele) nu mai trimite scoruri și semne de viață
+        if (document.visibilityState === "hidden") return;
+        const sc = scoreToSend(Math.round(shown.current), peakSinceSend.current, maxSent.current);
         const now = Date.now();
         if (!shouldSend(sc, lastSent.current, now - lastSentAt.current, maxSent.current)) return;
+        peakSinceSend.current = null;
         lastSent.current = sc;
         lastSentAt.current = now;
         maxSent.current = Math.max(maxSent.current ?? sc, sc);
@@ -284,6 +309,9 @@ export default function MoshPage() {
     };
     const denied = () => {
       starting.current = false;
+      // review-mosh M5: fără senzor nu ținem ecranul aprins pe intro
+      wakeLock.current?.release().catch(() => {});
+      wakeLock.current = null;
       setError("denied");
     };
     if (typeof DME.requestPermission === "function") {
@@ -351,8 +379,14 @@ export default function MoshPage() {
   }
 
   function leavePit() {
-    stopAll();
     const b = bestRef.current;
+    // e2e M2: vârful sesiunii pleacă o dată pe /stage dacă ieșim înainte de tick-ul următor
+    const ctx = pubCtx.current;
+    if (b && ctx && b.score > (maxSent.current ?? 0) && document.visibilityState !== "hidden") {
+      maxSent.current = b.score;
+      void publishScore({ ...ctx, score: b.score, peakG: b.peakG, at: Date.now() });
+    }
+    stopAll();
     const stats = sessionStats(endSession(session.current, Date.now()));
     const before = bestMoshPeak();
     if (b && b.score > 0) {
