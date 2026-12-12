@@ -35,3 +35,17 @@ describe("#22.3 quiz-ul înaintea seturilor", () => {
     expect(quizVerdict(null, quiz)).toEqual({ correct: false, line: "Răspunsul: B." });
   });
 });
+
+describe("#22.4 scena de rezumat înaintea outro-ului", () => {
+  const summary = { festival: "Demo Fest", persona: "⚡ Mosh Pit Menace", topSets: ["A", "B", "C"], stats: [{ label: "Seturi", value: "14" }] };
+  it("outro cu rezumat → slide „summary” înainte, indexul duce la outro", () => {
+    const r = expandWithQuiz([s("sets", { quiz }), s("outro", { summary })]);
+    expect(r.slides.map((x) => x.key)).toEqual(["quiz", "sets", "summary", "outro"]);
+    expect(r.slides[2].summary).toEqual(summary);
+    expect(r.orig).toEqual([0, 0, 1, 1]);
+  });
+  it("rezumat gol (fără tip, fără seturi și fără cifre) → fără slide", () => {
+    const r = expandWithQuiz([s("outro", { summary: { festival: "X", persona: "", topSets: [], stats: [] } })]);
+    expect(r.slides.map((x) => x.key)).toEqual(["outro"]);
+  });
+});

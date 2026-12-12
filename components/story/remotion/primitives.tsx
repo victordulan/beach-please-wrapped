@@ -200,8 +200,10 @@ export function KineticNumber({ text, start = 0, lineHeight = 0.8 }: { text: str
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const reduced = useReducedMotion();
-  const lh = `${lineHeight}em`;
-  const room = "0.12em";
+  // Rândul ruletei e mai înalt decât glifa (1.2em), ca cifra vecină să nu se vadă peste mască;
+  // marginile negative păstrează în layout aceeași înălțime ca textul normal (lineHeight).
+  const H = 1.2;
+  const pull = `${(lineHeight - H) / 2}em`;
   return (
     <span style={{ display: "inline-flex", alignItems: "flex-start" }} aria-label={text}>
       {kineticTokens(text).map((t, i) => {
@@ -210,12 +212,15 @@ export function KineticNumber({ text, start = 0, lineHeight = 0.8 }: { text: str
         const column = t.digit ? [7, 8, 9, 0].map((o) => String((Number(t.ch) + o) % 10)) : [t.ch];
         // pornește de sub mască (+1 rând) și urcă până pe ultimul rând al coloanei (cifra reală)
         const rows = (1 - p) * 1 + p * -(column.length - 1);
-        const shift = `calc(${rows.toFixed(4)} * ${lh})`;
         return (
-          <span key={i} aria-hidden style={{ display: "inline-block", height: `calc(${lh} + ${room})`, overflow: "hidden", paddingRight: room, marginRight: `-${room}`, marginBottom: `-${room}` }}>
-            <span style={{ display: "flex", flexDirection: "column", translate: `0 ${shift}` }}>
+          <span
+            key={i}
+            aria-hidden
+            style={{ display: "inline-block", height: `${H}em`, marginTop: pull, marginBottom: pull, overflow: "hidden", paddingRight: "0.06em", marginRight: "-0.06em" }}
+          >
+            <span style={{ display: "flex", flexDirection: "column", translate: `0 ${(rows * H).toFixed(4)}em` }}>
               {column.map((c, r) => (
-                <span key={r} style={{ display: "block", height: lh, lineHeight }}>
+                <span key={r} style={{ display: "block", height: `${H}em`, lineHeight: H }}>
                   {c}
                 </span>
               ))}

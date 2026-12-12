@@ -49,6 +49,9 @@ const RAW: Record<string, Omit<SlideColors, "from" | "to">> = {
     mark: B.magenta,
   },
 };
+// #22.4: scena de rezumat folosește exact tokenii cardului PNG din lib/share.ts (drawSummary → slideTheme("outro")).
+RAW.summary = RAW.outro;
+
 export const SLIDE_THEME: Record<string, SlideColors> = Object.fromEntries(
   Object.entries(RAW).map(([k, v]) => [k, { ...v, from: v.stops[0][1], to: v.stops[v.stops.length - 1][1] }]),
 );
