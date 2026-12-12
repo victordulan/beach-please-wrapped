@@ -22,9 +22,16 @@ describe("cleanCrewTag", () => {
     expect(cleanCrewTag({ code: 42, name: "x" })).toBeNull();
   });
   it("nume interzis sau gol → „Crew fără nume” (codul nu apare niciodată pe proiector, review)", () => {
-    expect(cleanCrewTag({ code: "AB3K7Q", name: "pula" })?.name).toBe("Crew fără nume");
-    expect(cleanCrewTag({ code: "AB3K7Q", name: "" })?.name).toBe("Crew fără nume");
-    expect(cleanCrewTag({ code: "FUCKFUCK" })?.name).toBe("Crew fără nume");
+    expect(cleanCrewTag({ code: "AB3K7Q", name: "pula" })?.name).toBe("Crew fără nume · ab3");
+    expect(cleanCrewTag({ code: "AB3K7Q", name: "" })?.name).toBe("Crew fără nume · ab3");
+    expect(cleanCrewTag({ code: "FUCKFUCK" })?.name).toBe("Crew fără nume · fuc");
+  });
+  it("două crew-uri fără nume nu arată la fel pe /battle: sufix din id-ul de grup (deja hash, public)", () => {
+    const a = cleanCrewTag({ code: "A3F09B1C", name: "" });
+    const b = cleanCrewTag({ code: "7D20E4AA", name: "" });
+    expect(a?.name).toBe("Crew fără nume · a3f");
+    expect(b?.name).toBe("Crew fără nume · 7d2");
+    expect(a?.name).not.toBe(b?.name);
   });
   it("cod lung → tăiat la 8, fără simboluri", () => {
     expect(cleanCrewTag({ code: "ab-3k_7q-xyz99", name: "x" })?.code).toBe("AB3K7QXY");
