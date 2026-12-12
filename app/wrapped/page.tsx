@@ -16,7 +16,7 @@ import { openFilePicker } from "@/lib/picker";
 import { keepScreenOn } from "@/lib/wakeLock";
 import { crewFromSearch } from "@/lib/wrappedParams";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO, demoRun, demoSlideAI } from "@/lib/demo";
+import { DEMO, DEMO_FESTIVAL_LABEL, demoRun, demoSlideAI } from "@/lib/demo";
 import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
@@ -29,7 +29,7 @@ import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
 import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
-import { faceWarmer, whenIdle } from "@/lib/wrapped/warm";
+import { faceWarmer, warmShare, whenIdle } from "@/lib/wrapped/warm";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
 
@@ -70,6 +70,8 @@ export default function WrappedPage() {
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [slides, setSlides] = useState<SlideData[]>([]);
   const [extras, setExtras] = useState<StoryExtras | null>(null);
+  // c1 (Art. 9.2): story-ul de pe ecran e demo-ul (date fictive) → numele vine cu „exemplu · date simulate”
+  const [demoStory, setDemoStory] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
@@ -109,7 +111,8 @@ export default function WrappedPage() {
     const ai = await demoAI(run.aiKey, () =>
       fetchWrappedAI(toAnalyzeStats(run.aiStats, personaFromStats(run.aiStats, NO_FACES), NO_FACES)),
     );
-    setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
+    setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO_FESTIVAL_LABEL)); // eticheta în pastila fiecărui slide
+    setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
     crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
       buildSlides(st, ai?.persona ?? local, demoSlideAI(ai, run.liveMosh), {
@@ -143,6 +146,7 @@ export default function WrappedPage() {
       loadStoryScreen().catch(() => undefined);
       loadEvents().catch(() => undefined);
       loadCrewApi().catch(() => undefined);
+      void warmShare(); // fz1: chunk-ul qrcode al PNG-urilor, ca „Distribuie” să nu-l mai aștepte
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
 
@@ -236,6 +240,7 @@ export default function WrappedPage() {
         onStatus: setStatus,
       });
       setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
+      setDemoStory(false); // c1: poze sau „Fără poze” (ambele trec pe aici) → numele simplu, ca înainte
       crewAfterWrapped(out.stats, out.persona); // Crew: payload local + intrare în fundal
       setSlides(out.slides);
       track("wrapped_generated");
@@ -262,7 +267,8 @@ export default function WrappedPage() {
       {debugChip}
       <StoryScreen
         slideData={slides}
-        festivalName={META.festivalName}
+        festivalName={demoStory ? DEMO_FESTIVAL_LABEL : META.festivalName}
+        demo={demoStory}
         nextEdition={META.nextEdition}
         presaleUrl={META.presaleUrl}
         extras={extras}

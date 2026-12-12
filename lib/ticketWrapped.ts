@@ -32,8 +32,8 @@ export type TicketWrapped = {
   simulated: true;
 };
 
-/** Eticheta de pe fiecare ecran și din fiecare PNG: datele nu sunt ale nimănui (Art. 9.5). */
-export const SIMULATED_LABEL = "exemplu · date simulate";
+/** Eticheta de pe fiecare ecran și din fiecare PNG: datele nu sunt ale nimănui (Art. 9.5). O sursă, și pentru demo. */
+export { SIMULATED_LABEL } from "@/lib/simulated";
 export const MIN_OVERLAP_MIN = 15;
 
 const PROFILES = tickets.profiles as TicketProfile[];

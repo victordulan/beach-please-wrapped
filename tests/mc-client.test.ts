@@ -45,6 +45,16 @@ describe("fetchMCLines", () => {
     expect(Object.keys(JSON.parse(body)).sort()).toEqual(["kinds", "round", "snapshot", "venue"]);
   });
 
+  it("a doua verificare, pe proiector: un nume propriu sau o îmbrânceală care a scăpat de server e aruncată", async () => {
+    stub(
+      Response.json({
+        lines: [GOOD, { kind: "hype", tpl: "Ca Messi, sala sare la {avg}.", mood: "funny" }, { kind: "hype", tpl: "Hai, îmbrânciți-vă la {avg}.", mood: "hype" }],
+        dropped: 0,
+      }),
+    );
+    expect(await fetchMCLines(REQ)).toEqual({ ok: true, lines: [GOOD], dropped: 2 });
+  });
+
   it("429 cu retry-after → retryAfterMs", async () => {
     stub(Response.json({ error: "rate_limited", message: "x" }, { status: 429, headers: { "retry-after": "30" } }));
     expect(await fetchMCLines(REQ)).toEqual({ ok: false, retryAfterMs: 30_000 });

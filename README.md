@@ -48,11 +48,14 @@ Securitatea tabelelor (limite pe IP și pe telefon, `track_event`): `supabase/ha
   - **Pozele pleacă doar dacă** `NEXT_PUBLIC_AI_IMAGES=on` (după acordul organizatorilor) **și** utilizatorul bifează. Atunci pleacă maxim 24, micșorate la 512 px, cu fețele pixelate pe telefon înainte de trimitere. Dacă o față nu poate fi blurată, nu pleacă nicio poză.
   - **Gărzi pe `/api/analyze`** (endpoint public care plătește apeluri la Claude):
     - rate limit cu fereastră glisantă: ~10 cereri/min per telefon (`deviceId` aleator) + plasă de ~60/min per IP, ca sala și juriul de pe același Wi-Fi să nu se blocheze; în memorie, deci best-effort pe serverless (`lib/ai/rateLimit.ts`);
+    - buget global pe instanță: 100 de apeluri la Claude pe minut și 300 pe oră (fereastră glisantă). În Anthropic Console nu e pusă o limită lunară, deci plafoanele din cod sunt plafonul de cost;
     - body-ul e citit cu plafon înainte de parsare: 25 KB doar text, 4 MB cu poze → 413;
     - serverul refuză pozele fără `NEXT_PUBLIC_AI_IMAGES=on`, peste 24 sau care nu sunt base64 JPEG sub ~200 KB;
     - orice eroare (400/403/413/429/5xx, timeout) iese ca JSON scurt `{ error, message }`, fără stack, iar clientul cade pe textele locale, fără ecran de eroare.
 - **Claude Opus 5.5, crainicul de pe proiector** (`/api/mc`, effort `low`, ieșire structurată, fallback la refuz): scrie dinainte șabloane de replici cu locuri libere (`{lider}`, `{scor}`…), completate pe ecran din datele reale. La Claude pleacă doar cifre despre sală. Replicile poartă eticheta „AI · live”. Detalii mai jos, la „Crainicul AI”.
 - **Claude Opus 5.5, premiile găștii** (`/api/crew-awards`, același tipar): membrii pleacă redenumiți M1…Mn, doar cu cifre, fără porecle, coduri sau artiști. Fiecare premiu e verificat pe telefon contra datelor; textul e marcat „✦ text generat cu AI”.
+- **Claude Opus 5.5, raportul pentru artist de pe `/label`** (`/api/label-brief`, același tipar, F4): pleacă doar cifre pe piesă (telefoane, medie, vârf, secunde), cu piesele numite #1, #2…; titlurile le pune înapoi laptopul. Orice eșec duce la un rezumat local, fără AI. Textul AI e marcat „✦ Generat cu AI din date anonime”. Detalii mai jos, la „Song Heat”.
+- **THE DROP** (`/drop`, F1) nu face niciun apel la AI.
 - **Wrapped din bilet** (`/bilet`) nu face niciun apel la AI: textele lui au fost generate dinainte cu Claude din statisticile anonime ale profilurilor simulate și sunt marcate „text generat cu AI”.
 - **MediaPipe Face Detector** (Google, model BlazeFace short range): rulează **pe telefon**, nu pe server. Numără fețele (selfie / grup) și le blurează înainte de orice trimitere.
 - **Conținutul generat cu AI e marcat** (Art. 9.2): fiecare slide cu text scris de AI are eticheta „✦ text generat cu AI”, pe ecran și în imaginea salvată.
@@ -207,7 +210,7 @@ O bandă sub ecranul mare scrie o replică scurtă când se întâmplă ceva în
   - Apoi șterge toate cheile `bpw.*`. Rămân doar `bpw.qa` și textele demo `bpw.demoAI.*`.
   - Telefonul primește un id nou la următoarea folosire.
   - Rândurile vechi din `events` nu se pot șterge (RLS permite doar insert). Id-ul nou le desparte de telefon, iar ele rămân doar ca totaluri.
-- **/privacy** este o pagină statică cu harta datelor, în 11 rânduri: ce, unde, cât stă, temei, cum ștergi.
+- **/privacy** este o pagină statică cu harta datelor, în 18 rânduri: ce, unde, cât stă, temei, cum ștergi.
   - Arată și dacă pe acest server e pornită trimiterea de poze la AI (`NEXT_PUBLIC_AI_IMAGES`).
   - Coloana «Temei» e un draft pentru juristul organizatorului.
 - Fără dependențe noi, fără SQL, fără CSS nou. Teste: `tests/ledger.test.ts`, `tests/ledger-senders.test.ts`, `tests/privacy.test.ts`, `tests/privacy-delete.test.ts`, `tests/privacy-page.test.ts`.
@@ -220,3 +223,87 @@ Cheia Supabase din aplicație e publică (așa funcționează Supabase în brows
 - **`event_counts.n_demo`:** câte evenimente vin din demo (`ref = 'demo'`), ca dashboard-ul să le poată scădea.
 - **Ordinea (o dată, în SQL Editor, proiectul „hackstage-wrapped”):** (1) deploy cu clientul nou; (2) `hardening.sql` până la bannerul „PASUL 2”; (3) un eveniment real de pe telefon, apoi `select count(*) from public.rate_hits where bucket like 'ev:ip:%'` > 0; (4) `hardening-verify.sql` → „QA-RESULT OK”; (5) blocul „PASUL 2” (închide insert-ul direct). Scripturile sunt idempotente; verificarea face rollback.
 - **Topicul realtime e public:** tot ce vine pe el e tratat ca text străin. Melodia e curățată doar pe primele 1000 de caractere (un text uriaș nu mai poate bloca telefoanele), poreclele sunt tăiate la 16 caractere înainte de orice filtru.
+
+## THE DROP: drop-ul nopții (F1)
+
+**Ce face.** Operatorul apasă DROP pe `/drop`, laptopul legat la proiector. Pe toate telefoanele cu `/mosh` deschis (în pit sau pe ecranul de intrare) pornește numărătoarea: anunțul, apoi 3, 2, 1, SARI!. Sala sare 10 secunde. Fiecare telefon își măsoară săritura cu senzorul propriu, pe aceeași scară 0–100 ca în pit. Măsoară și reflexul: cât a trecut de la zero până la prima săritură de cel puțin 60.
+
+La final, proiectorul arată rezultatul sălii:
+- câte telefoane au sărit și energia sălii;
+- cât de sincron a sărit sala (procentul de reflexe aflate la ±400 ms de mediană);
+- cel mai rapid reflex și top 3 porecle;
+- linia sponsorului: „Drop-ul nopții, adus de …”.
+
+Fiecare telefon primește înapoi scorul lui, locul („Locul 2 din 27”) și rezultatul sălii.
+
+**Pe telefon.**
+- Telefonul din pit și Android-ul de pe ecranul de intrare intră singure în drop, dacă senzorul trimite date în primele 300 ms.
+- iPhone-ul care n-a intrat în pit vede un banner „Intră în drop”. Tap-ul cere permisiunea senzorului.
+- „Renunț” sau ieșirea din pagină înainte de final: nu se trimite nimic.
+- La zero apare un singur flash, niciodată stroboscop. Cu „Reduce motion” activat nu apare deloc.
+- Android vibrează la 3, 2, 1 și la SARI.
+
+**Operatorul.**
+- Pe `/drop`: D = drop în 10 s, 3 = drop în 3 s, R = înapoi.
+- R în mijlocul drop-ului oprește doar proiectorul: telefoanele termină numărătoarea și scriu „Rezultatul sălii n-a ajuns”. Un D apăsat după R pornește un drop nou, care îl înlocuiește pe cel oprit și pe telefoane (câmpul `replaces` din cue). Fiecare R urmat de D mai adaugă 2N livrări la calculul de mai jos.
+- `/drop?qa` trimite un drop de test, pe care îl primesc doar telefoanele cu `?qa`.
+- Pagina se poate reîncărca în timpul drop-ului: își reia numărătoarea din sessionStorage.
+- Contorul „N telefoane în pit acum” numără telefoanele care au trimis scor în ultimele 7 s.
+
+**Fluxul de date** (Supabase Realtime, broadcast):
+1. `/drop` trimite cue-ul pe topicul `drop`: un id aleator, în cât timp vine zero, lungimea ferestrei, sponsorul și ora trimiterii. Îl retrimite o singură dată, după ~1 s, cu același id, dar doar dacă mai sunt cel puțin 1,5 s până la zero. Un telefon care l-a primit deja ignoră retrimiterea.
+2. Fiecare telefon intrat în drop trimite un singur rezultat pe topicul `drop_res`, după 0–3 s de jitter. Rezultatul conține id-ul drop-ului, un id aleator al telefonului, porecla, scorul și reflexul. Topicul îl ascultă doar `/drop`.
+3. La 4,5 s după finalul ferestrei, `/drop` trimite un singur rezultat al sălii pe topicul `drop`: top 3 porecle, cel mai rapid și scorurile fără nume, ca fiecare telefon să-și afle locul.
+
+Drop-ul nu scrie nimic în baza de date și nu adaugă evenimente noi. Toate trimiterile trec prin `lib/realtime.ts`, așa că apar în „Ce a plecat de pe telefon” (F11). `/privacy` are un rând nou pentru drop.
+
+Fișiere: logica, testată, e în `lib/mosh/drop.ts`, `lib/mosh/dropPhone.ts` și `lib/mosh/dropOperator.ts`. Interfața e în `components/drop/*`, `app/mosh/layout.tsx` și `app/drop/*`. Sponsorul vine din `lib/sponsor.ts`.
+
+**AI.** Niciunul. Drop-ul nu trimite nimic la Claude.
+
+**Limite.**
+- Fiecare telefon își calculează ora de zero din momentul în care a primit cue-ul. Diferențele de rețea (de obicei 50–300 ms) se văd ca mică împrăștiere a zero-ului. Reflexul se măsoară față de zero-ul propriu al fiecărui telefon.
+- Un cue ajuns la peste 2,5 s după zero e ignorat. Verificarea folosește ceasul telefonului, deci un telefon cu ora dată greșit cu câteva secunde poate pierde drop-ul.
+- iPhone nu are vibrație din browser, are doar numărătoarea și flash-ul. Android vibrează doar după ce omul a atins pagina măcar o dată.
+- Rezultatele trimise exact în secunda în care se reîncarcă `/drop` se pierd. Drop-ul în sine continuă.
+- Tab-ul `/drop` trebuie să stea în față. În fundal, browserul încetinește timerele.
+- Fără Supabase, drop-ul merge doar între taburile aceluiași browser.
+- `/drop` și topicurile `drop` / `drop_res` sunt publice, ca `now_playing` de pe `/stage`. Oricine deschide `/drop` poate porni un drop pe toate telefoanele cu `/mosh` deschis, iar cine ascultă topicul poate trimite un rezultat fals. E acceptabil pentru demo; în producție ar trebui un secret de operator sau canale private. Ca un script să nu poată ține `/mosh` acoperit, un telefon acceptă cel mult 6 drop-uri noi în 2 minute.
+- Un telefon sau un laptop cu ceasul dat greșit cu peste ~5 s vede drop-urile de 3 s ca „întârziate” și nu intră în ele. Repetiția se face pe laptopul și telefoanele de la demo, cu ora automată.
+- iPhone-urile rămase pe ecranul de intrare din `/mosh` au nevoie de un tap și de permisiunea senzorului, deci la drop-ul de 3 s intră aproape mereu târziu. Cu jurații pe ecranul de intrare, folosește D (10 s).
+
+**Calculul mesajelor.** Supabase Free permite 100 de mesaje/s pe proiect, iar fiecare broadcast se numără o dată pentru fiecare abonat. Pentru N telefoane cu `/mosh` deschis:
+- cue-ul: N livrări;
+- retrimiterea: N livrări;
+- rezultatele: N livrări, doar spre `/drop`;
+- rezultatul sălii: N livrări.
+
+Total: 4N livrări pe drop, plus N + 3 trimiteri, dacă se numără și ele. Pentru 30 de telefoane: 120 de livrări (cel mult 153 cu trimiterile), întinse pe ~25 s.
+
+Vârfurile, cu 30 de telefoane în pit și `/stage` deschis:
+- Supabase numără 1 mesaj trimis + 1 pe abonat, ca medie pe un minut. Scorurile spre `/stage`: 30 trimise + 30 livrate, plus „ce cântă acum” (30 livrări la 5 s): ~66/s.
+- Cât timp `/drop` e în față pe ecranul de start, scorurile ajung și la el: ~96/s, adică la limită. În fundal nu mai ascultă.
+- De la apăsarea DROP, `/drop` se dezabonează de la scoruri și se reabonează abia la 3 s după rezultatul sălii.
+- Cea mai grea secundă (cue-ul, retrimiterea sau rezultatul sălii) ajunge la ~96, dar limita e media pe ultimul minut, deci o secundă nu contează. Rezultatele vin cu jitter (~10/s timp de 3 s).
+- Drop-ul în sine nu ridică traficul; `/drop` ținut în față pe start îl ridică cu 50%.
+
+Plafonul (telefoane care sar continuu): ~45 cu `/stage` singur, ~31 cu `/drop` în față, ~23 dacă și `/battle` e deschis. Peste atât: `/drop` în față doar când dai drop-ul, fără `/battle` în paralel, sau planul Pro.
+
+## Song Heat și /label (F4)
+
+**Ce face.** Cât timp ești în pit (Mosh Mode), telefonul ține minte cât de tare te-ai mișcat la fiecare piesă pusă pe ecranul mare: vârful, media și câte secunde ai stat în pit. La schimbarea piesei trimite un singur rând anonim. Pe `/label` (proiectorul pentru artiști și case de discuri), piesele apar în clasament după reacția reală a sălii, cu `n` = câte telefoane au măsurat piesa. Butonul „Raport pentru artist” scrie un rezumat: piesa care a ridicat sala, 3 observații, o mutare în setlist și momentul bun pentru un sponsor.
+
+**Fluxul datelor.**
+1. `/mosh` → `publishScore()` (`lib/realtime.ts`) → `observeScore(scor)` (`lib/songHeat.ts`): o singură linie, sincronă, care nu întârzie scorul.
+2. Piesa curentă vine din abonarea comună la `now_playing` (fără canal nou). Piesele auzite sub 5 s nu se trimit.
+3. Rândul pleacă la schimbarea piesei, la „Oprește”, după 15 s fără scoruri și când se ascunde pagina, după 0–2 s de așteptare aleatoare, prin RPC-ul `song_heat_add` (`supabase/song_heat.sql`).
+4. Telefonul apare doar ca `sha256('song_heat:' + id)`, fără poreclă, crew sau IP. În modul test (`?qa`), rândurile au `qa = true` și nu intră în `song_heat_agg`.
+5. `/label` citește view-ul `song_heat_agg` la fiecare 3 s, doar cât tab-ul e vizibil. View-ul are doar totaluri pe piesă, fără hash-uri.
+
+**AI.** `/api/label-brief` → Claude (`claude-opus-5-5`, effort `low`, ieșire structurată, fallback pe server la refuz). Pleacă doar cifre: piesele ca `#1, #2…`, cu telefoane, medie, vârf și secunde. Titlurile rămân pe laptop și se pun înapoi în text. Răspunsul e validat: indici din set, 3 observații, fără streamuri, vânzări sau clasamente inventate. Orice eșec duce la rezumatul local, fără AI, în același format. Textul AI e marcat „Generat cu AI din date anonime”.
+
+**Limite.** 6 rapoarte/min pe IP, 10/min și 60/oră pe instanță; plafonul de cost e cel din cod, pe fiecare instanță Vercel (în Anthropic Console nu e pusă o limită lunară). În baza de date: 12 rânduri/min pe telefon și 600/min pe IP. Sub 3 piese cu cel puțin 2 telefoane, `/label` arată și carduri simulate (`data/artists-sim.json`), marcate „Simulat pentru demo”. Fără `supabase/song_heat.sql` rulat, telefonul face cel mult un RPC eșuat pe sesiune, apoi tace. Ștergere după campanie: `truncate public.song_heat;`.
+
+**Modul test.** `/label` fără `?qa` arată mereu doar datele reale; `/label?qa` arată și rândurile de test, fără să țină minte modul. Telefoanele care au scanat QR-ul de pe `/label?qa` rămân însă în modul test (`bpw.qa`): înainte de demo, pe fiecare telefon al echipei apeși pastila „Mod test” → Ieși (sau deschizi `/mosh?qa=0`), altfel rândurile lor lipsesc din clasamentul real.
+
+**Ce poate strica un străin.** Cheia Supabase din browser e publică, deci oricine o are poate adăuga piese inventate în clasament (doar text scurt, afișat ca text) și poate umfla numărul de telefoane, până la limitele de mai sus. Titlul și artistul unei piese vin din primul rând raportat, ca un apel anonim să nu poată redenumi o piesă reală. Înainte de demo: `truncate public.song_heat;`. Fișiere: `lib/songHeat.ts`, `lib/labelBrief.ts`, `lib/ai/labelBriefSchema.ts`, `app/api/label-brief/route.ts`, `app/label/*`, `supabase/song_heat.sql`.

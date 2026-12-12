@@ -7,7 +7,8 @@
 //   3. schemă strictă: doar cifre, tipuri și venue; cheile în plus (nickname, titlu) sunt aruncate de zod;
 //   4. buget global pe instanță (6 apeluri AI/min) → 429.
 // După răspuns, fiecare replică trece prin validateTemplate (fără cifre, fără nume de artiști sau festival,
-// fără teme interzise). Orice eroare iese ca JSON scurt { error, message }; ecranul rămâne pe replicile locale.
+// fără teme interzise, fără majuscule care arată a nume sau marcă). Orice eroare iese ca JSON scurt
+// { error, message }; ecranul rămâne pe replicile locale.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -15,7 +16,7 @@ import { clientIp, readBodyCapped } from "@/lib/ai/guards";
 import { MAX_MC_BODY, MCRequest } from "@/lib/ai/mcSchema";
 import { createRateLimiter } from "@/lib/ai/rateLimit";
 import { FESTIVAL_BRAND } from "@/lib/festival";
-import { AI_KINDS, MOODS, tidyTemplate, validateTemplate } from "@/lib/stageMC";
+import { AI_KINDS, MOODS, OPENERS, PROMPT_EXAMPLES, tidyTemplate, validateTemplate } from "@/lib/stageMC";
 import { SLOTS } from "@/lib/timetable";
 
 export const maxDuration = 20;
@@ -54,14 +55,8 @@ const { parse: _parse, ...OUTPUT_FORMAT } = betaZodOutputFormat(Loose);
 // Numele stau doar în data/ (Art. 9.1): aici doar le importăm, ca filtrul să le respingă din replici.
 const NAMES = [FESTIVAL_BRAND.name, ...new Set(SLOTS.map((s) => s.artist))];
 
-const ANGLES = [
-  "comentator sportiv la o finală",
-  "știri de ultimă oră",
-  "documentar despre natură",
-  "prognoza meteo",
-  "prezentator de gală",
-  "pilot care anunță turbulențe",
-];
+// Fără „comentator sportiv” (review 17:20): stilul cerea nume de sportivi și de competiții.
+const ANGLES = ["știri de ultimă oră", "documentar despre natură", "prognoza meteo", "prezentator de gală", "pilot care anunță turbulențe"];
 
 const SYSTEM = `Ești crainicul de pe ecranul mare al unui festival, la Moshpit Meter: telefoanele din pit măsoară cât de tare sare publicul (scor 0–100).
 Scrii ȘABLOANE de replici scurte, în română, cu diacritice corecte. Ton: energic, cald, amuzant, ca un MC bun. Fără cringe, fără hashtag-uri, fără emoji, fără semnul exclamării.
@@ -70,7 +65,10 @@ Cifrele și numele NU le scrii tu. Folosești doar aceste locuri libere, pe care
 {online} = câte telefoane sunt în pit, deja cu substantivul („47 de telefoane”); {avg} = energia medie a sălii; {max} = cel mai mare scor live; {record} = recordul serii; {lider} = liderul (om sau crew); {scor} = scorul liderului; {gap} = diferența dintre primele două crew-uri; {melodia} = titlul melodiei, DOAR la tipul song.
 Orice cifră scrisă direct face replica invalidă.
 Tipurile: hype = sala tocmai a explodat; record = recordul serii tocmai a căzut; leader = lider nou în clasament; overtake = un crew l-a depășit pe celălalt; close = primele două crew-uri sunt aproape la egalitate; song = a pornit o melodie; cta = invitație să scaneze codul QR și să intre în pit.
-Reguli stricte: maximum 60 de caractere fără locurile libere; fără nume de artiști, festivaluri, branduri sau persoane; fără alcool, droguri, fumat, sex, politică, religie; siguranța publicului: nu îndemna niciodată la împins, lovit, călcat sau urcat pe scenă ori pe umeri (mosh-ul înseamnă sărit, nu bătaie); nu ironiza pe nimeni și nu comenta aspectul fizic; nu promite premii.
+Reguli stricte: maximum 60 de caractere fără locurile libere; fără nume de artiști, festivaluri, branduri, sportivi, echipe sau persoane; fără alcool, droguri, fumat, sex, politică, religie; siguranța publicului: nu îndemna niciodată la împins, îmbrâncit, dat din coate, lovit, călcat, urcat pe scenă ori pe umeri, crowd surfing, stage diving, wall of death sau circle pit și nu trimite pe nimeni spre gard (mosh-ul înseamnă sărit, nu bătaie); nu jigni pe nimeni (fără „prost”, „fraier” și altele), nu ironiza pe nimeni și nu comenta aspectul fizic; nu promite premii.
+Majuscule: fiecare propoziție începe cu un loc liber sau cu un cuvânt obișnuit din lista de mai jos, niciodată cu un nume, o marcă sau un cuvânt străin. În rest scrii doar cu litere mici; singura excepție e QR. O replică ce încalcă regula e aruncată.
+Cuvinte cu care poate începe o propoziție (cu majusculă): ${OPENERS.join(", ")}.
+Exemple de formă (nu le copia): ${PROMPT_EXAMPLES.map((e) => `${e.kind}: „${e.tpl}”`).join("; ")}.
 Scrie exact 2 replici diferite pentru fiecare tip cerut. Folosește „unghi” ca stil, fără să-l numești.`;
 
 export async function POST(req: Request): Promise<Response> {

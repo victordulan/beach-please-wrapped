@@ -131,6 +131,47 @@ describe("POST /api/mc", () => {
     expect(j.dropped).toBe(3);
   });
 
+  it("filtrul de pe server: nume proprii, mărci și îndemnurile periculoase din probe-ul reviewerului → aruncate", async () => {
+    const probe = [
+      { kind: "hype", tpl: "Ca Messi, sala sare la {avg}.", mood: "funny" },
+      { kind: "hype", tpl: "Red Bull vă dă aripi: {avg}.", mood: "hype" },
+      { kind: "hype", tpl: "Andrei Șelaru sare cu voi.", mood: "hype" },
+      { kind: "hype", tpl: "Faceți un wall of death.", mood: "hype" },
+      { kind: "hype", tpl: "Crowd surf până la gard.", mood: "hype" },
+      { kind: "hype", tpl: "Îmbrânciți-vă, sala.", mood: "hype" },
+      { kind: "hype", tpl: "Dați din coate în pit.", mood: "hype" },
+      { kind: "record", tpl: "Sala e plină de fraieri: {record}.", mood: "funny" },
+    ];
+    create.mockResolvedValue(reply({ lines: [GOOD, ...probe] }));
+    const j = await (await post(BODY)).json();
+    expect(j.lines).toEqual([GOOD]);
+    expect(j.dropped).toBe(probe.length);
+  });
+
+  it("promptul: fără stilul de comentator sportiv (în nicio rundă), cu regula majusculelor și exemple care trec de filtru", async () => {
+    const { PROMPT_EXAMPLES, OPENERS } = await import("@/lib/stageMC");
+    for (let round = 0; round < 6; round++) {
+      expect((await post({ ...BODY, round })).status).toBe(200);
+    }
+    const angles = new Set<string>();
+    for (const [p] of create.mock.calls) {
+      const state = JSON.parse(String(p.messages[0].content).split("\n")[1]);
+      angles.add(state.unghi);
+      expect(state.unghi).not.toMatch(/sportiv|comentator|finală|meci|campion/i);
+    }
+    expect(angles.size).toBeGreaterThanOrEqual(4); // stilurile rămase se rotesc în continuare
+    const system: string = create.mock.calls[0][0].system;
+    expect(system).not.toMatch(/comentator|finală/i);
+    expect(system).toContain("QR");
+    expect(system).toMatch(/fiecare propoziție începe/i);
+    for (const e of PROMPT_EXAMPLES) expect(system).toContain(e.tpl);
+    for (const w of ["hai", "sala", "toată", "încă", "recordul", "săriți", "aplauze"]) {
+      expect(OPENERS).toContain(w);
+      expect(system).toContain(w);
+    }
+    for (const w of ["wall of death", "circle pit", "crowd surfing", "stage diving", "gard"]) expect(system).toContain(w);
+  });
+
   it("replicile vin fără „!” (regula de ton)", async () => {
     create.mockResolvedValue(reply({ lines: [{ kind: "hype", tpl: "Sala arde la {avg}!", mood: "hype" }] }));
     expect((await (await post(BODY)).json()).lines[0].tpl).toBe("Sala arde la {avg}.");

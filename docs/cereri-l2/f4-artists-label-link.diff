@@ -1,0 +1,30 @@
+diff --git a/components/dashboard/ArtistsPanel.tsx b/components/dashboard/ArtistsPanel.tsx
+index 169b3ad..28ec511 100644
+--- a/components/dashboard/ArtistsPanel.tsx
++++ b/components/dashboard/ArtistsPanel.tsx
+@@ -2,6 +2,7 @@
+ 
+ // „Pentru artiști" (issue #14): Wrapped-ul artistului, pentru casele de discuri. Simulat, doar text (Art. 9.1: fără poze sau logo-uri).
+ 
++import Link from "next/link";
+ import { useState } from "react";
+ import { ARTISTS, artistById, FEATURED_ARTIST_ID } from "@/lib/artists";
+ import { FESTIVAL } from "@/lib/festival";
+@@ -50,7 +51,16 @@ export default function ArtistsPanel() {
+         <div className="mt-5 rounded-[22px] bg-gradient-to-br from-[#3A1260] via-[#1A1150] to-[#001030] p-5 shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)] md:p-7">
+           <div className="flex flex-wrap items-center justify-between gap-3">
+             <p className="text-[15px] font-semibold text-white/70">Wrapped-ul artistului</p>
+-            <SimChip size="lg" />
++            <div className="flex items-center gap-2">
++              {/* F4: clasamentul real, piesă cu piesă, din pit (Song Heat, /label) */}
++              <Link
++                href="/label"
++                className="rounded-full bg-[#73F94C]/15 px-3 py-1 text-[13px] font-semibold text-[#73F94C] hover:bg-[#73F94C]/25"
++              >
++                Date reale din sală →
++              </Link>
++              <SimChip size="lg" />
++            </div>
+           </div>
+           <h2
+             className="mt-1 text-5xl leading-none font-black break-words uppercase md:text-7xl"

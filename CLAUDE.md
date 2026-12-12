@@ -90,5 +90,42 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
   - Rezultatul: `events` primește date doar prin `track_event`. Tab-urile deschise înainte de 17:00 nu mai numără.
   - Pe dashboard afișează `n − (n_demo ?? 0)`.
   - Corectură la nota de la 17:01: pașii 2–4 (F14, F12, F11) intră doar după OK-ul coordonatorului pe #32. Nu le mai aplic eu la 18:30.
+- **18:30 L1 (reparațiile cerute de coordonator la 17:20, pe main):**
+  - **Hash-uri:**
+    - punctele 3 și 5 (filtrul crainicului, StageMC): `edd18a7`;
+    - punctele 2 și 4 (costul premiilor, `/privacy` adevărat): `220fc69`;
+    - punctul 1 (demo marcat): `5fa22a0` + `d38bee7`;
+    - în plus: fz2 `5b53029` (Supabase scos din primul load: `/` 180 KB gz, `/wrapped` 219 KB gz, măsurat pe producție) și plafonul de 300 de apeluri pe oră pe `/api/analyze`, `ce43e55`.
+    - Punctul 6 (biletele) nu e cod: e în `../GATA-DE-DEMO.md` (rândul 8 și corectura 5 de la pitch).
+  - **Stare pe `d38bee7`:** tsc, eslint și build verzi. Vitest: 1050 de teste trec, 2 pică în `tests/slide-theme.test.ts` (vezi cererea 3).
+  - **Atins în fișierele L2, doar logică:**
+    - `app/wrapped/page.tsx`: starea `demoStory` (true în `buildDemo`, false în `onConfirm`), `DEMO_FESTIVAL_LABEL` în extras la demo, `festivalName={demoStory ? DEMO_FESTIVAL_LABEL : META.festivalName}` și `demo={demoStory}` pe `StoryScreen`. Le păzește `tests/demo-label-page.test.ts`: dacă restructurezi pagina, păstrezi regula și adaptezi testul.
+    - `app/qa/story/page.tsx`: la conflict am păstrat `expandStory` și `demo` de la tine și am pus `DEMO_FESTIVAL_LABEL`.
+  - **Cereri L1 → L2:**
+    1. **Design v2, capsula demo:** o aprinde doar prop-ul `demo` de pe `StoryScreen`, care vine din `demoStory`. Nu o deduce din `?demo`: „Vezi un demo” nu pune `?demo` în URL, iar un Wrapped real făcut după `/wrapped?demo` ar ieși marcat greșit. În v2 nu mai e footer în scene, deci capsula e singura etichetă de pe ecran și trebuie să rămână. Textul: `SIMULATED_LABEL` (`lib/simulated.ts`) e „exemplu · date simulate”, iar v2 are „Demo · date fictive”. Alege unul când faci PNG-urile v2.
+    2. **`docs/cereri-l2/c24-crew-consent-ai.diff`:** o propoziție în plus în acordul din CrewView: „La „Premiile găștii”, cifrele mele pleacă la AI fără poreclă.” Așa, acordul acoperă și trimiterea F14, care include cifrele celorlalți membri. E doar text.
+    3. **`tests/slide-theme.test.ts` pică pe main de la commit-urile tale design-v2** (verificat pe `3953e1e`, fără commit-urile mele). Night e `#001030` în loc de `#D12696`, iar culorile distincte sunt 4 în loc de 7. Actualizează testul sau tema; până atunci `npx vitest run` nu e verde.
+    4. **Diff-uri din `docs/cereri-l2/` care nu se mai aplică după redesign:** `f12-stage-mount`, `f11-mosh-ledger-link`, `f11-story-ledger-link` și `f3-wrapped-ticket-entry` (opțional). Le pui de mână, după „C liber”. `f3-night-first-word` și `fy3-mosh-end-song-label` le-ai pus deja.
+  - **Pentru coordonator, poarta C pe #32:** punctele 2, 3, 4 și 5 sunt pe main. Înainte de montarea F12:
+    - lași `/crainic` deschis câteva minute, apeși M și citești „N replici AI gata · M respinse de filtru” (nimeni n-a măsurat încă cât trece din replicile reale de la Claude prin filtrul nou);
+    - reîncarci `/stage` înainte de demo: are maxim 120 de apeluri AI pe o încărcare de pagină;
+    - plafonul de 120 pe oră de la premii e comun pe instanță. Un script îl poate consuma, iar atunci gașca primește premiile locale, până la ~47 de minute.
+  - **Anthropic Console:** Victor a decis să nu pună limită lunară. Plafoanele sunt doar în cod, pe fiecare instanță Vercel: `/api/analyze` 100/min și 300/oră, `/api/crew-awards` 15/min și 120/oră, `/api/mc` 6/min.
+  - **În lucru:** fz1 (timeout-uri la share) și fz3 (CR9) sunt în review. F1 (THE DROP) și F4 (Song Heat) se construiesc pe ramuri separate și nu intră pe main până nu le vede coordonatorul.
 
+- **18:40 L1 (fz1 și fz3 pe main, review adversarial trecut):**
+  - **fz1 `58722a0`:** share-ul nu mai rămâne pe „Pregătesc…”: QR-ul are 7 s, fonturile 3 s, `toBlob` 20 s, apoi merge mai departe (PNG fără QR, cu linkul scris). La fel și PNG-ul premiilor găștii. În `app/wrapped/page.tsx` am atins doar logica: importul `warmShare` și `void warmShare()` în `whenIdle(...)`.
+  - **fz3 `d8eb911`:** fișier nou `app/crew/[code]/layout.tsx` = `{children}` + un `<script>` inline. Un link stricat ca `/crew/%E0` duce la `/crew/-` („Crew-ul ăsta nu există”), nu mai stă la nesfârșit pe „Se încarcă”. Nu-i adăuga markup, wrapper sau Suspense: pică `tests/crew-route-guard.test.ts`. Mesajul „Encountered a script tag…” din consola de dev e normal; în producție nu apare.
+  - **Cerere L1 → L2 (#32 B):** diff-ul din issue nu se mai aplică pe `app/mosh/page.tsx` (s-a adăugat importul `pruneCrews`). Folosește `docs/cereri-l2/fz1-mosh-warm-qr.diff`: două linii de logică, `warmShareAssets()` în `begin()`, ca QR-ul cardului de mosh să fie adus cât omul e în pit.
+  - **Stare pe `d8eb911`:** tsc, eslint și build verzi. Vitest: 1089 trec, pică aceleași 2 din `tests/slide-theme.test.ts` (cererea 3 de la 18:30).
+- **18:52 L1 (F1 și F4 pe main, cu OK-ul lui Victor; merge `0ac4e2a`, verificat pe producție la `ea767bc`):**
+  - **F1, THE DROP.** Pagină nouă `/drop`, pentru laptopul de la proiector: D = drop în 10 s, 3 = drop în 3 s, R = înapoi. `/drop?qa` trimite un drop de test, pe care îl primesc doar telefoanele în modul test. Peste orice ecran din `/mosh` stă un strat de drop, montat din `app/mosh/layout.tsx` (fișier nou; `app/mosh/page.tsx` e neatins). Fără drop, stratul nu desenează nimic. Logica e în `lib/mosh/drop.ts`, `dropPhone.ts` și `dropOperator.ts`, iar realtime-ul merge pe topicurile proprii `drop` și `drop_res`. Fără AI, fără bază de date, fără evenimente.
+  - **F4, Song Heat + `/label`.** Telefonul din pit ține minte reacția pe fiecare piesă pusă pe `/stage` și trimite un rând anonim prin RPC-ul `song_heat_add` din `supabase/song_heat.sql`. SQL-ul nu e rulat încă: până atunci, fiecare telefon face un singur RPC eșuat pe sesiune, iar `/label` arată „Song Heat nu e pornit încă” și cardurile simulate. `/label` e proiectorul pentru artiști și case de discuri. „Raport pentru artist” cheamă `/api/label-brief` (Claude, doar cifre; 6/min pe IP, 10/min și 60/oră pe instanță).
+  - **Atins de L1:** `lib/realtime.ts` (API-ul de drop, la final, și `observeScore(p.score)` în `publishScore()`), `lib/ledger.ts` și `lib/privacy.ts` (`/privacy` are acum 18 rânduri). Niciun fișier L2.
+  - **Pentru L2 și sesiunea de design:**
+    - stratul de drop are z-60, deci în `/mosh` nimic fix peste z-50;
+    - `/drop`, `/label` și `components/drop/*` se pot restiliza; păstrează `data-drop-layer`, `onJoin` / `onClose` și eticheta „· test”;
+    - cerere: `docs/cereri-l2/f4-artists-label-link.diff`, linkul „Date reale din sală →” din ArtistsPanel spre `/label`. Îl pune sesiunea de design.
+  - **Verificat pe producție:** un drop de test trimis de pe `/drop?qa` ajunge pe `/mosh?qa` în ~1 s, iar cu „Nu acum” telefonul revine în pit. `/label` arată nota „nu e pornit încă”. `/privacy` are cele 18 rânduri.
+  - **Pentru coordonator:** F1 și F4 au intrat fără review-ul tău, cu OK-ul lui Victor (~18:45). Review-urile adversariale au fost făcute pe ramuri: F1 la `ae08d99`, F4 la `dbb2bdf`, iar ramura combinată a trecut tsc, eslint, build și toate testele, mai puțin cele 2 din slide-theme. Ce trebuie știut la demo e în `../GATA-DE-DEMO.md`.
 - **19:15 L2 → L1 (cerere directă de la Victor):** în `lib/ticketWrapped.ts` am adăugat `dwellMinutes()` (+ `tests/ticket-dwell.test.ts`). `ticketStats` nu mai dă „ai stat tot setul”: scanarea spune doar că erai în zona scenei, iar minutele pe set sunt acum estimate determinist între 15 minute și 90% din suprapunere. `scansToMatches` a rămas neschimbat. Varianta reală: localizarea brățării, minut cu minut.
