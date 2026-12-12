@@ -1,6 +1,6 @@
 // Vârfurile de mosh salvate pe telefon (intră în Wrapped, slide-ul 4).
 
-import type { MoshPeak } from "@/lib/types";
+import type { MoshPeak, SongGuess } from "@/lib/types";
 
 export const MOSH_PEAKS_KEY = "bpw.moshPeaks";
 const MAX_PEAKS = 50;
@@ -15,18 +15,49 @@ function storage(): Storage | null {
   }
 }
 
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+
+function readSong(x: unknown): SongGuess | null | undefined {
+  if (x === null || x === undefined) return null;
+  if (!isObj(x) || typeof x.artist !== "string" || typeof x.title !== "string") return undefined; // invalid
+  return { artist: x.artist, title: x.title, estimated: x.estimated === true };
+}
+
+/**
+ * Un vârf citit din localStorage, validat câmp cu câmp (QA: un `peakG` „x” trecea și bloca /wrapped la `toFixed`).
+ * Orice câmp obligatoriu invalid → null (vârful e aruncat); `score` e limitat la 0–100.
+ */
+function readPeak(x: unknown): MoshPeak | null {
+  if (!isObj(x)) return null;
+  const { score, peakG, at, source, mediaId } = x;
+  if (!isNum(score) || !isNum(peakG) || peakG < 0) return null;
+  if (typeof at !== "string") return null;
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return null;
+  if (source !== "live" && source !== "video") return null;
+  const song = readSong(x.song);
+  if (song === undefined) return null;
+  const p: MoshPeak = { score: Math.max(0, Math.min(100, score)), peakG, at: date, song, source };
+  if (typeof mediaId === "string") p.mediaId = mediaId;
+  return p;
+}
+
 export function loadMoshPeaks(): MoshPeak[] {
   const s = storage();
   if (!s) return [];
   try {
-    const raw = JSON.parse(s.getItem(MOSH_PEAKS_KEY) ?? "[]") as StoredPeak[];
+    const raw: unknown = JSON.parse(s.getItem(MOSH_PEAKS_KEY) ?? "[]");
     if (!Array.isArray(raw)) return [];
-    return raw
-      .map((p) => ({ ...p, at: new Date(p.at) }))
-      .filter((p) => typeof p.score === "number" && !Number.isNaN(p.at.getTime()));
+    return raw.map(readPeak).filter((p): p is MoshPeak => p !== null);
   } catch {
     return [];
   }
+}
+
+/** Recordul de pe telefonul ăsta (scorul cel mai mare salvat), sau null. */
+export function bestMoshPeak(): MoshPeak | null {
+  return loadMoshPeaks().reduce<MoshPeak | null>((b, p) => (!b || p.score > b.score ? p : b), null);
 }
 
 export function saveMoshPeak(p: MoshPeak): void {
