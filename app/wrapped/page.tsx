@@ -13,6 +13,9 @@ import { FESTIVAL } from "@/lib/festival";
 import { preloadFaceDetector } from "@/lib/media/signals";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
 import { buildSlides } from "@/lib/slides";
+import { buildStoryExtras } from "@/lib/storyExtras";
+import type { StoryExtras } from "@/components/story/remotion/scenes";
+import { AftrLogo } from "@/components/brand/Logo";
 import type { SetSlot, SlideData } from "@/lib/types";
 import { realDeps } from "@/lib/wrapped/deps";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
@@ -36,6 +39,7 @@ export default function WrappedPage() {
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [slides, setSlides] = useState<SlideData[]>([]);
+  const [extras, setExtras] = useState<StoryExtras | null>(null);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -51,6 +55,7 @@ export default function WrappedPage() {
       fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
       new Promise<null>((r) => setTimeout(() => r(null), 9000)),
     ]);
+    setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
     setSlides(
       buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
         festivalName: DEMO.festivalName,
@@ -120,6 +125,7 @@ export default function WrappedPage() {
         consentImages: consent,
         onStatus: setStatus,
       });
+      setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
       setSlides(out.slides);
       track("wrapped_generated");
       setPhase("story");
@@ -136,6 +142,7 @@ export default function WrappedPage() {
         festivalName={META.festivalName}
         nextEdition={META.nextEdition}
         presaleUrl={META.presaleUrl}
+        extras={extras}
         onClose={() => setPhase("pick")}
       />
     );
@@ -159,14 +166,20 @@ export default function WrappedPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-5 bg-black p-6 text-white">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-fuchsia-400">{META.festivalName} · Wrapped</p>
-      <h1 className="text-6xl font-black leading-[0.9]">
+    <main
+      className="flex min-h-dvh flex-col justify-center gap-5 p-6 text-white"
+      style={{ background: "linear-gradient(180deg, #001030 0%, #3A1260 55%, #D12696 90%, #EE43DF 100%)", fontFamily: "var(--font-text)" }}
+    >
+      <div className="flex items-center justify-between">
+        <AftrLogo height={40} />
+        <span className="rounded-full border-2 border-white/70 px-3 py-1 text-xs font-bold text-white/85">{META.festivalName}</span>
+      </div>
+      <h1 className="text-7xl leading-[0.85] font-black uppercase" style={{ fontFamily: "var(--font-display)", fontStretch: "62%" }}>
         Vara ta,
         <br />
-        în cifre.
+        <span className="text-[#73F94C]">în cifre.</span>
       </h1>
-      <p className="text-lg text-zinc-300">
+      <p className="text-lg text-white/85">
         Alege pozele și clipurile de la festival. Le citim ora pe telefonul tău și aflăm la ce concerte ai fost.{" "}
         <b className="text-white">Nicio poză nu pleacă de aici.</b>
       </p>
@@ -181,19 +194,19 @@ export default function WrappedPage() {
       />
       <button
         onClick={() => input.current?.click()}
-        className="rounded-2xl bg-gradient-to-r from-fuchsia-600 to-orange-500 p-6 text-2xl font-black"
+        className="rounded-full bg-[#73F94C] p-6 text-2xl font-extrabold text-[#001030]"
       >
         Alege pozele de la festival
       </button>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-white/60">
         Pe iPhone, alegerea multor poze durează puțin: stai pe ecran. Sfat: în selector, Opțiuni → „Actual”, ca să
         păstrezi ora clipurilor.
       </p>
       <div className="flex gap-2">
-        <button onClick={showDemo} className="flex-1 rounded-2xl bg-zinc-900 p-4 font-bold">
+        <button onClick={showDemo} className="flex-1 rounded-full bg-white/15 p-4 font-bold">
           Vezi un demo
         </button>
-        <button onClick={lineupOnly} className="flex-1 rounded-2xl bg-zinc-900 p-4 font-bold">
+        <button onClick={lineupOnly} className="flex-1 rounded-full bg-white/15 p-4 font-bold">
           N-am poze, aleg din lineup
         </button>
       </div>

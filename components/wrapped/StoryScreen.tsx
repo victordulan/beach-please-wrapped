@@ -2,6 +2,8 @@
 
 // Story-ul final: player + Distribuie / Salvează / Presale / Trimite-l gașcii (Task 4 + Task 8).
 import { useEffect, useMemo, useState } from "react";
+import RemotionStory from "@/components/story/RemotionStory";
+import type { StoryExtras } from "@/components/story/remotion/scenes";
 import SlideView from "@/components/story/SlideView";
 import StoryPlayer from "@/components/story/StoryPlayer";
 import { deviceId, track } from "@/lib/events";
@@ -16,12 +18,15 @@ export default function StoryScreen({
   festivalName,
   nextEdition,
   presaleUrl,
+  extras,
   onClose,
 }: {
   slideData: SlideData[];
   festivalName: string;
   nextEdition: string;
   presaleUrl: string;
+  /** cu extras → story-ul animat AFTR (Remotion); fără → player-ul simplu */
+  extras?: StoryExtras | null;
   onClose: () => void;
 }) {
   const slides = useMemo(() => slideData.map((s) => ({ key: s.key, node: <SlideView slide={s} /> })), [slideData]);
@@ -74,11 +79,7 @@ export default function StoryScreen({
   }
 
   const ready = files.length === slides.length;
-  return (
-    <StoryPlayer
-      slides={slides}
-      onIndexChange={() => setNote("")}
-      footer={(i) => {
+  const footer = (i: number) => {
         const last = i === slides.length - 1;
         return (
           <div className="space-y-2">
@@ -94,7 +95,7 @@ export default function StoryScreen({
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => track("presale_click")}
-                className="block rounded-2xl bg-white p-4 text-center text-lg font-black text-black"
+                className="block rounded-full bg-[#73F94C] p-4 text-center text-lg font-extrabold text-[#001030]"
               >
                 Presale {nextEdition}
               </a>
@@ -102,7 +103,7 @@ export default function StoryScreen({
             {last && (
               <button
                 onClick={onInvite}
-                className="block w-full rounded-2xl border-2 border-white p-4 text-center text-lg font-black"
+                className="block w-full rounded-full border-[3px] border-white p-4 text-center text-lg font-extrabold"
               >
                 Trimite-l gașcii
               </button>
@@ -111,24 +112,24 @@ export default function StoryScreen({
               <button
                 disabled={!ready}
                 onClick={() => (last ? onShareAll() : onShare(i))}
-                className="flex-1 rounded-2xl bg-white/90 p-4 text-lg font-black text-black disabled:opacity-40"
+                className="flex-1 rounded-full bg-[#EE43DF] p-4 text-lg font-extrabold text-white disabled:opacity-40"
               >
                 {!ready ? "Pregătesc…" : last ? "Distribuie tot" : "Distribuie"}
               </button>
               <button
                 disabled={!ready}
                 onClick={() => onSave(i)}
-                className="rounded-2xl bg-white/15 p-4 font-bold disabled:opacity-40"
+                className="rounded-full bg-white/15 px-5 py-4 font-bold disabled:opacity-40"
               >
                 Salvează
               </button>
-              <button onClick={onClose} aria-label="Închide" className="rounded-2xl bg-white/15 p-4 font-bold">
+              <button onClick={onClose} aria-label="Închide" className="rounded-full bg-white/15 px-5 py-4 font-bold">
                 ✕
               </button>
             </div>
           </div>
         );
-      }}
-    />
-  );
+  };
+  if (extras) return <RemotionStory slides={slideData} extras={extras} onIndexChange={() => setNote("")} footer={footer} />;
+  return <StoryPlayer slides={slides} onIndexChange={() => setNote("")} footer={footer} />;
 }
