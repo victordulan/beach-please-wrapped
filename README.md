@@ -110,6 +110,7 @@ Testele cu AI s-au făcut pe poze generate sau fără oameni.
 **Confidențialitate (Art. 9.5):**
 - Crew-ul vede doar porecla ta (filtrată) și statisticile din Wrapped: seturile la care ai fost cu minutele, scorul maxim din Mosh Mode, câte zile ai fost, ora ultimei poze și tipul de festivalier. Nicio poză, niciun nume real.
 - Intri doar după ce bifezi acordul pe ecranul de intrare, care spune ce se împarte.
-- Pe server: id-ul telefonului nu se salvează, doar hash-ul lui (sha256). `crew_join` reconstruiește payload-ul câmp cu câmp, deci altceva nu ajunge în tabel. `crew_get` nu întoarce niciun id.
+- Fiecare telefon are o cheie de crew aleatorie (`bpw.crewKey`, 24 de caractere din `crypto.getRandomValues`), separată de id-ul din link-urile de invitație și care nu apare în niciun URL. Pe server nu se salvează cheia, doar hash-ul ei (sha256). `crew_join` reconstruiește payload-ul câmp cu câmp, deci altceva nu ajunge în tabel. `crew_get` nu întoarce niciun id.
+- Wrapped-ul demo nu intră niciodată într-un crew real (e salvat local cu `demo: true`); doar `/crew/DEMO42` îl folosește. Un Wrapped real îl înlocuiește, un demo nu înlocuiește niciodată unul real.
 - Crew-urile expiră după 7 zile și se șterg cu tot cu membri. „Ieși din crew” îți șterge rândul pe loc.
 - Tabelele au RLS fără politici: accesul e doar prin funcțiile `crew_create`, `crew_info`, `crew_join`, `crew_get`, `crew_leave`.

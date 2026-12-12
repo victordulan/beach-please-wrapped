@@ -27,7 +27,16 @@ import {
   setsTogether,
   topSetLine,
 } from "@/lib/crew";
-import { getCrew, joinCrew, leaveAndForget, loadMyPayload, loadNickname, saveNickname, setPendingCrew } from "@/lib/crewApi";
+import {
+  getCrew,
+  joinCrew,
+  leaveAndForget,
+  loadMyPayload,
+  loadNickname,
+  realPayload,
+  saveNickname,
+  setPendingCrew,
+} from "@/lib/crewApi";
 import { demoCrewData } from "@/lib/crewDemo";
 import { slotById } from "@/lib/timetable";
 
@@ -44,11 +53,14 @@ const crewTitle = (d: CrewData) => d.name ?? `Crew ${d.code}`;
 const shell =
   "flex flex-col gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(8.5rem+env(safe-area-inset-bottom))]";
 
+const readLocal = () => ({ real: realPayload(), demo: loadMyPayload()?.demo === true });
+
 export default function CrewView({ code: raw }: { code: string }) {
   const code = normalizeCrewCode(decodeURIComponent(raw));
   const demo = code === DEMO_CREW_CODE;
   const [view, setView] = useState<View>(() => (demo ? { kind: "crew", data: demoCrewData(), demo: true } : { kind: "loading" }));
-  const [local, setLocal] = useState<{ payload: CrewPayload; demo: boolean } | null>(null);
+  // Wrapped-ul de pe telefon: doar cel real intră într-un crew real; cel demo nu pleacă nicăieri.
+  const [local, setLocal] = useState<{ real: CrewPayload | null; demo: boolean }>({ real: null, demo: false });
   const synced = useRef(false);
 
   const load = useCallback(async () => {
@@ -62,11 +74,11 @@ export default function CrewView({ code: raw }: { code: string }) {
       const me = r.data.members.find((m) => m.isMe);
       if (me) rememberCrew(code, r.data.name);
       else if (isMyCrew(code)) forgetCrew(code); // nu mai sunt membru (am ieșit de pe alt ecran / a expirat)
-      // Autoreparare, o dată: dacă pe server am alt payload decât Wrapped-ul de pe telefon, îl trimitem din nou.
-      const mine = loadMyPayload();
-      if (me && mine && !synced.current && (!mine.demo || !me.payload) && JSON.stringify(me.payload) !== JSON.stringify(mine.payload)) {
+      // Autoreparare, o dată: dacă pe server am alt payload decât Wrapped-ul REAL de pe telefon, îl trimitem din nou.
+      const real = realPayload();
+      if (me && real && !synced.current && JSON.stringify(me.payload) !== JSON.stringify(real)) {
         synced.current = true;
-        void joinCrew(code, loadNickname() || me.nickname, mine.payload);
+        void joinCrew(code, loadNickname() || me.nickname, real);
       }
       setView({ kind: "crew", data: r.data, demo: false });
     } else if (r.status === "not_found") {
@@ -79,7 +91,7 @@ export default function CrewView({ code: raw }: { code: string }) {
   }, [code, demo]);
 
   useEffect(() => {
-    setLocal(loadMyPayload()); // eslint-disable-line react-hooks/set-state-in-effect
+    setLocal(readLocal()); // eslint-disable-line react-hooks/set-state-in-effect
     void load();
     if (demo) return;
     // se actualizează singur cât timp ecranul e deschis (prietenii intră din QR în timpul demo-ului)
@@ -124,14 +136,14 @@ export default function CrewView({ code: raw }: { code: string }) {
     return (
       <JoinScreen
         data={view.data}
-        hasPayload={!!local}
+        wrapped={local.real ? "real" : local.demo ? "demo" : "none"}
         onJoined={() => {
-          setLocal(loadMyPayload());
+          setLocal(readLocal());
           void load();
         }}
       />
     );
-  return <CrewScreen data={view.data} demo={view.demo} myPayload={me.payload ?? local?.payload ?? null} />;
+  return <CrewScreen data={view.data} demo={view.demo} myPayload={me.payload ?? local.real} />;
 }
 
 // ── Ecranul de intrare: ce vede crew-ul, cât stă pe server, acordul ───────────────────────────────────
@@ -144,7 +156,9 @@ const SHARED = [
   "Tipul tău de festivalier",
 ];
 
-function JoinScreen({ data, hasPayload, onJoined }: { data: CrewData; hasPayload: boolean; onJoined: () => void }) {
+/** wrapped: ce Wrapped e pe telefon. „demo” nu intră niciodată într-un crew real → îi cerem Wrapped-ul real. */
+function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "real" | "demo" | "none"; onJoined: () => void }) {
+  const router = useRouter();
   const [nick, setNick] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -152,13 +166,24 @@ function JoinScreen({ data, hasPayload, onJoined }: { data: CrewData; hasPayload
   useEffect(() => setNick(loadNickname()), []); // eslint-disable-line react-hooks/set-state-in-effect
 
   const ready = consent && nick.trim().length > 0 && !busy;
+
+  /** Cu Wrapped demo: după acord, codul așteaptă Wrapped-ul real; /wrapped intră în fundal când e gata. */
+  function makeWrapped() {
+    if (!ready) return;
+    haptic();
+    saveNickname(nick);
+    setPendingCrew(data.code);
+    router.push(`/wrapped?crew=${data.code}`);
+  }
+
   async function join() {
     if (!ready) return;
     haptic();
     setBusy(true);
     setError("");
     saveNickname(nick);
-    const r = await joinCrew(data.code, nick, loadMyPayload()?.payload ?? null);
+    // doar Wrapped-ul real pleacă; demo sau nimic → doar porecla ({})
+    const r = await joinCrew(data.code, nick, wrapped === "real" ? realPayload() : null);
     setBusy(false);
     if (r.status === "ok") {
       haptic("success");
@@ -228,10 +253,19 @@ function JoinScreen({ data, hasPayload, onJoined }: { data: CrewData; hasPayload
             Sunt de acord ca membrii crew-ului să vadă datele de mai sus, păstrate pe server cel mult 7 zile.
           </span>
         </label>
-        {!hasPayload && (
+        {wrapped === "none" && (
           <p className="text-[13px] leading-snug text-white/48">
             Încă n-ai Wrapped pe telefonul ăsta: intri cu porecla, iar seturile apar după ce ți-l faci.
           </p>
+        )}
+        {wrapped === "demo" && (
+          <div className="edge rounded-[20px] bg-[#0B1B45] p-4">
+            <p className="text-[17px] font-semibold tracking-[-0.01em]">Fă-ți Wrapped-ul ca să intri în comparație</p>
+            <p className="mt-1 text-[15px] leading-snug text-white/65">
+              Pe telefonul ăsta e doar Wrapped-ul demo, iar datele demo nu intră într-un crew real. Fă-ți Wrapped-ul din
+              pozele tale și intri automat, cu acordul de mai sus.
+            </p>
+          </div>
         )}
         {error && (
           <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
@@ -242,12 +276,30 @@ function JoinScreen({ data, hasPayload, onJoined }: { data: CrewData; hasPayload
       </div>
 
       <BottomBar>
-        <PrimaryButton disabled={!ready} onClick={join}>
-          {busy ? "Intru…" : "Intră în crew"}
-        </PrimaryButton>
-        <Link href="/crew" className="press mt-1 flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65">
-          Nu acum
-        </Link>
+        {wrapped === "demo" ? (
+          <>
+            <PrimaryButton disabled={!ready} onClick={makeWrapped}>
+              Fă-ți Wrapped-ul
+            </PrimaryButton>
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={join}
+              className="press mt-1 flex min-h-11 w-full items-center justify-center text-[15px] font-bold text-white/65 disabled:opacity-40"
+            >
+              {busy ? "Intru…" : "Intră doar cu porecla"}
+            </button>
+          </>
+        ) : (
+          <>
+            <PrimaryButton disabled={!ready} onClick={join}>
+              {busy ? "Intru…" : "Intră în crew"}
+            </PrimaryButton>
+            <Link href="/crew" className="press mt-1 flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65">
+              Nu acum
+            </Link>
+          </>
+        )}
       </BottomBar>
     </Screen>
   );

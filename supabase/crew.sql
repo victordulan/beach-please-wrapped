@@ -4,7 +4,8 @@
 -- Art. 9.5, păstrăm minimul:
 --   - un membru = o poreclă + payload-ul de statistici: seturi {slotId, minutes}, scor mosh, zile, ora ultimei
 --     poze „HH:MM”, persona. crew_join îl RECONSTRUIEȘTE câmp cu câmp, deci nimic altceva nu ajunge în tabel;
---   - id-ul telefonului NU se salvează: doar sha256 în hex (device_hash). crew_get întoarce doar is_me;
+--   - p_device = cheia crew-ului (aleatorie, din localStorage bpw.crewKey, separată de id-ul din link-urile de
+--     invitație). Nu se salvează: doar sha256 în hex (device_hash). crew_get întoarce doar is_me;
 --   - crew-urile expiră după 7 zile (expires_at). Un crew expirat = inexistent pentru toate funcțiile și se
 --     șterge (cu membrii, cascade) la următorul crew_create / crew_join. crew_join nu prelungește expirarea;
 --   - „Ieși din crew” = crew_leave, care șterge rândul.
@@ -21,7 +22,7 @@ create index if not exists crews_expires_at_idx on public.crews (expires_at);
 
 create table if not exists public.crew_members (
   crew_code text not null references public.crews(code) on delete cascade,
-  device_hash text not null check (device_hash ~ '^[0-9a-f]{64}$'), -- sha256(device id), niciodată id-ul în clar
+  device_hash text not null check (device_hash ~ '^[0-9a-f]{64}$'), -- sha256(cheia crew-ului), niciodată cheia în clar
   nickname text not null check (char_length(nickname) between 1 and 24),
   payload jsonb not null default '{}'::jsonb check (octet_length(payload::text) <= 8192),
   updated_at timestamptz not null default now(),
