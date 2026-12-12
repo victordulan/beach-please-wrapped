@@ -6,7 +6,6 @@ import { z } from "zod";
 import { PERSONA_IDS, PERSONAS } from "@/lib/ai/personas";
 import { AnalyzeRequest, PHOTO_TAGS, WrappedAI } from "@/lib/ai/schema";
 
-export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const MODEL = "claude-opus-5-5";
