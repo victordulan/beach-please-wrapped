@@ -1,4 +1,5 @@
 // Story → PNG 1080×1920 desenat direct pe Canvas 2D (nu screenshot din DOM: html-to-image are bug-uri pe Safari).
+import { memoRetry, withTimeout } from "@/lib/async";
 import { slideTheme } from "@/lib/slideTheme";
 import type { SlideData, WrappedSummary } from "@/lib/types";
 
@@ -250,41 +251,88 @@ export function drawSummary(ctx: CanvasRenderingContext2D, sum: WrappedSummary, 
   drawFooter(ctx, t.ink, footer, extras);
 }
 
-async function qrBitmap(url: string): Promise<ImageBitmap | null> {
+// fz1: plafoanele PNG-urilor de share. Pe Wi-Fi-ul blocat din sală, importul chunk-ului `qrcode` sau un font puteau
+// să nu se mai termine, iar „Distribuie” / „Salvează” rămâneau pe „Pregătesc…” (pe /wrapped și pe /mosh).
+/** Tot pasul QR (chunk + toDataURL + bitmap); după termen, PNG-urile ies cu linkul scris, fără QR. */
+export const QR_TIMEOUT_MS = 7000;
+/** Fonturile paginii (Archivo din next/font); după termen desenăm cu ce s-a încărcat. */
+export const FONTS_TIMEOUT_MS = 3000;
+/** Un PNG de la canvas.toBlob; dacă nu răspunde, encoderul e blocat: ne oprim cu fișierele de până atunci. */
+export const BLOB_TIMEOUT_MS = 10_000;
+
+/** Ce folosim din biblioteca `qrcode`. */
+export type QrLib = { toDataURL: (text: string, o: { width: number; margin: number }) => Promise<string> };
+/** Încărcătorul bibliotecii `qrcode` (injectabil în teste). */
+export type QrLoader = () => Promise<QrLib>;
+
+/** Chunk-ul `qrcode` (~11 KB gz), cerut o singură dată: încălzirea din idle și desenul împart același import. */
+export const loadQrLib: QrLoader = memoRetry(() => import("qrcode").then((m) => m.default));
+
+/**
+ * fz1: pornește din timp descărcarea chunk-ului `qrcode` (o singură dată), ca la „Distribuie” QR-ul să fie gata.
+ * Nu respinge niciodată: o preîncărcare ratată nu strică nimic (desenul reîncearcă, cu plafon).
+ */
+export function warmShareAssets(load: QrLoader = loadQrLib): Promise<void> {
   try {
-    const QR = (await import("qrcode")).default;
-    const data = await QR.toDataURL(url, { width: QR_SIZE * 2, margin: 0 });
-    return await createImageBitmap(await (await fetch(data)).blob());
+    return load().then(
+      () => undefined,
+      () => undefined,
+    );
   } catch {
-    return null;
+    return Promise.resolve();
   }
 }
 
-export async function buildStoryFiles(slides: SlideData[], footer = ""): Promise<File[]> {
-  if (typeof document !== "undefined" && document.fonts) await document.fonts.ready;
-  const canvas = document.createElement("canvas");
-  canvas.width = STORY_W;
-  canvas.height = STORY_H;
-  const ctx = canvas.getContext("2d")!;
-  const link = `${location.host}/wrapped`;
-  const qr = await qrBitmap(`${location.origin}/wrapped`);
-  const files: File[] = [];
-  for (const s of slides) {
-    ctx.clearRect(0, 0, STORY_W, STORY_H);
-    await drawSlide(ctx, s, footer, { link, qr });
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-    if (blob) files.push(new File([blob], `wrapped-${s.key}.png`, { type: "image/png" }));
+/** QR-ul din colț, sau null (eroare ori peste QR_TIMEOUT_MS). Un QR venit după termen se închide, nu rămâne în memorie. */
+export function qrBitmap(url: string, load: QrLoader = loadQrLib, ms = QR_TIMEOUT_MS): Promise<ImageBitmap | null> {
+  const make = async (): Promise<ImageBitmap | null> => {
+    const QR = await load();
+    const data = await QR.toDataURL(url, { width: QR_SIZE * 2, margin: 0 });
+    return await createImageBitmap(await (await fetch(data)).blob());
+  };
+  return withTimeout(make(), ms, null, (late) => late?.close()).catch(() => null);
+}
+
+const STUCK = "stuck" as const;
+/** PNG-ul de pe canvas; STUCK dacă toBlob nu răspunde în BLOB_TIMEOUT_MS. */
+const pngOf = (canvas: HTMLCanvasElement) =>
+  withTimeout<Blob | null | typeof STUCK>(new Promise((r) => canvas.toBlob(r, "image/png")), BLOB_TIMEOUT_MS, STUCK);
+
+export type StoryBuildDeps = { loadQr?: QrLoader };
+
+export async function buildStoryFiles(slides: SlideData[], footer = "", deps: StoryBuildDeps = {}): Promise<File[]> {
+  // QR-ul pornește odată cu așteptarea fonturilor: în cel mai rău caz ~7 s (nu 3 + 7), apoi PNG-uri fără QR
+  const qrP = qrBitmap(`${location.origin}/wrapped`, deps.loadQr);
+  try {
+    if (typeof document !== "undefined" && document.fonts)
+      await withTimeout<unknown>(document.fonts.ready, FONTS_TIMEOUT_MS, null).catch(() => null);
+    const canvas = document.createElement("canvas");
+    canvas.width = STORY_W;
+    canvas.height = STORY_H;
+    const ctx = canvas.getContext("2d")!;
+    const link = `${location.host}/wrapped`;
+    const qr = await qrP;
+    const files: File[] = [];
+    for (const s of slides) {
+      ctx.clearRect(0, 0, STORY_W, STORY_H);
+      await drawSlide(ctx, s, footer, { link, qr });
+      const blob = await pngOf(canvas);
+      if (blob === STUCK) return files; // restul n-ar face decât să aștepte la rând câte BLOB_TIMEOUT_MS
+      if (blob) files.push(new File([blob], `wrapped-${s.key}.png`, { type: "image/png" }));
+    }
+    // ultimul fișier din „Distribuie tot”: cardul-rezumat (doar când story-ul are outro cu rezumat)
+    const sum = slides.find((s) => s.summary)?.summary;
+    if (sum) {
+      ctx.clearRect(0, 0, STORY_W, STORY_H);
+      drawSummary(ctx, sum, footer, { link, qr });
+      const blob = await pngOf(canvas);
+      if (blob && blob !== STUCK) files.push(new File([blob], "wrapped-rezumat.png", { type: "image/png" }));
+    }
+    return files;
+  } finally {
+    // și la o ieșire mai devreme (STUCK, eroare de canvas): QR-ul se închide când e gata, nu rămâne în memorie
+    void qrP.then((qr) => qr?.close());
   }
-  // ultimul fișier din „Distribuie tot”: cardul-rezumat (doar când story-ul are outro cu rezumat)
-  const sum = slides.find((s) => s.summary)?.summary;
-  if (sum) {
-    ctx.clearRect(0, 0, STORY_W, STORY_H);
-    drawSummary(ctx, sum, footer, { link, qr });
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-    if (blob) files.push(new File([blob], "wrapped-rezumat.png", { type: "image/png" }));
-  }
-  qr?.close();
-  return files;
 }
 
 export const canShareFiles = (files: File[]) => {
