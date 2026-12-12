@@ -94,10 +94,10 @@ export function IntroScene({ slide, c, x }: SceneProps) {
         </Rise>
       </At>
       {x.lastShot && (
-        <At x={560} y={1120}>
+        <At x={490} y={1120}>
           <Drop delay={44} rotate={-6}>
             <div style={{ background: B.lime, borderRadius: 24, padding: "22px 34px", boxShadow: `10px 10px 0 ${B.night}` }}>
-              <p style={{ ...display(84), color: B.night, whiteSpace: "nowrap" }}>ULTIMA: {x.lastShot}</p>
+              <p style={{ ...display(78), color: B.night, whiteSpace: "nowrap" }}>ULTIMA: {x.lastShot}</p>
             </div>
           </Drop>
         </At>
@@ -507,7 +507,7 @@ export function MomentsScene({ slide, c, x }: SceneProps) {
         <At x={780} y={1380} style={{ zIndex: 9 }}>
           <Pop delay={70} from={2}>
             <div style={{ width: 220, height: 220, borderRadius: 110, background: B.lime, transform: "rotate(10deg)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", boxShadow: `8px 8px 0 ${B.magenta}` }}>
-              <p style={{ ...display(80, 62), color: B.night }}>{x.lastShot}</p>
+              <p style={{ ...display(68, 62), color: B.night }}>{x.lastShot}</p>
               <p style={{ ...text(24, 800, B.night) }}>ultima</p>
             </div>
           </Pop>
