@@ -16,7 +16,7 @@ import { openFilePicker } from "@/lib/picker";
 import { keepScreenOn } from "@/lib/wakeLock";
 import { crewFromSearch } from "@/lib/wrappedParams";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO } from "@/lib/demo";
+import { DEMO, demoRun, demoSlideAI } from "@/lib/demo";
 import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
@@ -29,6 +29,7 @@ import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
 import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
+import { faceWarmer, whenIdle } from "@/lib/wrapped/warm";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
 
@@ -43,8 +44,12 @@ const StoryScreen = dynamic(loadStoryScreen, {
 const loadEvents = () => import("@/lib/events");
 const track = (type: EventType, ref?: string) => void loadEvents().then((e) => e.track(type, ref), () => undefined);
 // Crew (lib/crewApi trage tot supabase-js): la cerere. Salvează payload-ul local și intră în fundal în crew-uri.
+const loadCrewApi = () => import("@/lib/crewApi");
 const crewAfterWrapped = (...a: Parameters<typeof CrewAfterWrapped>) =>
-  void import("@/lib/crewApi").then((c) => c.crewAfterWrapped(...a), () => undefined);
+  void loadCrewApi().then((c) => c.crewAfterWrapped(...a), () => undefined);
+// CR3: detectorul de fețe (~3,9 MB wasm) pornește la intenție (apăsarea pe „Alege pozele” / pozele alese), nu la
+// deschiderea paginii, și nu în avans cu Economizor de date.
+const warmFaces = faceWarmer(preloadFaceDetector);
 
 type Phase = "pick" | "processing" | "confirm" | "generating" | "story";
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
@@ -71,6 +76,8 @@ export default function WrappedPage() {
   // W1: între „Add” în selectorul iPhone și `change` pot trece 1–2 minute; între timp arătăm ecranul de procesare
   const [preparing, setPreparing] = useState(false);
   const closePicker = useRef<(() => void) | null>(null);
+  // W9: procesarea pozelor se oprește când omul pleacă (unmount) sau când ecranul nu mai e cel de procesare
+  const abortRef = useRef<AbortController | null>(null);
   // C1: venit de pe butonul „Fă-ți Wrapped-ul” din /crew/CODE → după story, înapoi la crew
   const [crewBack, setCrewBack] = useState<string | null>(null);
   const router = useRouter();
@@ -90,21 +97,22 @@ export default function WrappedPage() {
 
   async function buildDemo() {
     // Date fictive (data/demo-wrapped.json). Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
-    const live = loadMoshPeaks().sort((a, b) => b.score - a.score)[0];
-    const st = { ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh };
+    const run = demoRun(loadMoshPeaks().sort((a, b) => b.score - a.score)[0]);
+    const st = run.stats;
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
     track("wrapped_generated", "demo");
     const local = personaFromStats(st, NO_FACES);
     // Textul AI al demo-ului (date fictive, anonime): ținut 36 h pe telefon; prima dată îl așteptăm până la 9 s
-    // (un telefon „rece” răspunde în 4–5 s), altfel merge persona locală (lib/demoAI.ts).
-    const ai = await demoAI(`bpw.demoAI.${st.topMosh?.score ?? 0}`, () =>
-      fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
+    // (un telefon „rece” răspunde în 4–5 s), altfel merge persona locală (lib/demoAI.ts). W3: cerut mereu pentru
+    // statisticile fictive, sub o cheie fără scorul live: o probă în Mosh Mode nu mai răcește demo-ul.
+    const ai = await demoAI(run.aiKey, () =>
+      fetchWrappedAI(toAnalyzeStats(run.aiStats, personaFromStats(run.aiStats, NO_FACES), NO_FACES)),
     );
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
     crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
-      buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
+      buildSlides(st, ai?.persona ?? local, demoSlideAI(ai, run.liveMosh), {
         festivalName: DEMO.festivalName,
         nextEdition: DEMO.nextEdition,
         badges: DEMO.badges,
@@ -120,8 +128,6 @@ export default function WrappedPage() {
     // W3: browser din aplicație (IG, TikTok…) fără share de fișiere: spunem ACUM, nu după procesare
     if (!p.has("demo") && inAppBlocksSharing())
       setError("Ești în browserul din aplicație: la final nu vei putea salva story-ul. Deschide pagina în Safari sau Chrome (meniul ⋯ → „Deschide în browser”).");
-    // ~4 MB: pornim acum, ca să fie gata când omul termină de ales pozele. Demo-ul nu are nevoie de el (QA #17).
-    if (!p.has("demo")) preloadFaceDetector();
     // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
     const ref = p.get("ref");
     if (ref && !sessionStorage.getItem("bpw.invited")) {
@@ -133,6 +139,13 @@ export default function WrappedPage() {
     }
     // /wrapped?demo → direct demo-ul (pentru pitch)
     if (p.has("demo")) void showDemo();
+    // D7: după primul paint, când browserul e liber, aducem exact chunk-urile demo-ului (story/Remotion, events,
+    // crew): „Vezi un demo” merge apoi și fără rețea, cât timp tab-ul nu se reîncarcă.
+    return whenIdle(() => {
+      loadStoryScreen().catch(() => undefined);
+      loadEvents().catch(() => undefined);
+      loadCrewApi().catch(() => undefined);
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
 
   // preîncărcare: din clipa în care omul a pornit fluxul (poze, lineup sau demo)
@@ -146,6 +159,10 @@ export default function WrappedPage() {
   const busy = preparing || phase === "processing" || phase === "generating";
   useEffect(() => (busy ? keepScreenOn() : undefined), [busy]);
   useEffect(() => () => closePicker.current?.(), []);
+  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    if (phase !== "processing") abortRef.current?.abort();
+  }, [phase]);
 
   function openPicker() {
     closePicker.current?.();
@@ -156,23 +173,30 @@ export default function WrappedPage() {
       onFiles: (f) => void onFiles(f),
       onPreparing: setPreparing,
     });
+    warmFaces(); // CR3: după deschiderea selectorului (gestul rămâne al lui), cât omul alege pozele
   }
 
   async function onFiles(list: FileList | File[] | null) {
     const files = list ? [...list] : [];
     if (input.current) input.current.value = "";
     if (!files.length) return;
+    warmFaces();
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
     setError("");
     setDraft(EMPTY_DRAFT);
     setProgress(null);
     setPhase("processing");
     try {
       const t0 = performance.now();
-      const r = await runPipeline(files, realDeps, loadMoshPeaks(), setProgress);
+      const r = await runPipeline(files, realDeps, loadMoshPeaks(), setProgress, ac.signal);
+      if (ac.signal.aborted) return;
       setTiming({ files: files.length, processMs: performance.now() - t0 });
       setResult(r);
       setPhase("confirm");
     } catch {
+      if (ac.signal.aborted) return; // W9: oprit de noi (a plecat de pe ecran), nu e o eroare de arătat
       setError("Ceva n-a mers la citirea pozelor. Încearcă cu mai puține poze odată.");
       setPhase("pick");
     }

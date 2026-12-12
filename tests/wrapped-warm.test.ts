@@ -9,7 +9,7 @@ describe("whenIdle (D7: chunk-urile demo-ului, fără să încurce primul paint)
   it("folosește requestIdleCallback când există, cu timeout, și nu rulează sincron", () => {
     const fn = vi.fn();
     let cb: (() => void) | undefined;
-    const ric = vi.fn((c: () => void) => ((cb = c), 7));
+    const ric = vi.fn((c: () => void, _o?: { timeout: number }) => ((cb = c), 7));
     const cic = vi.fn();
     whenIdle(fn, { requestIdleCallback: ric, cancelIdleCallback: cic });
     expect(fn).not.toHaveBeenCalled();

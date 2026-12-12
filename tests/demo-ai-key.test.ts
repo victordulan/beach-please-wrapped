@@ -5,7 +5,7 @@ import { buildSlides } from "@/lib/slides";
 import type { MoshPeak } from "@/lib/types";
 import type { WrappedAI } from "@/lib/ai/schema";
 
-const peak = (score: number, song?: MoshPeak["song"]): MoshPeak => ({ score, peakG: 3.1, at: new Date("2026-12-12T12:00:00Z"), source: "live", song });
+const peak = (score: number): MoshPeak => ({ score, peakG: 3.1, at: new Date("2026-12-12T12:00:00Z"), source: "live", song: null });
 const ai: WrappedAI = {
   persona: "mosh_pit_menace",
   personaLine: "Linie AI",
