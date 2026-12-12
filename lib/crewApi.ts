@@ -15,7 +15,6 @@ import {
   parseCrewPayload,
   rememberCrew,
 } from "@/lib/crew";
-import { deviceId } from "@/lib/events";
 import { cleanNickname } from "@/lib/nickname";
 import { supabase } from "@/lib/supabase";
 import type { PersonaId, WrappedStats } from "@/lib/types";
@@ -128,10 +127,12 @@ export function makeCrewApi(client: RpcClient | null, device: () => string, time
   return { createCrew, getCrew, joinCrew, leaveCrew };
 }
 
-export const crewApi = makeCrewApi(supabase as unknown as RpcClient | null, deviceId);
+export const crewApi = makeCrewApi(supabase as unknown as RpcClient | null, () => crewKey());
 export const { createCrew, getCrew, joinCrew, leaveCrew } = crewApi;
 
-// ── Starea locală: payload-ul meu, porecla, crew-ul în așteptare ────────────────────────────────────
+// ── Starea locală: cheia crew-ului, payload-ul meu, porecla, crew-ul în așteptare ────────────────────
+/** Cheia crew-ului: aleatorie, doar pentru RPC-urile crew (serverul ține doar sha256-ul ei). Nu apare în niciun URL. */
+export const CREW_KEY = "bpw.crewKey";
 export const CREW_PAYLOAD_KEY = "bpw.crewPayload";
 export const PENDING_CREW_KEY = "bpw.pendingCrew";
 export const NICKNAME_KEY = "bpw.nickname"; // aceeași poreclă ca în Mosh Mode
@@ -161,6 +162,28 @@ function set(key: string, value: string | null): void {
   }
 }
 
+// Separată de deviceId() (lib/events.ts), care apare în link-urile de invitație (?ref=) și ar permite cuiva
+// să scrie în locul tău în crew. 24 de caractere din 32 (fără bias: 256 % 32 = 0) ≈ 120 de biți.
+const KEY_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+const KEY_RE = /^[a-z0-9]{16,64}$/;
+let sessionKey: string | null = null; // fără localStorage (mod privat): o cheie doar pentru sesiunea asta
+
+function newKey(): string {
+  const bytes = new Uint8Array(24);
+  if (typeof globalThis.crypto?.getRandomValues === "function") globalThis.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256); // browsere foarte vechi
+  return Array.from(bytes, (b) => KEY_ALPHABET[b % 32]).join("");
+}
+
+export function crewKey(): string {
+  const saved = get(CREW_KEY);
+  if (saved && KEY_RE.test(saved)) return saved;
+  if (!store()) return (sessionKey ??= newKey());
+  const k = newKey();
+  set(CREW_KEY, k);
+  return get(CREW_KEY) === k ? k : (sessionKey ??= k);
+}
+
 /** Payload-ul meu (din ultimul Wrapped). demo = făcut din Wrapped-ul demo, nu din pozele mele. */
 export function loadMyPayload(): { payload: CrewPayload; demo: boolean } | null {
   try {
@@ -177,6 +200,12 @@ function saveMyPayload(payload: CrewPayload, demo: boolean): void {
   set(CREW_PAYLOAD_KEY, JSON.stringify(demo ? { ...payload, demo: true } : payload));
 }
 
+/** Ce poate pleca spre un crew real: doar payload-ul din Wrapped-ul meu real. Demo sau nimic → null. */
+export function realPayload(): CrewPayload | null {
+  const m = loadMyPayload();
+  return m && !m.demo ? m.payload : null;
+}
+
 export const loadNickname = () => get(NICKNAME_KEY) ?? "";
 export const saveNickname = (n: string) => set(NICKNAME_KEY, cleanNickname(n));
 
@@ -184,31 +213,39 @@ export const saveNickname = (n: string) => set(NICKNAME_KEY, cleanNickname(n));
 export const setPendingCrew = (code: string) => set(PENDING_CREW_KEY, normalizeCrewCode(code));
 const pendingCrew = () => normalizeCrewCode(get(PENDING_CREW_KEY) ?? "");
 
+type JoinFn = (code: string, nickname: string, payload: CrewPayload | null) => Promise<CrewResult<null>>;
+
 /**
  * Apelat de /wrapped după ce story-ul e gata. Salvează payload-ul local și intră în fundal în crew-uri.
- * Acordul se dă doar pe ecranul de intrare din /crew/CODE: intrăm doar în crew-uri deja acceptate acolo
- * (lista bpw.crews sau bpw.pendingCrew). ?crew=CODE din URL fără acord nu face nimic.
- * Wrapped-ul real actualizează toate crew-urile mele; demo-ul nu suprascrie un payload real și intră
- * doar în crew-ul din URL/în așteptare (pentru pitch).
+ * - Demo: se salvează cu {demo: true}, doar dacă nu există deja un payload real, și NU pleacă nicăieri.
+ *   Un Wrapped real de mai târziu îl suprascrie.
+ * - Real: intră în crew-urile acceptate pe ecranul de intrare din /crew/CODE (lista bpw.crews sau
+ *   bpw.pendingCrew). ?crew=CODE din URL fără acord nu face nimic.
  */
-export function crewAfterWrapped(stats: WrappedStats, persona: PersonaId | null, opts: { demo?: boolean } = {}): void {
+export function crewAfterWrapped(
+  stats: WrappedStats,
+  persona: PersonaId | null,
+  opts: { demo?: boolean } = {},
+  join: JoinFn = joinCrew,
+): void {
   try {
     const demo = opts.demo === true;
     const existing = loadMyPayload();
     if (!(demo && existing && !existing.demo)) saveMyPayload(crewPayloadFromStats(stats, persona), demo);
-    const mine = loadMyPayload();
-    if (!mine) return;
+    if (demo) return; // datele demo nu ajung niciodată într-un crew real
+    const payload = realPayload();
+    if (!payload) return;
 
-    const fromUrl = normalizeCrewCode(new URLSearchParams(location.search).get("crew") ?? "");
+    // ?crew=CODE (de pe butonul „Fă-ți Wrapped-ul”) a pus deja codul în bpw.pendingCrew, după acord.
+    // Un cod doar în URL, fără acord, nu intră în listă.
     const pending = pendingCrew();
-    const targets = new Set<string>();
-    for (const c of [fromUrl, pending]) if (c && (c === pending || isMyCrew(c))) targets.add(c);
-    if (!demo) for (const c of myCrews()) targets.add(c.code);
+    const targets = new Set<string>(myCrews().map((c) => c.code));
+    if (pending) targets.add(pending);
 
     const nick = loadNickname();
     for (const code of targets) {
       if (code === DEMO_CREW_CODE || !isCrewCode(code)) continue;
-      void joinCrew(code, nick, mine.payload).then((r) => {
+      void join(code, nick, payload).then((r) => {
         if (r.status === "ok") {
           if (!isMyCrew(code)) rememberCrew(code, null);
           if (code === pending) setPendingCrewNull();
