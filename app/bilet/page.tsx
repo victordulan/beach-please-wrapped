@@ -79,7 +79,7 @@ export default function TicketPage() {
     }
     setError(ticketErrorText(p.get("eroare")) ?? "");
     setPhase("enter");
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
+  }, []); // o singură dată, la deschidere
 
   // story-ul (Remotion, ~160 KB gz) se încarcă cât timp omul citește „Brățara știe deja”
   useEffect(() => {

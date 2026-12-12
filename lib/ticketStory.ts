@@ -29,7 +29,7 @@ export function buildTicketStory(code: string, livePeak: MoshPeak | null): Ticke
     { festivalName: FESTIVAL_BRAND.name, nextEdition: FESTIVAL_BRAND.nextEdition, badges: ticket.badges, wristband: ticket.wristband },
   );
   const slides = raw.map((s): SlideData => {
-    const { quiz: _quiz, ...rest } = s; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const { quiz: _quiz, ...rest } = s;
     if (s.key === "wristband") return { ...rest, badge: SIMULATED_LABEL };
     if (s.summary) {
       return {

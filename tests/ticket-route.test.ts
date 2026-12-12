@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/t/[token]/route";
 import { DEV_TICKET_SECRET, signTicket } from "@/lib/ticketLink";
+import { TICKET_CODES, TICKET_LINK_EXP_SEC } from "@/lib/ticketWrapped";
 
 const SECRET = "test-secret-0123456789abcdef";
 const call = (t: string) => GET(new Request(`https://wrapped.test/t/${t}`), { params: Promise.resolve({ token: t }) });
@@ -50,6 +51,14 @@ describe("GET /t/[token]", () => {
     vi.stubEnv("TICKET_LINK_SECRET", SECRET);
     const r = await call(await signTicket("BP26-J1", DEV_TICKET_SECRET, exp()));
     expect(r.headers.get("location")).toBe("https://wrapped.test/bilet?eroare=invalid");
+  });
+
+  it("fiecare cartonaș printat (cheia de demo, expirarea din date) deschide biletul lui", async () => {
+    vi.stubEnv("TICKET_LINK_SECRET", "");
+    for (const code of TICKET_CODES) {
+      const r = await call(await signTicket(code, DEV_TICKET_SECRET, TICKET_LINK_EXP_SEC));
+      expect(r.headers.get("location")).toBe(`https://wrapped.test/bilet?cod=${code}`);
+    }
   });
 
   it("gunoi → 307 spre invalid, niciodată 5xx", async () => {
