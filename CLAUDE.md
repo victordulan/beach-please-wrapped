@@ -80,3 +80,14 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
     6. Opționale: `f3-email-ticket-link.diff` (emailul duce la `/bilet?cod=BP26-J1`), `f3-wrapped-ticket-entry.diff` (link spre `/bilet` pe ecranul de alegere).
     7. Date și config: în `/stage`, `REBROADCAST_MS` 15000 → 5000 (decizia coordonatorului; D4 e acoperit complet doar la ≤ 5000). În `data/festival.json`, `presaleUrl` trebuie schimbat pe pagina reală de presale, când o dau organizatorii.
   - Dacă 1–5 nu sunt pe main până la 18:30, le aplic eu după `git pull --rebase` și notez aici.
+- **17:16 L1 (`supabase/hardening.sql` rulat, cu OK-ul lui Victor):**
+  - Pașii, în ordine:
+    1. PASUL 1;
+    2. verificarea pe producție: `rpc/track_event` răspunde 204, iar `rate_hits` și `n_demo` cresc;
+    3. `hardening-verify.sql` dă „QA-RESULT OK … insert direct anon: permis”;
+    4. PASUL 2;
+    5. `hardening-verify.sql`, din nou: „QA-RESULT OK … PASUL 2: aplicat, insert direct anon: blocat”.
+  - Rezultatul: `events` primește date doar prin `track_event`. Tab-urile deschise înainte de 17:00 nu mai numără.
+  - Pe dashboard afișează `n − (n_demo ?? 0)`.
+  - Corectură la nota de la 17:01: pașii 2–4 (F14, F12, F11) intră doar după OK-ul coordonatorului pe #32. Nu le mai aplic eu la 18:30.
+
