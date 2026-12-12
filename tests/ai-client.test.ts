@@ -11,10 +11,12 @@ describe("toAnalyzeStats", () => {
     expect(AnalyzeRequest.safeParse({ mode: "text", stats: st }).success).toBe(true);
   });
 
-  it("artiști unici, ordonați după minute", () => {
+  it("artiști unici, în ordinea în care i-ai văzut (QA: „De la X la Y” ieșea invers)", () => {
     const st = toAnalyzeStats(DEMO.stats, "mosh_pit_menace", sig);
     expect(new Set(st.sets).size).toBe(st.sets.length);
-    expect(st.sets[0]).toBe(DEMO.stats.topArtist);
+    const chrono = [...DEMO.stats.sets].sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime()).map((m) => m.artist);
+    expect(st.sets[0]).toBe(chrono[0]);
+    expect(st.sets.at(-1)).toBe([...new Set(chrono)].at(-1));
   });
 
   it("fără fețe → share-uri null; zile = număr de zile", () => {
