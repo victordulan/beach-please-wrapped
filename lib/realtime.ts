@@ -13,6 +13,15 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { cleanCrewTag } from "@/lib/crewBattle";
 import { ledgerBroadcast } from "@/lib/ledger";
+import {
+  cleanResult,
+  cueWire,
+  type DropCue,
+  type DropResult,
+  type DropSummary,
+  parseDropMessage,
+  summaryWire,
+} from "@/lib/mosh/drop";
 import { cleanNickname } from "@/lib/nickname";
 import {
   type ChannelLike,
@@ -296,5 +305,56 @@ export function onNowPlaying(cb: (p: NowPlaying | null) => void): () => void {
     if (!title) return cb(null);
     const at = Number(p.startedAt);
     cb({ artist: cleanSongText(p.artist ?? ""), title, startedAt: Number.isFinite(at) && at > 0 ? at : Date.now() });
+  });
+}
+
+// ——— THE DROP (F1) ———
+// Operatorul (/drop) → telefoanele de pe /mosh: topicul `drop`, cu UN singur eveniment (`drop`) pentru cue și pentru
+// rezultatul sălii, deosebite prin `kind` (lib/mosh/drop.ts). De ce nu `stage`: listen() împarte abonarea per
+// topic+eveniment, dar supabase.channel() întoarce același canal pentru același topic. Un al doilea eveniment pe `stage`
+// ar fi stat pe canalul lui „ce cântă acum”: al doilea subscribe() nu face nimic (fără stări, fără reabonare), iar primul
+// care pleacă închide canalul celuilalt. Pe topicul lui, drop-ul nu poate strica melodia de pe /mosh.
+// Telefoanele → /drop: topicul `drop_res` (telefoanele nu-l ascultă; pe /drop nu se amestecă cu scorurile de pe `mosh`).
+// Nimic de aici nu atinge lastSendOk / sendFails: pastila din pit rămâne legată doar de scoruri.
+const DROP = "drop";
+const DROP_RES = "drop_res";
+const EV_DROP = "drop";
+const EV_DROP_RESULT = "drop_result";
+
+/** Fiecare apel pleacă (retrimiterea operatorului nu se înghite, ca la scoruri). Nu aruncă niciodată. */
+export function publishDrop(c: DropCue): Promise<boolean> {
+  return rawSend(DROP, EV_DROP, cueWire(c));
+}
+
+/** Cue-ul validat (topic public): id, timpi limitați, sponsor doar ca id. */
+export function onDrop(cb: (c: DropCue) => void): () => void {
+  return listen<unknown>(DROP, EV_DROP, (p) => {
+    const m = parseDropMessage(p);
+    if (m?.kind === "cue") cb(m.cue);
+  });
+}
+
+/** Rezultatul sălii: o singură dată pe drop, de pe /drop. */
+export function publishDropSummary(s: DropSummary): Promise<boolean> {
+  return rawSend(DROP, EV_DROP, summaryWire(s));
+}
+
+export function onDropSummary(cb: (s: DropSummary) => void): () => void {
+  return listen<unknown>(DROP, EV_DROP, (p) => {
+    const m = parseDropMessage(p);
+    if (m?.kind === "summary") cb(m.summary);
+  });
+}
+
+/** Telefonul: o singură trimitere pe drop, după jitter-ul de 0–3 s (lib/mosh/dropPhone.ts). */
+export function publishDropResult(r: DropResult): Promise<boolean> {
+  return rawSend(DROP_RES, EV_DROP_RESULT, r);
+}
+
+/** /drop: rezultatele validate, cu porecla curățată ca pe /stage. */
+export function onDropResults(cb: (r: DropResult) => void): () => void {
+  return listen<unknown>(DROP_RES, EV_DROP_RESULT, (p) => {
+    const r = cleanResult(p);
+    if (r) cb(r);
   });
 }
