@@ -1,0 +1,62 @@
+{
+  "_note": "Wrapped demo (date fictive) pentru preview până leagă laptopul 2 programul + statisticile. Numele stau doar în data/ (Art. 9.1).",
+  "festivalName": "Beach, Please!",
+  "nextEdition": "2027",
+  "presaleUrl": "https://beach-please.ro",
+  "badges": [
+    "Ai rezistat până la Carti"
+  ],
+  "stats": {
+    "photoCount": 312,
+    "videoCount": 41,
+    "undatedCount": 9,
+    "inWindowCount": 287,
+    "daysPresent": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "sets": [
+      {
+        "slotId": "d",
+        "artist": "Yeat",
+        "stageId": "main",
+        "day": 3,
+        "mediaIds": [
+          "a"
+        ],
+        "firstAt": "2026-07-11T01:00:00+03:00",
+        "lastAt": "2026-07-11T01:40:00+03:00",
+        "minutes": 40
+      }
+    ],
+    "topArtist": "Yeat",
+    "mainStageMinutes": 160,
+    "latestShot": {
+      "at": "2026-07-11T04:12:00+03:00",
+      "label": "04:12"
+    },
+    "earliestShot": {
+      "at": "2026-07-08T18:05:00+03:00",
+      "label": "18:05"
+    },
+    "goldenHourCount": 7,
+    "longestDay": {
+      "day": 3,
+      "hours": 11.5
+    },
+    "topMosh": {
+      "score": 94,
+      "peakG": 4.8,
+      "at": "2026-07-11T01:22:00+03:00",
+      "song": {
+        "artist": "Yeat",
+        "title": "Breathe",
+        "estimated": true
+      },
+      "source": "live"
+    }
+  }
+}
