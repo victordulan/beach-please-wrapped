@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Qr from "@/components/Qr";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
+import { deviceId, track } from "@/lib/events";
 import { saveMoshPeak } from "@/lib/mosh/sessions";
 import { onNowPlaying, publishScore, realtimeAvailable } from "@/lib/realtime";
 import type { NowPlaying, Vec3 } from "@/lib/types";
@@ -14,14 +15,6 @@ const WINDOW_MS = 1000;
 const UI_MS = 100; // 10 Hz pe ecran
 const SEND_MS = 500; // 2 Hz spre /stage
 
-function deviceId(): string {
-  let id = localStorage.getItem("bpw.deviceId");
-  if (!id) {
-    id = Math.random().toString(36).slice(2, 10);
-    localStorage.setItem("bpw.deviceId", id);
-  }
-  return id;
-}
 
 const toVec = (a: DeviceMotionEventAcceleration | null): Vec3 | null =>
   a && a.x !== null ? { x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0 } : null;
@@ -81,6 +74,7 @@ export default function MoshPage() {
 
   function startLoops() {
     const id = deviceId();
+    track("mosh_join", id);
     const nick = nickname.trim().slice(0, 16) || "Anonim";
     timers.current.push(
       window.setInterval(() => {
@@ -152,6 +146,7 @@ export default function MoshPage() {
     stopAll();
     const b = bestRef.current;
     if (b && b.score > 0) {
+      track("mosh_peak");
       saveMoshPeak({
         score: b.score,
         peakG: b.peakG,

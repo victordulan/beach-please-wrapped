@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Qr from "@/components/Qr";
+import { eventCounts } from "@/lib/events";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
 import type { MoshBroadcast, NowPlaying } from "@/lib/types";
 
@@ -43,6 +44,15 @@ export default function StagePage() {
   const [operator, setOperator] = useState(false);
   const [artist, setArtist] = useState("");
   const [title, setTitle] = useState("");
+
+  const [totalPit, setTotalPit] = useState<number | null>(null);
+  useEffect(() => {
+    // câte telefoane diferite au intrat în pit, total (din tabelul events)
+    const load = () => eventCounts().then((c) => setTotalPit(c.mosh_join?.unique_refs ?? null));
+    load();
+    const t = window.setInterval(load, 10000);
+    return () => window.clearInterval(t);
+  }, []);
 
   const recent = useRef<Map<string, MoshBroadcast>>(new Map());
   const board = useRef<Map<string, Leader>>(new Map());
@@ -108,7 +118,10 @@ export default function StagePage() {
     <main className="relative flex min-h-dvh flex-col bg-black p-8 text-white">
       <header className="flex items-baseline justify-between">
         <h1 className="text-4xl font-black uppercase tracking-widest">Moshpit Meter</h1>
-        <p className="text-zinc-400">{online} în pit acum</p>
+        <p className="text-zinc-400">
+          {online} în pit acum
+          {totalPit !== null && totalPit > 0 && <> · <span className="font-bold text-white">{totalPit}</span> au intrat în total</>}
+        </p>
       </header>
 
       <div className="grid flex-1 grid-cols-[1fr_auto] items-center gap-10">

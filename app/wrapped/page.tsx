@@ -3,35 +3,52 @@
 import { useEffect, useMemo, useState } from "react";
 import SlideView from "@/components/story/SlideView";
 import StoryPlayer from "@/components/story/StoryPlayer";
+import { fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
+import type { WrappedAI } from "@/lib/ai/schema";
 import { DEMO } from "@/lib/demo";
+import { track } from "@/lib/events";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
 import { buildStoryFiles, canShareFiles, saveToPhotos, shareFiles } from "@/lib/share";
 import { buildSlides } from "@/lib/slides";
 import type { WrappedStats } from "@/lib/types";
 
-type Phase = "pick" | "story";
+type Phase = "pick" | "loading" | "story";
+const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
+const AI_WAIT_MS = 9000; // după atât pornim story-ul cu textele locale
 
 export default function WrappedPage() {
   const [phase, setPhase] = useState<Phase>("pick");
   const [stats, setStats] = useState<WrappedStats | null>(null);
+  const [ai, setAi] = useState<WrappedAI | null>(null);
 
-  function showDemo() {
+  async function showDemo() {
     // Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
     const live = loadMoshPeaks().sort((a, b) => b.score - a.score)[0];
-    setStats({ ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh });
+    const st = { ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh };
+    setPhase("loading");
+    track("wrapped_generated");
+    // La AI pleacă doar statistici anonime. Dacă nu răspunde la timp, mergem cu textele locale.
+    const req = toAnalyzeStats(st, personaFromStats(st, NO_FACES), NO_FACES);
+    const res = await Promise.race([
+      fetchWrappedAI(req),
+      new Promise<null>((r) => setTimeout(() => r(null), AI_WAIT_MS)),
+    ]);
+    setAi(res);
+    setStats(st);
     setPhase("story");
   }
 
   const slideData = useMemo(() => {
     if (!stats) return [];
-    const persona = personaFromStats(stats, { selfieShare: 0, groupShare: 0, facesAvailable: false });
-    return buildSlides(stats, persona, null, {
+    const persona = ai?.persona ?? personaFromStats(stats, NO_FACES);
+    const text = ai ? { personaLine: ai.personaLine, captions: ai.captions } : null;
+    return buildSlides(stats, persona, text, {
       festivalName: DEMO.festivalName,
       nextEdition: DEMO.nextEdition,
       badges: DEMO.badges,
     });
-  }, [stats]);
+  }, [stats, ai]);
   const slides = useMemo(() => slideData.map((s) => ({ key: s.key, node: <SlideView slide={s} /> })), [slideData]);
 
   // PNG-urile se pregătesc înainte să apară butonul (share-ul trebuie să plece sincron din click).
@@ -54,6 +71,7 @@ export default function WrappedPage() {
   function onShare(i: number) {
     const f = files[i] ? [files[i]] : [];
     shareFiles(f, `Wrapped-ul meu de la ${DEMO.festivalName}`).then((r) => {
+      if (r === "shared") track("story_shared");
       if (r === "unsupported") {
         saveToPhotos(f);
         setNote("Salvat. Deschide Instagram → Story → alege din galerie.");
@@ -85,6 +103,7 @@ export default function WrappedPage() {
                 href={DEMO.presaleUrl}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => track("presale_click")}
                 className="block rounded-2xl bg-white p-4 text-center text-lg font-black text-black"
               >
                 Presale {DEMO.nextEdition}
@@ -112,6 +131,16 @@ export default function WrappedPage() {
           </div>
         )}
       />
+    );
+  }
+
+  if (phase === "loading") {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-black p-6 text-center text-white">
+        <div className="h-14 w-14 animate-spin rounded-full border-4 border-white/20 border-t-fuchsia-500" />
+        <p className="text-2xl font-black">Îți scriem Wrapped-ul…</p>
+        <p className="text-sm text-zinc-400">Textele sunt generate cu AI, doar din statistici. Fără poze.</p>
+      </main>
     );
   }
 
