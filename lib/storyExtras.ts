@@ -479,6 +479,8 @@ const sameSet = (a: SetMatch, b: SetMatch) =>
 export function isDemoStats(s: WrappedStats): boolean {
   const d = DEMO.stats.sets;
   if (s.sets === d) return true;
+  // galeria aleatorie din „Vezi un Wrapped demo” (lib/demoRandom): toate id-urile sunt fictive, „demo-r-…”
+  if (Array.isArray(s.sets) && s.sets.length > 0 && s.sets.every((x) => Array.isArray(x.mediaIds) && x.mediaIds.length > 0 && x.mediaIds.every((id) => typeof id === "string" && id.startsWith("demo-r-")))) return true;
   return d.length > 0 && Array.isArray(s.sets) && s.sets.length === d.length && s.sets.every((x, k) => sameSet(x, d[k]));
 }
 

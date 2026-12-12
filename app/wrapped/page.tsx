@@ -16,7 +16,8 @@ import { openFilePicker } from "@/lib/picker";
 import { keepScreenOn } from "@/lib/wakeLock";
 import { crewFromSearch } from "@/lib/wrappedParams";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO, DEMO_FESTIVAL_LABEL, demoAIBuckets, demoRun, demoSlideAI } from "@/lib/demo";
+import { DEMO, DEMO_FESTIVAL_LABEL, demoSlideAI } from "@/lib/demo";
+import { demoGalleryRun } from "@/lib/demoRandom";
 import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
@@ -27,7 +28,6 @@ import { buildStoryExtras } from "@/lib/storyExtras";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
-import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
 import { faceWarmer, warmShare, whenIdle } from "@/lib/wrapped/warm";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
@@ -101,30 +101,34 @@ export default function WrappedPage() {
     // Date fictive (data/demo-wrapped.json), cu minute pe set și scor de mosh aleatorii la fiecare rulare (puncte 5–6).
     // Victor, 12 dec: în demo scorul e MEREU aleatoriu (35–95), și pe un telefon care are deja un vârf din Mosh Mode;
     // altfel telefonul de repetiție arăta mereu același scor. Vârful real intră doar în Wrapped-ul din poze.
-    const run = demoRun(undefined);
+    // Victor, 13 dec: în demo TOTUL e aleatoriu la fiecare rulare (lib/demoRandom): seturi, minute, poze, badge-ul de
+    // festivalier, mosh și melodia, badge-urile de noapte, brățara. Galerie fictivă prin pipeline-ul real.
+    const run = demoGalleryRun();
     const st = run.stats;
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
     track("wrapped_generated", "demo");
     const local = personaFromStats(st, NO_FACES);
-    // Textul AI al demo-ului (date fictive, anonime): ținut 36 h pe telefon; prima dată îl așteptăm până la 9 s
-    // (un telefon „rece” răspunde în 4–5 s), altfel merge persona locală (lib/demoAI.ts). W3: cerut mereu pentru
-    // statisticile fictive, sub o cheie fără scorul live: o probă în Mosh Mode nu mai răcește demo-ul.
-    const aiFor = (aiStats: typeof run.aiStats) => () =>
-      fetchWrappedAI(toAnalyzeStats(aiStats, personaFromStats(aiStats, NO_FACES), NO_FACES));
-    const ai = await demoAI(run.aiKey, aiFor(run.aiStats));
-    // Celălalt bucket de scor (≥ 85 / sub 85) se încălzește în fundal: următorul demo pornește direct cu textul AI.
-    // Din cache nu mai pleacă nimic; altfel o singură cerere, ținută 36 h (lib/demoAI.ts).
-    for (const b of demoAIBuckets()) if (b.key !== run.aiKey) void demoAI(b.key, aiFor(b.aiStats), { waitMs: 0 });
-    setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO_FESTIVAL_LABEL)); // eticheta în pastila fiecărui slide
+    // Textul AI pe statisticile fictive ale rulării (anonime, doar cifre): fiecare demo are altele, deci fără cache.
+    // Îl așteptăm până la 9 s (lib/demoAI.ts); fără net sau peste buget, persona locală.
+    const ai = await demoAI(
+      "bpw.demoAI.run",
+      () => fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
+      { storage: null },
+    );
+    // ca în fluxul real: persona AI (primește badge-ul rulării ca sugestie), altfel cea locală
+    const persona = ai?.persona ?? local;
+    const aiText = demoSlideAI(ai, false);
+    setExtras(buildStoryExtras(st, persona, DEMO_FESTIVAL_LABEL)); // eticheta în pastila fiecărui slide
     setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
-    crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
+    crewAfterWrapped(st, persona, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
-      buildSlides(st, ai?.persona ?? local, demoSlideAI(ai, run.liveMosh, run.scoreSwap), {
+      buildSlides(st, persona, aiText, {
         festivalName: DEMO.festivalName,
         nextEdition: DEMO.nextEdition,
-        badges: DEMO.badges,
-        wristband: lookupWristband(DEMO_WRISTBAND_CODE), // demo = un festivalier complet, cu brățara conectată
+        badges: run.badges.night,
+        otherBadges: run.badges.other,
+        wristband: run.wristband, // demo = un festivalier complet, cu brățara conectată (cifre aleatorii)
       }),
     );
     setPhase("story");
