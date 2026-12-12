@@ -1,5 +1,7 @@
 -- Evenimente anonime pentru dashboard și tracțiune (Task 8). Fără date personale.
 -- ref = id aleator de dispozitiv sau cod scurt de invitație, niciodată nume/email.
+-- Ordinea: schema.sql → crew.sql → hardening.sql (track_event, n_demo în view, PASUL 2 scoate politica de insert).
+-- După hardening.sql nu-l mai rula: în SQL Editor dă „cannot drop columns from view” și nu schimbă nimic.
 create table if not exists public.events (
   id bigint generated always as identity primary key,
   type text not null check (type in ('wrapped_generated','story_shared','presale_click','mosh_peak','mosh_join','invite_click')),
