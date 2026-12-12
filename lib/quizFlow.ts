@@ -5,8 +5,8 @@ import type { StoryExtras } from "@/components/story/remotion/scenes";
 
 /** Cadrul (din scena quiz) la care player-ul se oprește și așteaptă tap-ul: variantele au intrat toate. */
 export const QUIZ_HOLD = 40;
-/** Durata scenei quiz: oprirea + dezvăluirea. */
-export const QUIZ_FRAMES = 120;
+/** Durata scenei quiz: oprirea + dezvăluirea (design-v2: barele se umplu cu minutele reale, apoi verdictul). */
+export const QUIZ_FRAMES = 150;
 
 type Quiz = NonNullable<SlideData["quiz"]>;
 const valid = (q: SlideData["quiz"]): q is Quiz =>
@@ -90,12 +90,90 @@ export const HOLDS: Record<string, { at: number; autoMs: number | null }> = {
   summary: { at: -1, autoMs: null },
 };
 
+/** Doar cheile proprii: „constructor”, „toString” sau „__proto__” nu sunt carduri. */
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** Actul fiecărui card din story (barele de progres pe acte). Cheile necunoscute țin de actul cardului dinainte. */
+export function actsOf(cards: readonly { key: string }[]): (1 | 2 | 3 | 4)[] {
+  let act: 1 | 2 | 3 | 4 = 1;
+  return cards.map(({ key }) => (act = own(ACT_OF, key) ? ACT_OF[key] : act));
+}
+
 /**
- * design-v2: expandWithQuiz + cardurile virtuale noi (minutes, top5, ontime, firstlast, golden, clock), după ORDER.
+ * Durata fiecărui card, în cadre la 30 fps (grila de 15 cadre = 120 BPM). Același tabel pentru scene
+ * (WrappedComposition) și pentru timeline (bare, tap, opriri).
+ */
+export const CARD_FRAMES: Record<string, number> = {
+  intro: 150,
+  minutes: 150,
+  quiz: QUIZ_FRAMES,
+  sets: 165,
+  top5: 210,
+  ontime: 150,
+  firstlast: 135,
+  golden: 135,
+  night: 180,
+  clock: 165,
+  mosh: 195,
+  wristband: 150,
+  moments: 165,
+  persona: 225,
+  summary: 180,
+  outro: 150,
+};
+
+/** Cheile necunoscute primesc scena de rezervă (night), deci și durata ei. */
+export const framesOf = (key: string): number => (own(CARD_FRAMES, key) ? CARD_FRAMES[key] : CARD_FRAMES.night);
+
+/** Timeline-ul poveștii (Series): o scenă după alta, tăieturi, fără suprapunere. `start` = suma duratelor de dinainte. */
+export function storyTimeline(cards: readonly { key: string }[]): { key: string; start: number; frames: number }[] {
+  let at = 0;
+  return cards.map(({ key }) => {
+    const frames = framesOf(key);
+    const t = { key, start: at, frames };
+    at += frames;
+    return t;
+  });
+}
+
+/** Cadrul absolut la care player-ul se oprește pe cardul ăsta (HOLDS), sau null fără oprire. `at` = -1 → ultimul cadru. */
+export function holdFrame(t: { key: string; start: number; frames: number }): number | null {
+  if (!own(HOLDS, t.key) || !(t.frames >= 1)) return null;
+  const { at } = HOLDS[t.key];
+  return t.start + (at < 0 ? t.frames - 1 : Math.min(at, t.frames - 1));
+}
+
+/** Cardurile virtuale noi (fără slide de la L1) și poarta lor. Contractul din scenes/shared.tsx: câmpul există ⇔ poarta trece. */
+const VIRTUAL: Record<string, (x: Partial<StoryExtras>) => boolean> = {
+  minutes: (x) => x.minutes != null,
+  top5: (x) => Array.isArray(x.top5) && x.top5.length >= 3,
+  ontime: (x) => x.ontime != null,
+  firstlast: (x) => x.firstLast != null,
+  golden: (x) => x.golden != null,
+  clock: (x) => x.clock != null,
+};
+const RANK: Record<string, number> = Object.fromEntries(ORDER.map((k, i) => [k, i]));
+
+/**
+ * design-v2: expandWithQuiz (quiz înaintea seturilor, rezumatul înaintea outro-ului) + cardurile virtuale noi
+ * (minutes, top5, ontime, firstlast, golden, clock) când au date în `extras`, totul în ordinea din ORDER.
+ * Cheile L1 care nu sunt în ORDER rămân imediat după slide-ul cunoscut de dinainte.
  * `orig[k]` = indexul slide-ului L1 (Salvează/Distribuie); cardurile virtuale noi au `orig` = -1 (fără PNG de la L1).
- * CONTRACT (implementarea vine în fundație): deocamdată doar quiz + summary.
+ * Merge și pe Wrapped-ul doar din lineup (fără intro, primul slide = seturile).
  */
 export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>): { slides: SlideData[]; orig: number[] } {
-  void extras;
-  return expandWithQuiz(slides);
+  const base = expandWithQuiz(slides);
+  const x = extras ?? {};
+  let rank = -1;
+  const items = base.slides.map((sl, i) => {
+    if (own(RANK, sl.key)) rank = RANK[sl.key];
+    return { sl, orig: base.orig[i], rank, tie: i };
+  });
+  const present = new Set(base.slides.map((sl) => sl.key));
+  for (const key of ORDER) {
+    if (!own(VIRTUAL, key) || present.has(key) || !VIRTUAL[key](x)) continue;
+    items.push({ sl: { key, title: "", big: "" }, orig: -1, rank: RANK[key], tie: base.slides.length + RANK[key] });
+  }
+  items.sort((a, b) => a.rank - b.rank || a.tie - b.tie);
+  return { slides: items.map((t) => t.sl), orig: items.map((t) => t.orig) };
 }

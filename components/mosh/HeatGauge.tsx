@@ -15,8 +15,10 @@ const R_OUT = 190;
 const R_IN = 150;
 const R_TICK = 128; // cifrele scalei, în interiorul inelului
 const TOP = -16; // loc pentru semnul recordului, deasupra inelului
-const H = 312;
-const PAD = 16; // semnul recordului iese din inel și în lateral (la 0 și la 100)
+// #28: la 0 și la 100 vârful rotunjit al semnului coboară până la y ≈ 303,3 (CY + 204·cos 60° + 2,5); cu 312 jos
+// era tăiat. 324 lasă ~5 unități. viewBox-ul e acum 432 × 324, adică exact 4:3 (app/mosh/page.tsx se bazează pe asta).
+const H = 324;
+const PAD = 16; // semnul recordului iese din inel și în lateral (la ±90°: x între −6,5 și 406,5)
 
 /** Culoarea scorului pe treptele HEAT (aceleași praguri ca pe /stage și în story). */
 export function heatStep(score: number): string {

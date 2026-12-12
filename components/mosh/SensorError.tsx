@@ -2,7 +2,7 @@
 
 // Eroarea de senzor din Mosh Mode: ce s-a întâmplat, ce faci acum, și QR-ul spre /mosh pentru telefon.
 import Qr from "@/components/Qr";
-import { ErrorDot } from "@/components/wrapped/ui";
+import { ErrorDot, SecondaryButton } from "@/components/wrapped/ui";
 
 export type SensorErrorKind = "denied" | "no-sensor";
 
@@ -15,10 +15,14 @@ export function SensorError({ kind }: { kind: SensorErrorKind }) {
           {kind === "denied" ? (
             <>
               <p className="text-[17px] font-semibold tracking-[-0.01em]">N-avem acces la senzorul de mișcare.</p>
+              {/* #31 M2/M7: comutatorul din Setări → Safari a dispărut din iOS 13; iOS întreabă din nou după reîncărcare */}
               <p className="mt-1 text-[15px] leading-snug text-pretty text-white/65">
-                Pe iPhone: Setări → Apps → Safari → activează „Motion &amp; Orientation Access”, apoi reîncarcă pagina și
-                apasă din nou.
+                Ai apăsat „Nu permite”. Reîncarcă pagina, apasă din nou „Intru în pit” și alege „Permite”. Dacă întrebarea
+                nu mai apare, închide tab-ul din Safari și redeschide linkul.
               </p>
+              <SecondaryButton type="button" onClick={() => location.reload()} className="mt-3 h-11 w-auto px-5">
+                Reîncarcă pagina
+              </SecondaryButton>
             </>
           ) : (
             <p className="text-[17px] font-semibold tracking-[-0.01em]">Dispozitivul ăsta nu are senzor de mișcare.</p>
