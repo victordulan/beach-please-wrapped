@@ -1,0 +1,368 @@
+{
+ "attendees": 155000,
+ "wrappedGenerated": 64700,
+ "storiesShared": 28000,
+ "avgStoryViews": 92,
+ "cpmEur": 4.6,
+ "presaleClicks": 8750,
+ "moshHeatmap": [
+  {
+   "stageId": "main",
+   "hour": 12,
+   "intensity": 3
+  },
+  {
+   "stageId": "main",
+   "hour": 13,
+   "intensity": 3
+  },
+  {
+   "stageId": "main",
+   "hour": 14,
+   "intensity": 1
+  },
+  {
+   "stageId": "main",
+   "hour": 15,
+   "intensity": 3
+  },
+  {
+   "stageId": "main",
+   "hour": 16,
+   "intensity": 5
+  },
+  {
+   "stageId": "main",
+   "hour": 17,
+   "intensity": 4
+  },
+  {
+   "stageId": "main",
+   "hour": 18,
+   "intensity": 77
+  },
+  {
+   "stageId": "main",
+   "hour": 19,
+   "intensity": 75
+  },
+  {
+   "stageId": "main",
+   "hour": 20,
+   "intensity": 80
+  },
+  {
+   "stageId": "main",
+   "hour": 21,
+   "intensity": 97
+  },
+  {
+   "stageId": "main",
+   "hour": 22,
+   "intensity": 88
+  },
+  {
+   "stageId": "main",
+   "hour": 23,
+   "intensity": 92
+  },
+  {
+   "stageId": "main",
+   "hour": 0,
+   "intensity": 96
+  },
+  {
+   "stageId": "main",
+   "hour": 1,
+   "intensity": 98
+  },
+  {
+   "stageId": "main",
+   "hour": 2,
+   "intensity": 92
+  },
+  {
+   "stageId": "main",
+   "hour": 3,
+   "intensity": 84
+  },
+  {
+   "stageId": "main",
+   "hour": 4,
+   "intensity": 99
+  },
+  {
+   "stageId": "main",
+   "hour": 5,
+   "intensity": 100
+  },
+  {
+   "stageId": "main",
+   "hour": 6,
+   "intensity": 5
+  },
+  {
+   "stageId": "main",
+   "hour": 7,
+   "intensity": 5
+  },
+  {
+   "stageId": "essence",
+   "hour": 12,
+   "intensity": 3
+  },
+  {
+   "stageId": "essence",
+   "hour": 13,
+   "intensity": 3
+  },
+  {
+   "stageId": "essence",
+   "hour": 14,
+   "intensity": 3
+  },
+  {
+   "stageId": "essence",
+   "hour": 15,
+   "intensity": 4
+  },
+  {
+   "stageId": "essence",
+   "hour": 16,
+   "intensity": 0
+  },
+  {
+   "stageId": "essence",
+   "hour": 17,
+   "intensity": 24
+  },
+  {
+   "stageId": "essence",
+   "hour": 18,
+   "intensity": 45
+  },
+  {
+   "stageId": "essence",
+   "hour": 19,
+   "intensity": 41
+  },
+  {
+   "stageId": "essence",
+   "hour": 20,
+   "intensity": 21
+  },
+  {
+   "stageId": "essence",
+   "hour": 21,
+   "intensity": 31
+  },
+  {
+   "stageId": "essence",
+   "hour": 22,
+   "intensity": 37
+  },
+  {
+   "stageId": "essence",
+   "hour": 23,
+   "intensity": 36
+  },
+  {
+   "stageId": "essence",
+   "hour": 0,
+   "intensity": 41
+  },
+  {
+   "stageId": "essence",
+   "hour": 1,
+   "intensity": 43
+  },
+  {
+   "stageId": "essence",
+   "hour": 2,
+   "intensity": 41
+  },
+  {
+   "stageId": "essence",
+   "hour": 3,
+   "intensity": 52
+  },
+  {
+   "stageId": "essence",
+   "hour": 4,
+   "intensity": 54
+  },
+  {
+   "stageId": "essence",
+   "hour": 5,
+   "intensity": 33
+  },
+  {
+   "stageId": "essence",
+   "hour": 6,
+   "intensity": 3
+  },
+  {
+   "stageId": "essence",
+   "hour": 7,
+   "intensity": 3
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 12,
+   "intensity": 2
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 13,
+   "intensity": 0
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 14,
+   "intensity": 2
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 15,
+   "intensity": 1
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 16,
+   "intensity": 3
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 17,
+   "intensity": 2
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 18,
+   "intensity": 0
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 19,
+   "intensity": 3
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 20,
+   "intensity": 23
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 21,
+   "intensity": 24
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 22,
+   "intensity": 29
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 23,
+   "intensity": 31
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 0,
+   "intensity": 42
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 1,
+   "intensity": 23
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 2,
+   "intensity": 36
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 3,
+   "intensity": 33
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 4,
+   "intensity": 25
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 5,
+   "intensity": 20
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 6,
+   "intensity": 1
+  },
+  {
+   "stageId": "nibiru",
+   "hour": 7,
+   "intensity": 3
+  }
+ ],
+ "topMoshes": [
+  {
+   "artist": "SoFaygo",
+   "title": "Hell Yeah",
+   "score": 99
+  },
+  {
+   "artist": "JELEEL!",
+   "title": "UNCIVILIZED! (GO!)",
+   "score": 96
+  },
+  {
+   "artist": "Tyla",
+   "title": "IS IT",
+   "score": 95
+  },
+  {
+   "artist": "ApolloRed1",
+   "title": "lights",
+   "score": 95
+  },
+  {
+   "artist": "Nemzzz",
+   "title": "ATM",
+   "score": 94
+  },
+  {
+   "artist": "Rich Amiri",
+   "title": "OUTTA THERE",
+   "score": 94
+  },
+  {
+   "artist": "Playboi Carti",
+   "title": "Rockstar Made",
+   "score": 93
+  },
+  {
+   "artist": "prettifun",
+   "title": "Famous",
+   "score": 93
+  },
+  {
+   "artist": "Ski Mask the Slump God",
+   "title": "SAD! (XXXTENTACION)",
+   "score": 92
+  },
+  {
+   "artist": "Sheck Wes",
+   "title": "MM3 (cu SoFaygo)",
+   "score": 91
+  }
+ ],
+ "mostPhotographedSet": "Future",
+ "sources": {
+  "attendees": "155.000 în ziua 3 (org.): zilesinopti.ro, 12.07.2026",
+  "avgStoryViews": "Socialinsider, Instagram story views 2025: 92 vizualizări la conturile cu 1k–5k urmăritori",
+  "cpmEur": "Lebesgue, Facebook CPM by country 2026: România 5,38 $"
+ }
+}

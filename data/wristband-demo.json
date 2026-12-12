@@ -1,0 +1,32 @@
+{
+ "code": "BP26-DEMO",
+ "entries": [
+  {
+   "day": 2,
+   "at": "2026-07-09T19:12:00+03:00"
+  },
+  {
+   "day": 3,
+   "at": "2026-07-10T20:41:00+03:00"
+  },
+  {
+   "day": 4,
+   "at": "2026-07-11T18:57:00+03:00"
+  },
+  {
+   "day": 5,
+   "at": "2026-07-12T21:20:00+03:00"
+  }
+ ],
+ "topUps": 4,
+ "spendByCategory": {
+  "food": 312,
+  "drinks_non_alcoholic": 146,
+  "merch": 180
+ },
+ "stagesScanned": [
+  "main",
+  "essence",
+  "nibiru"
+ ]
+}
