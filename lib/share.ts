@@ -1,0 +1,169 @@
+// Story → PNG 1080×1920 desenat direct pe Canvas 2D (nu screenshot din DOM: html-to-image are bug-uri pe Safari).
+import { slideTheme } from "@/lib/slideTheme";
+import type { SlideData } from "@/lib/types";
+
+export const STORY_W = 1080;
+export const STORY_H = 1920;
+const PAD = 96;
+const FONT = `system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif`;
+
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width <= maxW || !line) line = test;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function loadImage(blob: Blob): Promise<ImageBitmap | null> {
+  try {
+    return await createImageBitmap(blob);
+  } catch {
+    return null;
+  }
+}
+
+function coverDraw(ctx: CanvasRenderingContext2D, img: ImageBitmap, x: number, y: number, w: number, h: number, r: number) {
+  const s = Math.max(w / img.width, h / img.height);
+  const sw = w / s;
+  const sh = h / s;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.clip();
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+  ctx.restore();
+}
+
+export async function drawSlide(ctx: CanvasRenderingContext2D, slide: SlideData, footer = ""): Promise<void> {
+  const t = slideTheme(slide.key);
+  const g = ctx.createLinearGradient(0, 0, STORY_W * 0.6, STORY_H);
+  g.addColorStop(0, t.from);
+  g.addColorStop(1, t.to);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, STORY_W, STORY_H);
+  ctx.fillStyle = t.ink;
+  ctx.textBaseline = "top";
+  const maxW = STORY_W - PAD * 2;
+
+  // măsurăm întâi, ca să centrăm vertical
+  ctx.font = `600 44px ${FONT}`;
+  const titleH = 60;
+  const bigSize = slide.big.length > 14 ? 120 : 170;
+  ctx.font = `900 ${bigSize}px ${FONT}`;
+  const bigLines = slide.big ? wrap(ctx, slide.big, maxW) : [];
+  const bigLH = Math.round(bigSize * 0.98);
+  ctx.font = `700 62px ${FONT}`;
+  const subLines = slide.sub ? wrap(ctx, slide.sub, maxW) : [];
+  const subLH = 78;
+  const photos = (await Promise.all((slide.photos ?? []).slice(0, 6).map(loadImage))).filter(
+    (x): x is ImageBitmap => !!x,
+  );
+  const cell = (maxW - 24) / 2;
+  const photosH = photos.length ? Math.ceil(photos.length / 2) * (cell + 24) : 0;
+  const gap = 48;
+  const blocks = [titleH, bigLines.length * bigLH, photosH, subLines.length * subLH, slide.badge ? 80 : 0].filter((h) => h > 0);
+  const total = blocks.reduce((a, b) => a + b, 0) + gap * (blocks.length - 1);
+  let y = Math.max(PAD + 40, (STORY_H - total) / 2);
+
+  ctx.globalAlpha = 0.8;
+  ctx.font = `600 44px ${FONT}`;
+  ctx.fillText(slide.title.toUpperCase(), PAD, y);
+  ctx.globalAlpha = 1;
+  y += titleH + gap;
+
+  if (bigLines.length) {
+    ctx.font = `900 ${bigSize}px ${FONT}`;
+    for (const l of bigLines) {
+      ctx.fillText(l, PAD, y);
+      y += bigLH;
+    }
+    y += gap;
+  }
+
+  if (photos.length) {
+    photos.forEach((img, k) => {
+      const x = PAD + (k % 2) * (cell + 24);
+      const yy = y + Math.floor(k / 2) * (cell + 24);
+      coverDraw(ctx, img, x, yy, cell, cell, 28);
+      img.close();
+    });
+    y += photosH + gap;
+  }
+
+  if (subLines.length) {
+    ctx.font = `700 62px ${FONT}`;
+    for (const l of subLines) {
+      ctx.fillText(l, PAD, y);
+      y += subLH;
+    }
+    y += gap;
+  }
+
+  if (slide.badge) {
+    ctx.font = `700 40px ${FONT}`;
+    const w = ctx.measureText(slide.badge).width + 56;
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.roundRect(PAD, y, w, 72, 36);
+    ctx.fill();
+    ctx.fillStyle = t.ink;
+    ctx.fillText(slide.badge, PAD + 28, y + 16);
+  }
+
+  if (footer) {
+    ctx.globalAlpha = 0.75;
+    ctx.font = `700 40px ${FONT}`;
+    ctx.fillText(footer, PAD, STORY_H - PAD - 40);
+    ctx.globalAlpha = 1;
+  }
+}
+
+export async function buildStoryFiles(slides: SlideData[], footer = ""): Promise<File[]> {
+  if (typeof document !== "undefined" && document.fonts) await document.fonts.ready;
+  const canvas = document.createElement("canvas");
+  canvas.width = STORY_W;
+  canvas.height = STORY_H;
+  const ctx = canvas.getContext("2d")!;
+  const files: File[] = [];
+  for (const s of slides) {
+    ctx.clearRect(0, 0, STORY_W, STORY_H);
+    await drawSlide(ctx, s, footer);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    if (blob) files.push(new File([blob], `wrapped-${s.key}.png`, { type: "image/png" }));
+  }
+  return files;
+}
+
+export const canShareFiles = (files: File[]) =>
+  typeof navigator !== "undefined" && !!navigator.share && (!navigator.canShare || navigator.canShare({ files }));
+
+/** Se apelează SINCRON din handler-ul de click, fără await înainte (Safari pierde gestul). */
+export function shareFiles(files: File[], text: string): Promise<"shared" | "cancelled" | "unsupported"> {
+  if (!canShareFiles(files)) return Promise.resolve("unsupported");
+  return navigator
+    .share({ files, text })
+    .then(() => "shared" as const)
+    .catch((e: unknown) => (e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "unsupported"));
+}
+
+export function saveToPhotos(files: File[]): void {
+  for (const f of files) {
+    const url = URL.createObjectURL(f);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+}
