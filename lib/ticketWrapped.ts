@@ -114,9 +114,26 @@ export function goldenDays(scans: GateScan[]): number {
   return days.size;
 }
 
+/**
+ * Cât ai stat efectiv în fața scenei, din `overlap` minute de zonă scanată (intrare → ieșire).
+ * Scanarea spune doar că erai în zona scenei, nu că ai stat tot setul: estimăm determinist (hash pe set + scanare),
+ * între 15 minute și 90% din suprapunere, ca „ai stat tot setul” să nu apară la toată lumea.
+ * Varianta reală: punctele de localizare ale brățării, minut cu minut. Date SIMULATE (data/tickets-demo.json).
+ */
+export function dwellMinutes(slotId: string, scanIn: string, overlap: number): number {
+  if (overlap <= MIN_OVERLAP_MIN) return overlap;
+  let h = 2166136261;
+  for (const ch of `${slotId}|${scanIn}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = (h >>> 0) / 4294967296; // [0, 1)
+  const hi = Math.max(MIN_OVERLAP_MIN, Math.floor(overlap * 0.9));
+  return Math.min(overlap - 1, MIN_OVERLAP_MIN + Math.floor(r * (hi - MIN_OVERLAP_MIN + 1)));
+}
+
 export function ticketStats(scans: GateScan[], slots: SetSlot[] = SLOTS): WrappedStats {
   const media = scanMedia(scans);
-  const base = buildWrappedStats(media, scansToMatches(scans, slots), []);
+  const firstScan = scans[0]?.in ?? "";
+  const matches = scansToMatches(scans, slots).map((m) => ({ ...m, minutes: dwellMinutes(m.slotId, firstScan, m.minutes) }));
+  const base = buildWrappedStats(media, matches, []);
   return withDayRange(
     { ...base, photoCount: 0, videoCount: 0, undatedCount: 0, inWindowCount: 0, goldenHourCount: goldenDays(scans) },
     media,
