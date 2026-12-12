@@ -123,3 +123,27 @@ describe("saveMoshPeak / bestMoshPeak", () => {
     expect(bestMoshPeak()?.score).toBe(95);
   });
 });
+
+describe("statisticile sesiunii salvate lângă vârf (aditiv, compatibil cu formatul vechi)", () => {
+  const stats = { measuredMs: 600_000, longestMoshMs: 41_000, waves: 3, peak: 88, gaps: [{ from: 1, to: 9000 }], gapCount: 1 };
+
+  it("round-trip cu `session`", () => {
+    saveMoshPeak({ score: 88, peakG: 2.5, at: new Date(AT), song: null, source: "live", session: stats });
+    const [p] = loadMoshPeaks();
+    expect(p.session).toEqual(stats);
+    expect(p.score).toBe(88);
+  });
+
+  it("vârfurile vechi (fără `session`) se citesc la fel, fără câmpul nou", () => {
+    put([good]);
+    const [p] = loadMoshPeaks();
+    expect("session" in p).toBe(false);
+  });
+
+  it("`session` stricat dispare, vârful rămâne", () => {
+    put([{ ...good, session: { measuredMs: "x" } }]);
+    const [p] = loadMoshPeaks();
+    expect(p.score).toBe(80);
+    expect("session" in p).toBe(false);
+  });
+});

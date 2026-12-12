@@ -1,11 +1,15 @@
 // Vârfurile de mosh salvate pe telefon (intră în Wrapped, slide-ul 4).
 
+import { cleanStats, type MoshSessionStats } from "@/lib/mosh/session";
 import type { MoshPeak, SongGuess } from "@/lib/types";
 
 export const MOSH_PEAKS_KEY = "bpw.moshPeaks";
 const MAX_PEAKS = 50;
 
-type StoredPeak = Omit<MoshPeak, "at"> & { at: string };
+/** Vârful + (opțional, doar la cele noi din /mosh) statisticile sesiunii. Cititorii vechi văd un MoshPeak obișnuit. */
+export type SavedMoshPeak = MoshPeak & { session?: MoshSessionStats };
+
+type StoredPeak = Omit<SavedMoshPeak, "at"> & { at: string };
 
 function storage(): Storage | null {
   try {
@@ -28,7 +32,7 @@ function readSong(x: unknown): SongGuess | null | undefined {
  * Un vârf citit din localStorage, validat câmp cu câmp (QA: un `peakG` „x” trecea și bloca /wrapped la `toFixed`).
  * Orice câmp obligatoriu invalid → null (vârful e aruncat); `score` e limitat la 0–100.
  */
-function readPeak(x: unknown): MoshPeak | null {
+function readPeak(x: unknown): SavedMoshPeak | null {
   if (!isObj(x)) return null;
   const { score, peakG, at, source, mediaId } = x;
   if (!isNum(score) || !isNum(peakG) || peakG < 0) return null;
@@ -38,29 +42,31 @@ function readPeak(x: unknown): MoshPeak | null {
   if (source !== "live" && source !== "video") return null;
   const song = readSong(x.song);
   if (song === undefined) return null;
-  const p: MoshPeak = { score: Math.max(0, Math.min(100, score)), peakG, at: date, song, source };
+  const p: SavedMoshPeak = { score: Math.max(0, Math.min(100, score)), peakG, at: date, song, source };
   if (typeof mediaId === "string") p.mediaId = mediaId;
+  const session = x.session === undefined ? null : cleanStats(x.session);
+  if (session) p.session = session;
   return p;
 }
 
-export function loadMoshPeaks(): MoshPeak[] {
+export function loadMoshPeaks(): SavedMoshPeak[] {
   const s = storage();
   if (!s) return [];
   try {
     const raw: unknown = JSON.parse(s.getItem(MOSH_PEAKS_KEY) ?? "[]");
     if (!Array.isArray(raw)) return [];
-    return raw.map(readPeak).filter((p): p is MoshPeak => p !== null);
+    return raw.map(readPeak).filter((p): p is SavedMoshPeak => p !== null);
   } catch {
     return [];
   }
 }
 
 /** Recordul de pe telefonul ăsta (scorul cel mai mare salvat), sau null. */
-export function bestMoshPeak(): MoshPeak | null {
-  return loadMoshPeaks().reduce<MoshPeak | null>((b, p) => (!b || p.score > b.score ? p : b), null);
+export function bestMoshPeak(): SavedMoshPeak | null {
+  return loadMoshPeaks().reduce<SavedMoshPeak | null>((b, p) => (!b || p.score > b.score ? p : b), null);
 }
 
-export function saveMoshPeak(p: MoshPeak): void {
+export function saveMoshPeak(p: SavedMoshPeak): void {
   const s = storage();
   if (!s) return;
   const all = [...loadMoshPeaks(), p].slice(-MAX_PEAKS);
