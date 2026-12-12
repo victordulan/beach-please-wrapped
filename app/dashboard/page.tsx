@@ -85,62 +85,35 @@ const DISPLAY = {
   fontStretch: "62%",
 } as const;
 
-function Kpi({
-  label,
-  children,
-  hint,
-  live,
-}: {
-  label: string;
-  children: ReactNode;
-  hint?: string;
-  live?: number;
-}) {
+/** O cifră pe un rând: eticheta și explicația în stânga, cifra în dreapta. Rândurile se despart prin hairline (#26). */
+function KpiLine({ label, children, hint, live }: { label: string; children: ReactNode; hint?: string; live?: number }) {
   return (
-    <div className="rounded-2xl bg-[#0B1B45] px-4 py-3" title={hint}>
-      <p className="truncate text-xs font-bold tracking-widest text-[#A9A6C0] uppercase">
-        {label}
-      </p>
-      <p className="mt-1 text-4xl font-black" style={DISPLAY}>
+    <div className="flex items-center justify-between gap-6 py-2 [&+&]:border-t [&+&]:border-white/[0.09]" title={hint}>
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold text-white/80">{label}</p>
+        {(hint || live) && (
+          <p className="truncate text-[12px] text-white/45">
+            {live ? <span className="text-[#FD7FD2]">{fmt(live)} din sală acum. </span> : null}
+            {hint}
+          </p>
+        )}
+      </div>
+      <p className="shrink-0 text-[34px] leading-none font-black tabular-nums" style={DISPLAY}>
         {children}
       </p>
-      {live !== undefined && (
-        <p className="mt-1 text-xs text-[#FD7FD2]">
-          +{fmt(live)} live din sală
-        </p>
-      )}
-      {hint && <p className="mt-1 truncate text-xs text-white/45">{hint}</p>}
     </div>
   );
 }
 
-/** Cifrele live din sală: mari, lizibile de la 5 metri. */
-function LiveStat({
-  label,
-  value,
-  explain,
-}: {
-  label: string;
-  value: ReactNode;
-  explain?: string;
-}) {
+/** O cifră live din sală, într-un singur bloc cu celelalte (despărțite prin linie, nu carduri separate). */
+function LiveStat({ label, value, explain }: { label: string; value: ReactNode; explain?: string }) {
   return (
-    <div
-      className="rounded-2xl border-2 border-[#73F94C]/40 bg-[#001030]/60 px-4 py-3"
-      title={explain}
-    >
-      <p className="text-base font-bold tracking-widest text-[#A9A6C0] uppercase">
-        {label}
-      </p>
-      <p
-        className="mt-1 text-5xl leading-none font-black text-white"
-        style={DISPLAY}
-      >
+    <div className="min-w-0 px-4 first:pl-0 [&+&]:border-l [&+&]:border-white/[0.09]" title={explain}>
+      <p className="text-[15px] font-semibold text-white/65">{label}</p>
+      <p className="mt-1 text-5xl leading-none font-black text-white" style={DISPLAY}>
         {value}
       </p>
-      {explain && (
-        <p className="mt-1 truncate text-xs text-white/55">{explain}</p>
-      )}
+      {explain && <p className="mt-1 truncate text-xs text-white/45">{explain}</p>}
     </div>
   );
 }
@@ -176,8 +149,7 @@ export default function DashboardPage() {
     <main
       className="min-h-dvh px-6 py-4 text-white md:px-8"
       style={{
-        background:
-          "radial-gradient(circle at 90% 0%, rgba(238,67,223,0.35) 0%, rgba(238,67,223,0) 40%), #001030",
+        background: "radial-gradient(circle at 90% 0%, rgba(238,67,223,0.35) 0%, rgba(238,67,223,0) 40%), #001030",
         fontFamily: "var(--font-text)",
       }}
     >
@@ -185,16 +157,15 @@ export default function DashboardPage() {
         <div className="flex items-center gap-4">
           <AftrLogo height={36} />
           <div>
-            <p className="text-sm font-bold tracking-[0.3em] text-[#FD7FD2] uppercase">
-              Panou organizator
-            </p>
-            <h1 className="text-3xl font-black uppercase" style={DISPLAY}>
+            <p className="text-[15px] font-semibold text-white/65">Panoul organizatorului</p>
+            <h1 className="text-3xl leading-none font-black uppercase" style={{ ...DISPLAY, textShadow: "3px 3px 0 #EE43DF" }}>
               {FESTIVAL.name}
             </h1>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <nav className="flex rounded-full bg-white/[0.06] p-1 text-sm font-bold">
+        <div className="flex items-center gap-4">
+          {view === "panou" && <p className="text-[14px] text-white/55">Cifrele sunt simulate pentru demo, în afară de rândul live.</p>}
+          <nav className="flex rounded-full bg-white/[0.06] p-1 text-sm font-bold shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)]">
             {(
               [
                 ["panou", "Panou"],
@@ -204,17 +175,12 @@ export default function DashboardPage() {
               <button
                 key={v}
                 onClick={() => setView(v)}
-                className={`rounded-full px-4 py-1.5 transition ${view === v ? "bg-[#EE43DF] text-white" : "text-white/70 hover:text-white"}`}
+                className={`rounded-full px-4 py-1.5 transition ${view === v ? "bg-white text-[#001030]" : "text-white/70 hover:text-white"}`}
               >
                 {label}
               </button>
             ))}
           </nav>
-          {view === "panou" && (
-            <p className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/70">
-              Agregate simulate pentru demo · rândul LIVE e real
-            </p>
-          )}
         </div>
       </header>
 
@@ -222,168 +188,113 @@ export default function DashboardPage() {
         <ArtistsPanel />
       ) : (
         <>
-          <section className="rounded-3xl bg-white/[0.04] p-3">
-            <p className="mb-2 flex items-center gap-3 text-lg font-black tracking-widest uppercase">
-              <span className="relative flex h-4 w-4">
-                {ok && (
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#73F94C] opacity-75" />
-                )}
-                <span
-                  className={`relative inline-flex h-4 w-4 rounded-full ${ok ? "bg-[#73F94C]" : "bg-white/30"}`}
-                />
+          {/* rândul live: un singur bloc, cifrele despărțite prin linii */}
+          <section className="rounded-[22px] bg-[#0B1B45] px-5 py-4 shadow-[inset_0_0_0_1px_rgb(115_249_76/.25)]">
+            <p className="mb-3 flex items-center gap-3 text-[17px] font-semibold">
+              <span className="relative flex h-3 w-3">
+                {ok && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#73F94C] opacity-75" />}
+                <span className={`relative inline-flex h-3 w-3 rounded-full ${ok ? "bg-[#73F94C]" : "bg-white/30"}`} />
               </span>
-              Live · HackStage
+              Live din sală
               {!loaded ? (
-                <span className="text-sm font-normal tracking-normal text-white/50 normal-case">
-                  Se încarcă…
-                </span>
+                <span className="text-sm font-normal text-white/50">Se încarcă…</span>
               ) : (
-                !ok && (
-                  <span className="text-sm font-normal tracking-normal text-white/50 normal-case">
-                    (fără conexiune la baza de date)
-                  </span>
-                )
+                !ok && <span className="text-sm font-normal text-white/50">Fără conexiune la baza de date.</span>
               )}
             </p>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <LiveStat
-                label="Wrapped-uri"
-                value={
-                  loaded ? (
-                    <Counter value={live.wrapped_generated ?? 0} />
-                  ) : (
-                    skel
-                  )
-                }
-              />
-              <LiveStat
-                label="Story-uri distribuite"
-                value={
-                  loaded ? <Counter value={live.story_shared ?? 0} /> : skel
-                }
-              />
-              <LiveStat
-                label="Oameni în pit"
-                value={loaded ? <Counter value={pitPeople} /> : skel}
-                explain="telefoane unice care au intrat în Mosh Mode"
-              />
+            <div className="grid grid-cols-4">
+              <LiveStat label="Wrapped-uri" value={loaded ? <Counter value={live.wrapped_generated ?? 0} /> : skel} />
+              <LiveStat label="Story-uri distribuite" value={loaded ? <Counter value={live.story_shared ?? 0} /> : skel} />
+              <LiveStat label="Oameni în pit" value={loaded ? <Counter value={pitPeople} /> : skel} explain="Telefoane unice care au intrat în Mosh Mode." />
               <LiveStat
                 label="K-factor"
-                value={
-                  !loaded
-                    ? skel
-                    : k === null
-                      ? "—"
-                      : k.toFixed(2).replace(".", ",")
-                }
-                explain="câți prieteni aduce fiecare share (click-uri pe invitații / story-uri)"
+                value={!loaded ? skel : k === null ? "—" : k.toFixed(2).replace(".", ",")}
+                explain="Câți prieteni aduce fiecare share."
               />
             </div>
           </section>
 
-          <section className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Kpi
-              label="Wrapped-uri generate"
-              live={live.wrapped_generated}
-              hint={`din ${fmt(sim.attendees)} de oameni în ziua de vârf (org.)`}
-            >
-              <Counter value={wrapped} />
-            </Kpi>
-            <Kpi label="Story-uri distribuite" live={live.story_shared}>
-              <Counter value={shared} />
-            </Kpi>
-            <Kpi
-              label="Reach estimat"
-              hint={`afișări = story-uri × ${sim.avgStoryViews} vizualizări (proxy)`}
-            >
-              <span title={sim.sources.avgStoryViews}>
-                ~{compact(reach.impressions)}
-              </span>
-            </Kpi>
-            <Kpi
-              label="Valoare media (interval)"
-              hint="CPM: Lebesgue 2026 (RO) / Influee 2025 (Meta global)"
-            >
-              <span title={sim.sources.cpmRange}>
-                ~{compact(eur(reach.usdLow))}–{compact(eur(reach.usdHigh))} €
-              </span>
-            </Kpi>
-            <Kpi label="Click-uri presale 2027" live={live.presale_click}>
-              <Counter value={presale} />
-            </Kpi>
+          {/* ierarhie: o cifră mare (Wrapped-uri generate), restul pe linii simple */}
+          <section className="mt-3 grid grid-cols-[1fr_1.5fr] gap-8">
+            <div className="flex flex-col justify-center">
+              <p className="text-[15px] font-semibold text-white/65">Wrapped-uri generate</p>
+              <p className="mt-1 text-[88px] leading-[0.86] font-black text-[#EE43DF] tabular-nums" style={DISPLAY}>
+                <Counter value={wrapped} />
+              </p>
+              <p className="mt-2 text-[14px] text-white/55">
+                Din {fmt(sim.attendees)} de oameni în ziua de vârf, după organizatori.
+                {live.wrapped_generated ? <span className="text-[#FD7FD2]"> {fmt(live.wrapped_generated)} sunt din sală, acum.</span> : null}
+              </p>
+            </div>
+            <div>
+              <KpiLine label="Story-uri distribuite" live={live.story_shared}>
+                <Counter value={shared} />
+              </KpiLine>
+              <KpiLine label="Reach estimat" hint={`Afișări = story-uri × ${sim.avgStoryViews} vizualizări.`}>
+                <span title={sim.sources.avgStoryViews}>~{compact(reach.impressions)}</span>
+              </KpiLine>
+              <KpiLine label="Valoare media, ca interval" hint="Calculată cu CPM-ul din România și media globală Meta.">
+                <span title={sim.sources.cpmRange}>
+                  ~{compact(eur(reach.usdLow))}–{compact(eur(reach.usdHigh))} €
+                </span>
+              </KpiLine>
+              <KpiLine label="Click-uri pe presale 2027" live={live.presale_click}>
+                <span className="text-[#73F94C]">
+                  <Counter value={presale} />
+                </span>
+              </KpiLine>
+            </div>
           </section>
 
-          <section className="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.15fr]">
+          <section className="mt-3 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_1.15fr]">
             <div>
-              <h2 className="mb-1 text-xl font-black uppercase">
-                Harta mosh-ului
-              </h2>
-              <div className="overflow-x-auto">
-                <table className="border-separate border-spacing-1 text-xs">
-                  <thead>
-                    <tr>
-                      <th />
-                      {HOURS.map((h) => (
-                        <th key={h} className="w-8 font-normal text-white/50">
-                          {String(h).padStart(2, "0")}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {FESTIVAL.stages.map((st) => (
-                      <tr key={st.id}>
-                        <td className="whitespace-nowrap pr-3 text-sm text-white/70">
-                          {st.name}
-                        </td>
-                        {HOURS.map((h) => {
-                          const v = cell(st.id, h);
-                          return (
-                            <td
-                              key={h}
-                              title={`${st.name}, ${String(h).padStart(2, "0")}:00 · intensitate ${v}`}
-                              className="h-7 w-8 rounded"
-                              style={{
-                                background: `rgba(238, 67, 223, ${0.06 + (v / 100) * 0.94})`,
-                              }}
-                            />
-                          );
-                        })}
-                      </tr>
+              <h2 className="mb-1 text-[17px] font-semibold">Harta mosh-ului</h2>
+              <table className="border-separate border-spacing-1 text-xs">
+                <thead>
+                  <tr>
+                    <th />
+                    {HOURS.map((h) => (
+                      <th key={h} className="w-8 font-normal text-white/50">
+                        {String(h).padStart(2, "0")}
+                      </th>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-1 text-xs text-white/40">
-                Intensitate medie pe toate cele 5 zile, din scorurile Mosh Mode
-                (simulat).
+                  </tr>
+                </thead>
+                <tbody>
+                  {FESTIVAL.stages.map((st) => (
+                    <tr key={st.id}>
+                      <td className="pr-3 text-sm whitespace-nowrap text-white/70">{st.name}</td>
+                      {HOURS.map((h) => {
+                        const v = cell(st.id, h);
+                        return (
+                          <td
+                            key={h}
+                            title={`${st.name}, ora ${String(h).padStart(2, "0")}:00, intensitate ${v}`}
+                            className="h-6 w-8 rounded"
+                            style={{ background: `rgba(238, 67, 223, ${0.06 + (v / 100) * 0.94})` }}
+                          />
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1 text-xs text-white/45">
+                Intensitatea medie pe toate cele 5 zile, din scorurile Mosh Mode (simulat). Cel mai fotografiat set a fost{" "}
+                <b className="text-white">{sim.mostPhotographedSet}</b>.
               </p>
-              <div className="mt-3 flex items-baseline gap-4 rounded-2xl bg-[#0B1B45] px-4 py-3">
-                <p className="text-sm uppercase tracking-widest text-white/50">
-                  Cel mai fotografiat set
-                </p>
-                <p className="text-2xl font-black">{sim.mostPhotographedSet}</p>
-              </div>
             </div>
 
             <div>
-              <h2 className="mb-1 text-xl font-black uppercase">
-                Top 10 moshpit-uri
-              </h2>
-              <ol className="grid grid-flow-col grid-rows-5 gap-1">
+              <h2 className="mb-1 text-[17px] font-semibold">Cele mai tari 10 moshpit-uri</h2>
+              <ol className="grid grid-flow-col grid-rows-5 gap-x-6">
                 {sim.topMoshes.map((m, i) => (
-                  <li
-                    key={`${m.artist}-${m.title}`}
-                    className="flex items-baseline justify-between gap-3 rounded-lg bg-[#0B1B45] px-3 py-[3px] text-sm"
-                  >
+                  <li key={`${m.artist}-${m.title}`} className="flex items-baseline justify-between gap-3 border-t border-white/[0.09] py-[3px] text-sm">
                     <span className="truncate">
-                      <span className="mr-2 text-white/40">{i + 1}</span>
-                      <b>{m.title}</b>{" "}
-                      <span className="text-white/60">· {m.artist}</span>
+                      <span className="mr-2 text-white/40 tabular-nums">{i + 1}</span>
+                      <b>{m.title}</b> <span className="text-white/55">de {m.artist}</span>
                     </span>
-                    <span className="font-black text-[#73F94C] tabular-nums">
-                      {m.score}
-                    </span>
+                    <span className={`font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`}>{m.score}</span>
                   </li>
                 ))}
               </ol>
@@ -392,9 +303,10 @@ export default function DashboardPage() {
         </>
       )}
       {view === "panou" && (
-        <footer className="mt-3 text-[11px] text-white/40">
-          Surse: {sim.sources.attendees_short} · {sim.sources.avgStoryViews_short} · {sim.sources.cpmRange}. Reach și valoarea media sunt estimări (interval), nu cifre exacte.
-      </footer>
+        <footer className="mt-3 text-[11px] leading-snug text-white/40">
+          Surse: participanții sunt de la organizatori, prin zilesinopti.ro (12.07.2026); vizualizările pe story, de la Socialinsider 2025; CPM-ul, de la
+          Lebesgue 2026 pentru România și Influee 2025 pentru media globală Meta (1 $ ≈ 0,86 €). Reach-ul și valoarea media sunt estimări, nu cifre exacte.
+        </footer>
       )}
     </main>
   );
