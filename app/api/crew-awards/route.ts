@@ -22,9 +22,10 @@ const MODEL = "claude-opus-5-5";
 const TIMEOUT_MS = 10_000;
 
 // Best-effort: memoria nu e comună între instanțele serverless (vezi lib/ai/rateLimit.ts).
-// Premiile = un tap pe crew, deci bugetele sunt strânse. Un apel costă ~0,02–0,05 $ (30 de membri, max_tokens 2000):
-// cu plafonul pe oră, o instanță caldă ajunge la cel mult 120 de apeluri/oră (~2,5–6 $), oricâte IP-uri rotește
-// un script. Mai multe instanțe = mai multe bugete: plafonul real rămâne limita lunară din Anthropic Console.
+// Premiile = un tap pe crew, deci bugetele sunt strânse. Un apel costă de obicei ~0,02–0,03 $ și cel mult ~0,06 $
+// (30 de membri, max_tokens 2000 cu tot cu gândirea): cu plafonul pe oră, o instanță caldă ajunge la cel mult
+// 120 de apeluri/oră (≤ ~7 $), oricâte IP-uri rotește un script. Mai multe instanțe = mai multe bugete: plafonul
+// real rămâne limita lunară din Anthropic Console.
 const PER_IP = createRateLimiter({ limit: 20, windowMs: 60_000 });
 const PER_DEVICE = createRateLimiter({ limit: 6, windowMs: 60_000 });
 const GLOBAL = createRateLimiter({ limit: 15, windowMs: 60_000 });
