@@ -259,6 +259,13 @@ describe("buildTicketStory", () => {
     expect(t.festivalLabel).toBe(t.extras.festival);
   });
 
+  it("cea mai lungă zi: fără „prima poză” în modul bilet (firstWord pentru NightScene)", () => {
+    const t = buildTicketStory("J1", null)!;
+    expect(t.extras.day).toBeTruthy();
+    expect((t.extras.day as { firstWord?: string }).firstWord).toBe("prima intrare");
+    expect(t.extras.day!.first).toBe("22:45");
+  });
+
   it("cu vârf live: scorul pe slide-ul mosh, tipul rămâne cel din date", () => {
     const t = buildTicketStory("BP26-J1", { score: 92, peakG: 2.4, at: new Date(), song: null, source: "live" })!;
     expect(t.slides.find((s) => s.key === "mosh")!.big).toBe("92");

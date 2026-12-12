@@ -42,6 +42,10 @@ export function buildTicketStory(code: string, livePeak: MoshPeak | null): Ticke
     }
     return rest;
   });
-  const extras = { ...buildStoryExtras(stats, ticket.persona, FESTIVAL_BRAND.name), festival: festivalLabel };
+  const base = buildStoryExtras(stats, ticket.persona, FESTIVAL_BRAND.name);
+  // NightScene scrie „{first} prima poză”; în modul bilet nu sunt poze. `firstWord` e citit de NightScene după
+  // cererea L2 (f3-night-first-word.diff); până atunci câmpul în plus e ignorat.
+  const day = base.day && { ...base.day, firstWord: "prima intrare" };
+  const extras = { ...base, day, festival: festivalLabel };
   return { ticket, stats, slides, extras, festivalLabel };
 }
