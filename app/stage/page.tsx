@@ -3,8 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Qr from "@/components/Qr";
 import { eventCounts } from "@/lib/events";
+import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
 import type { MoshBroadcast, NowPlaying } from "@/lib/types";
+
+// Seturile cu setlist cunoscut (din data/), pentru operator: alege setul, apoi apasă melodia.
+const SETLIST_SLOTS = Object.keys(SETLISTS)
+  .map((id) => slotById(id))
+  .filter((x): x is NonNullable<typeof x> => !!x)
+  .sort((a, b) => a.start.localeCompare(b.start));
+const hhmm = (iso: string) => iso.slice(11, 16);
 
 const LIVE_MS = 2500; // gauge = maximul din ultimele 2,5 s (telefoanele trimit la 1 Hz)
 const ONLINE_MS = 7000; // „în pit acum”: telefoanele nemișcate trimit un semn de viață la 5 s
@@ -45,6 +53,7 @@ export default function StagePage() {
   const [operator, setOperator] = useState(false);
   const [artist, setArtist] = useState("");
   const [title, setTitle] = useState("");
+  const [setId, setSetId] = useState("");
 
   const [totalPit, setTotalPit] = useState<number | null>(null);
   useEffect(() => {
@@ -189,6 +198,36 @@ export default function StagePage() {
       {operator && (
         <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
           <p className="font-bold">Operator (tasta O)</p>
+          <select
+            value={setId}
+            onChange={(e) => setSetId(e.target.value)}
+            className="w-full rounded bg-zinc-800 p-2"
+          >
+            <option value="">Alege setul (setlist)…</option>
+            {SETLIST_SLOTS.map((sl) => (
+              <option key={sl.id} value={sl.id}>
+                Ziua {sl.day} · {hhmm(sl.start)} · {sl.artist}
+              </option>
+            ))}
+          </select>
+          {setId && (
+            <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
+              {(SETLISTS[setId] ?? []).map((t, k) => (
+                <button
+                  key={`${t}-${k}`}
+                  onClick={() => {
+                    const a = slotById(setId)?.artist ?? "";
+                    setArtist(a);
+                    setTitle(t);
+                    setNowPlaying({ artist: a, title: t, startedAt: Date.now() });
+                  }}
+                  className={`rounded px-2 py-1 ${song?.title === t ? "bg-fuchsia-600" : "bg-zinc-800"}`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
