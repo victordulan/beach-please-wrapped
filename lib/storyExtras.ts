@@ -28,7 +28,11 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     // cu firstAt/lastAt (fluxul real): orele exacte ale celei mai lungi zile; altfel (demo) estimăm din ultima poză
     const lastH = hours(new Date(s.longestDay.lastAt ?? s.latestShot!.at));
     const firstH = s.longestDay.firstAt ? hours(new Date(s.longestDay.firstAt)) : (festSort(lastH) - s.longestDay.hours + 24) % 24;
-    const lab = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+    // rotunjim la minut întâi, apoi despărțim ore/minute: altfel 16,995 h devine „16:60”
+    const lab = (h: number) => {
+      const t = Math.round(h * 60);
+      return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    };
     day = { label: `Ziua ${s.longestDay.day}`, firstH, lastH, first: lab(firstH), last: lab(lastH) };
   }
 

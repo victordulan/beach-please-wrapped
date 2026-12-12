@@ -16,3 +16,51 @@ describe("setTimesOf", () => {
     expect(setTimesOf([set("2026-07-10T20:00:00+03:00"), set("2026-07-10T20:00:00+03:00")])).toEqual(["20:00"]);
   });
 });
+
+import { buildStoryExtras } from "@/lib/storyExtras";
+import type { WrappedStats } from "@/lib/types";
+
+const base: WrappedStats = {
+  photoCount: 10,
+  videoCount: 1,
+  undatedCount: 0,
+  inWindowCount: 10,
+  daysPresent: [3],
+  sets: [],
+  topArtist: null,
+  mainStageMinutes: 0,
+  latestShot: { at: new Date("2026-07-11T04:12:00+03:00"), label: "04:12" },
+  earliestShot: null,
+  goldenHourCount: 0,
+  longestDay: null,
+  topMosh: null,
+};
+
+describe("buildStoryExtras · mosh", () => {
+  it("mosh din clip: fără „0,0 g”, cu „din clip · HH:MM”", () => {
+    const x = buildStoryExtras(
+      { ...base, topMosh: { score: 80, peakG: 0, at: new Date("2026-07-11T01:22:00+03:00"), song: null, source: "video", mediaId: "v1" } },
+      "night_shift",
+      "Demo Fest",
+    );
+    expect(x.moshMeta).toBe("din clip · 01:22");
+    expect(x.moshMeta).not.toContain("g");
+  });
+  it("mosh live: păstrează vârful în g", () => {
+    const x = buildStoryExtras(
+      { ...base, topMosh: { score: 94, peakG: 4.8, at: new Date("2026-07-11T01:22:00+03:00"), song: null, source: "live" } },
+      "night_shift",
+      "Demo Fest",
+    );
+    expect(x.moshMeta).toBe("vârf 4,8 g · 01:22");
+  });
+});
+
+describe("buildStoryExtras · bara zilei", () => {
+  it("ora estimată nu ajunge niciodată la „HH:60”", () => {
+    // 04:12 minus 11,205 ore = 16:59,7 → trebuie „17:00”, nu „16:60”
+    const x = buildStoryExtras({ ...base, longestDay: { day: 3, hours: 11.205 } }, "night_shift", "Demo Fest");
+    expect(x.day?.first).toBe("17:00");
+    expect(x.day?.first).not.toMatch(/:60$/);
+  });
+});
