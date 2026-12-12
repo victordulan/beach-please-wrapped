@@ -290,6 +290,17 @@ describe("buildStoryFiles: nu mai rămâne pe „Pregătesc…”", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("toBlob blocat cu QR gata → ieșirea mai devreme închide și QR-ul (finally), nu-l lasă în memorie", async () => {
+    const bmp = stubQrPipeline();
+    const dom = stubCanvasDom({ toBlob: () => undefined });
+    const s = watch(buildStoryFiles(SLIDES, "", { loadQr: async () => qrLib() }));
+    await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS);
+    expect(s).toEqual({ done: true, value: [] });
+    expect(dom.drawn(bmp)).toBe(1); // primul slide a apucat să fie desenat cu QR
+    await vi.advanceTimersByTimeAsync(0);
+    expect(bmp.close).toHaveBeenCalledOnce();
+  });
+
   it("toBlob lent, dar viu (Chrome pe Android: până la 4 s + 9 s în idle, apoi forțat) → nu e tăiat, ies toate PNG-urile", async () => {
     // canvas_async_blob_creator.cc: PNG-ul se encodează în idle pe firul principal (cu story-ul animat alături);
     // pe Android, Chrome îl forțează abia după 4 s (start) + 9 s (complete), apoi encodează restul pe loc
