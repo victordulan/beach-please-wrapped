@@ -6,9 +6,10 @@ import { Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrap
 import { HEAT } from "@/lib/brand";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
+import { isRealMotion } from "@/lib/mosh/motion";
 import { saveMoshPeak } from "@/lib/mosh/sessions";
 import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
-import { onNowPlaying, publishScore, realtimeAvailable } from "@/lib/realtime";
+import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import type { NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
@@ -29,12 +30,14 @@ export default function MoshPage() {
   const [best, setBest] = useState<{ score: number; peakG: number; song: NowPlaying | null } | null>(null);
   const [song, setSong] = useState<NowPlaying | null>(null);
   const [error, setError] = useState<ErrorKind>(null);
+  const [link, setLink] = useState<LinkStatus>("connecting"); // legătura cu ecranul mare (pastila din pit)
 
   const samples = useRef<{ t: number; m: number }[]>([]);
   const gravity = useRef<Vec3>({ x: 0, y: 0, z: 9.81 });
   const shown = useRef(0);
   const lastSent = useRef<number | null>(null);
   const lastSentAt = useRef(0);
+  const maxSent = useRef<number | null>(null); // cel mai mare scor trimis în sesiunea asta (shouldSend)
   const songRef = useRef<NowPlaying | null>(null);
   const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
   const gotEvent = useRef(false);
@@ -50,8 +53,13 @@ export default function MoshPage() {
     });
   }, []);
 
+  // Starea reală a legăturii (live / se conectează / offline): se reface singură după rețea, fundal, canal închis.
+  useEffect(() => onRealtimeStatus(setLink), []);
+
   // Handler stabil (aceeași referință la add/removeEventListener); folosește doar ref-uri.
   const onMotion = useRef((e: DeviceMotionEvent) => {
+    // Chrome pe desktop trimite un eveniment cu valori null: nu e senzor, deci nu oprește timer-ul „no-sensor”.
+    if (!isRealMotion(e)) return;
     gotEvent.current = true;
     const r = linearMagnitude(
       { acceleration: toVec(e.acceleration), accelerationIncludingGravity: toVec(e.accelerationIncludingGravity) },
@@ -81,6 +89,7 @@ export default function MoshPage() {
     const id = deviceId();
     track("mosh_join", id);
     lastSent.current = null;
+    maxSent.current = null;
     const nick = nickname.trim().slice(0, 16) || "Anonim";
     timers.current.push(
       window.setInterval(() => {
@@ -99,10 +108,12 @@ export default function MoshPage() {
       window.setInterval(() => {
         const sc = Math.round(shown.current);
         const now = Date.now();
-        if (!shouldSend(sc, lastSent.current, now - lastSentAt.current)) return;
+        if (!shouldSend(sc, lastSent.current, now - lastSentAt.current, maxSent.current)) return;
         lastSent.current = sc;
         lastSentAt.current = now;
-        publishScore({
+        maxSent.current = Math.max(maxSent.current ?? sc, sc);
+        // nu aruncă niciodată; offline sau pe rețea lentă pleacă doar ultimul scor (lib/realtime.ts)
+        void publishScore({
           deviceId: id,
           nickname: nick,
           score: sc,
@@ -194,9 +205,9 @@ export default function MoshPage() {
         />
         <div className="flex w-full items-center justify-between">
           <Eyebrow>Mosh Mode</Eyebrow>
-          {realtimeAvailable() ? (
+          {link !== "offline" ? (
             <span className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
-              <span className="h-2 w-2 rounded-full bg-[#73F94C]" /> live pe ecranul mare
+              <span className="h-2 w-2 rounded-full bg-[#73F94C]" /> {link === "live" ? "live pe ecranul mare" : "se conectează…"}
             </span>
           ) : (
             <span className="rounded-full bg-[#D12696]/30 px-3 py-1 text-xs font-semibold">fără ecranul mare</span>
