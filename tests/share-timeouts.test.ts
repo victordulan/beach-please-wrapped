@@ -290,6 +290,18 @@ describe("buildStoryFiles: nu mai rămâne pe „Pregătesc…”", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("toBlob lent, dar viu (Chrome pe Android: până la 4 s + 9 s în idle, apoi forțat) → nu e tăiat, ies toate PNG-urile", async () => {
+    // canvas_async_blob_creator.cc: PNG-ul se encodează în idle pe firul principal (cu story-ul animat alături);
+    // pe Android, Chrome îl forțează abia după 4 s (start) + 9 s (complete), apoi encodează restul pe loc
+    const SLOW_MS = 4000 + 9000 + 1500;
+    const dom = stubCanvasDom({ toBlob: (cb) => void setTimeout(() => cb(new Blob(["png"])), SLOW_MS) });
+    const s = watch(buildStoryFiles(SLIDES, "", { loadQr: offline }));
+    await vi.advanceTimersByTimeAsync(SLIDES.length * SLOW_MS + 1);
+    expect(s.value?.map((f) => f.name)).toEqual(["wrapped-intro.png", "wrapped-mosh.png"]);
+    expect(dom.toBlob).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("toBlob → null (eșec de encodare) sare doar slide-ul ăla, ca înainte", async () => {
     let n = 0;
     stubCanvasDom({ toBlob: (cb) => cb(n++ === 0 ? null : new Blob(["png"])) });

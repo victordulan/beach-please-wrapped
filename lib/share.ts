@@ -257,8 +257,12 @@ export function drawSummary(ctx: CanvasRenderingContext2D, sum: WrappedSummary, 
 export const QR_TIMEOUT_MS = 7000;
 /** Fonturile paginii (Archivo din next/font); după termen desenăm cu ce s-a încărcat. */
 export const FONTS_TIMEOUT_MS = 3000;
-/** Un PNG de la canvas.toBlob; dacă nu răspunde, encoderul e blocat: ne oprim cu fișierele de până atunci. */
-export const BLOB_TIMEOUT_MS = 10_000;
+/**
+ * Un PNG de la canvas.toBlob; dacă nu răspunde, encoderul e blocat: ne oprim cu fișierele de până atunci.
+ * Trebuie să fie peste ~15 s: Chrome pe Android encodează PNG-ul în idle, pe firul principal, și îl forțează abia
+ * după 4 s + 9 s (canvas_async_blob_creator.cc); 10 s tăia un toBlob lent, dar viu (telefon slab, story animat).
+ */
+export const BLOB_TIMEOUT_MS = 20_000;
 
 /** Ce folosim din biblioteca `qrcode`. */
 export type QrLib = { toDataURL: (text: string, o: { width: number; margin: number }) => Promise<string> };
