@@ -22,8 +22,29 @@ export function deviceId(): string {
   return id;
 }
 
+/**
+ * Trafic de test (QA, repetiții): nu intră în cifrele de tracțiune. `?qa` o dată → ținut minte pe telefon;
+ * `?qa=0` iese din modul ăsta.
+ */
+export function isQA(): boolean {
+  try {
+    const q = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("qa");
+    if (q === "0") {
+      localStorage.removeItem("bpw.qa");
+      return false;
+    }
+    if (q !== null) {
+      localStorage.setItem("bpw.qa", "1");
+      return true;
+    }
+    return typeof localStorage !== "undefined" && localStorage.getItem("bpw.qa") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function track(type: EventType, ref: string = deviceId()): void {
-  if (!supabase) return;
+  if (!supabase || isQA()) return;
   void supabase
     .from("events")
     .insert({ type, ref: ref.slice(0, 32) })
@@ -34,8 +55,20 @@ export function track(type: EventType, ref: string = deviceId()): void {
 }
 
 export async function eventCounts(): Promise<Partial<Record<EventType, EventCount>>> {
-  if (!supabase) return {};
-  const { data, error } = await supabase.from("event_counts").select("type,n,unique_refs,n_24h");
-  if (error || !data) return {};
-  return Object.fromEntries((data as EventCount[]).map((r) => [r.type, r]));
+  return (await eventCountsStatus()).counts;
+}
+
+/**
+ * Ca eventCounts, plus `ok`: query-ul a mers (chiar dacă tabelul e gol, ex. după reset).
+ * ok = false doar fără Supabase sau la eroare: abia atunci dashboard-ul arată „fără conexiune”.
+ */
+export async function eventCountsStatus(): Promise<{ ok: boolean; counts: Partial<Record<EventType, EventCount>> }> {
+  if (!supabase) return { ok: false, counts: {} };
+  try {
+    const { data, error } = await supabase.from("event_counts").select("type,n,unique_refs,n_24h");
+    if (error || !data) return { ok: false, counts: {} };
+    return { ok: true, counts: Object.fromEntries((data as EventCount[]).map((r) => [r.type, r])) };
+  } catch {
+    return { ok: false, counts: {} };
+  }
 }
