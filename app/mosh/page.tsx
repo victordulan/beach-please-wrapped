@@ -125,7 +125,9 @@ export default function MoshPage() {
       if (r !== "unsupported") return;
       const save = saveToPhotos(cardFiles);
       setShareNote({ of, text: SAVE_HINT[save.via] });
-      void save.then((s) => setShareNote(s === "downloaded" ? { of, text: SAVE_HINT.download } : null));
+      void save.then((s) =>
+        setShareNote(s === "downloaded" ? { of, text: SAVE_HINT.download } : s === "unsupported" ? { of, text: SAVE_HINT.inapp } : null),
+      );
     });
   }
 
