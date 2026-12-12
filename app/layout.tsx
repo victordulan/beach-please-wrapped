@@ -1,21 +1,18 @@
+import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
-import { Archivo, Geist, Geist_Mono, Inter } from "next/font/google";
+import { Archivo, Inter } from "next/font/google";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 // AFTR (brand guide): Archivo 900 condensed (wdth 62–75) pentru cifre și titluri + Inter pentru text. Ambele cu ă â î ș ț.
 const display = Archivo({ variable: "--font-display", subsets: ["latin", "latin-ext"], axes: ["wdth"] });
 const text = Inter({ variable: "--font-text", subsets: ["latin", "latin-ext"] });
+// display: "swap" e implicit în next/font, deci textul apare imediat cu fallback-ul ajustat.
+
+// Geist / Geist Mono nu se vedeau nicăieri (body are Arial, ecranele au Archivo/Inter) dar se preîncărcau
+// pe fiecare pagină (~51 KB). globals.css încă le cere prin variabile: --font-geist-sans rămâne nedefinit
+// (cade pe fontul de sistem), iar --font-geist-mono primește un mono de sistem pentru `font-mono` (?debug).
+const SYSTEM_MONO = { "--font-geist-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" } as CSSProperties;
 
 // Numele festivalului vine doar din data/festival.json (Art. 9.1): pentru „Demo Fest” se schimbă acolo.
 const APP_NAME = `${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition} Wrapped`;
@@ -43,7 +40,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ro"
-      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} ${text.variable} h-full antialiased`}
+      className={`${display.variable} ${text.variable} h-full antialiased`}
+      style={SYSTEM_MONO}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
