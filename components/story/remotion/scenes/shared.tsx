@@ -16,8 +16,45 @@ export type StoryExtras = {
   moshMeta?: string; // „vârf 4,8 g · 01:22"
   recap?: string[]; // pastilele de pe outro
   photoTimes?: string[];
-  /** #22 quiz: varianta atinsă (null = încă nu a răspuns). */
+  /** #22 quiz: varianta atinsă (null = încă nu a răspuns; -1 = n-a răspuns în 10 s, se dezvăluie singur). */
   quizAnswer?: number | null;
+
+  // ── design-v2 (docs/design-v2.md). Regula: câmpul există ⇔ poarta lui de date trece ⇔ cardul apare (expandStory). ──
+  /** Poze și clipuri din fereastra festivalului (cifra-erou de pe intro). */
+  photos?: number;
+  /** Cardul „La concerte” (minutes + săptămâna): Σ sets[].minutes. Poarta: total ≥ 30. */
+  minutes?: {
+    total: number;
+    h: number;
+    m: number;
+    /** o coloană pe zi de festival prezentă, în ordine; weekday = „miercuri”… */
+    perDay: { day: number; weekday: string; minutes: number; sets: number }[];
+    /** seara cu cele mai multe seturi (egalitate → mai multe minute); lipsește sub 2 zile */
+    fullest?: { weekday: string; sets: number };
+  };
+  /** Minute pe artist (toate seturile, artiștii cu mai multe sloturi adunați): bare la quiz. */
+  minutesByArtist?: Record<string, number>;
+  /** Top 5 artiști după minute (desc; egalitate → mai multe poze, apoi nume). label = „1h 10m” / „55 min”. Poarta: ≥ 3 artiști. */
+  top5?: { name: string; minutes: number; label: string }[];
+  /** „De la primul minut”: seturi cu oră confirmată (confidence high) și poză, prima poză în ±10 min de la start. Poarta: eligible ≥ 4 și hits/eligible ≥ .5. */
+  ontime?: { hits: number; eligible: number; best?: { artist: string; at: string; delta: number } };
+  /** Primul și ultimul set. x = poziția pe fereastra festivalului (0..1). Poarta: ≥ 2 seturi, în zile diferite. */
+  firstLast?: {
+    first: { artist: string; when: string; at: string; x: number; lineup?: boolean };
+    last: { artist: string; when: string; at: string; x: number; lineup?: boolean };
+    between: number;
+  };
+  /** Ora de aur: poze între 20:00 și 21:15 (constantele din lib/stats.ts). Poarta: count ≥ 3. */
+  golden?: { count: number; from: string; to: string };
+  /** Ceasul: minute la concerte pe ora locală (byHour[0..23]); vârful + % după miezul nopții. Poarta: Σ ≥ 60 și ≥ 3 ore. */
+  clock?: { peakHour: string; peakMinutes: number; afterMidnightPct: number; byHour: number[] };
+  /** Vârful de mosh e măsurat azi (în afara ferestrei festivalului), în Mosh Mode: „Măsurat azi, la HH:MM”. */
+  moshToday?: { at: string };
+  /** Ediția și următoarea ediție (din data/festival.json): odometrul 2026 → 2027 de pe outro. */
+  edition?: string;
+  nextEdition?: string;
+  /** Wrapped-ul demo (date fictive): chip „Demo · date fictive”. Setat de StoryScreen, nu de buildStoryExtras. */
+  demo?: boolean;
 };
 
 export type SceneProps = { slide: SlideData; c: SlideColors; x: StoryExtras; duration: number };

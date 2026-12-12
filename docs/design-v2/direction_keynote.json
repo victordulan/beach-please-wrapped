@@ -1,0 +1,456 @@
+{
+ "name": "Spotlight Keynote: one light, one fact",
+ "thesis": "Present each person's festival as a keynote about them: a dark stage, one fact per card, one light behind it and one accent colour. Every card follows the same grammar: a calm sentence alone on stage, a Magic Move that turns it into the eyebrow, then a reveal with a signature move no other card uses. That makes the story read as one premium system while every reveal still surprises. The energy comes from scale contrast (600–760 px numerals against 40 px eyebrows), a 120 BPM beat grid and physical springs with exactly one overshoot per card, not from stickers, offset shadows, flashes or loops. It matches Spotify on pacing and interactivity: 17 data-gated cards, a quiz that pays off in the Top 5, a tap-to-reveal persona and a summary built to be posted. It still looks like the festival's own Apple-grade product, and every number on screen is either real, derived by a stated formula, or labelled.",
+ "tokens": {
+  "color": "Stage colours:\n- Night #001030 for the story and app screens; #000820 for the projector.\n- Surface: night800 #0B1B45.\n- Hairlines: white/9 on static elements, white/14 on interactive ones.\n\nWashes (the flat AFTR field behind each card):\n- Available washes: night, plum #3A1260, magenta #EE43DF, deep #D12696, pink #FD7FD2, mist #F3EEF6.\n- Lime is never a wash.\n- Two consecutive cards never share a wash. The one exception is persona → summary, where the aura carries over on purpose.\n\nInk per wash (measured WCAG contrast):\n- Night: white 18.8; secondary white/72.\n- Plum: white 14.6; secondary white/75.\n- Magenta: night 5.8; secondary night/80. White only for non-text, at 3.2.\n- Deep: white 4.7; no alpha text.\n- Pink: night 8.2; secondary night/72.\n- Mist: night 16.5; secondary night/64.\n\nOne accent per card, and each colour has one meaning:\n- Lime #73F94C means achieved or act: correct answer, lit sets, playhead, record, primary CTA. Contrast 13.8 on night and 10.7 on plum. On deep it is only 3.5, so use it there for large or non-text elements only.\n- Pink is the emphasis on plum or night (6.4 on plum).\n- Plum is the accent on light washes (12.8 on mist, 6.4 on pink).\n- White is the accent on magenta, non-text only.\n- HEAT is for mosh data only.\n- #FF453A is the error dot only.\n- The 20 px cue dot uses the accent when its contrast against the wash is at least 3:1; otherwise it uses the ink colour.\n\nLight (static radial 'spot' behind the hero):\n- Night → pink 22%\n- Plum → pink 18%\n- Magenta → pink 45%\n- Deep → pink 30%\n- Pink → white 35%\n- Mist → white 100%\n\nGradients exist only as static skies:\n- Sunrise (intro).\n- Dusk and evening (golden hour).\n- Dusk and dawn layers (longest day).\n- Outro sky.\n- Persona aura: analogous palettes per persona, with stops pre-mixed in OKLab so pink next to lime never turns khaki.\n\nWash sequence in the demo: intro sky → magenta → mist → night → plum → pink → night → mist → dusk → night sky → magenta → deep → night → plum → night/aura → aura → outro sky.\n\nChrome ink follows the wash: on light washes the bars and buttons turn night.\n\nNever use white flashes, glows, neon or text in a second accent.",
+  "type": "Two voices.\n\nDisplay: Archivo 900, uppercase, only for the hero numeral or hero name, one per beat.\n- Numerals: wdth 62, 520–760 px (760 for a single digit, 600 for three digits, 270–440 for times and long values).\n- Numeral line-height .80; tracking −0.04em at 200 px and up; lining figures.\n- Every counter, roll or odometer uses fixed digit slots.\n- Manual kern of −0.08em after a '1'.\n- Names: wdth 75, 88–170 px, line-height .90, text-wrap balance, max 2 lines, auto-shrink before ellipsis.\n\nText: Inter, sentence case.\n- Statement: 64/1.12, weight 600, −0.015em. This is the keynote line that stands alone on stage.\n- Lead: 56/1.18, weight 600.\n- Body: 48–52/1.25, weight 600, at ink/80.\n- Eyebrow: 40/1.2, weight 700, at ink/64, preceded by the 20 px cue dot.\n- Meta: 40, weight 600, tabular, at ink/64.\n- Floor: 38 px at 100% ink, for the 'Text generat cu AI' and 'Simulat' tags and for sources. That is about 13.7 CSS px at the full-bleed scale .36.\n- Weights: Archivo 900 only; Inter 600 and 700 only.\n- Never uppercase tracked micro-labels and never all-caps sentences.\n\nRomanian:\n- Quotes as „…”; times as tabular HH:MM.\n- One helper deRo(n) for the plural: when n % 100 is 0 or 20+, insert „de” (287 de poze, 14 seturi, 128 de seturi).\n- ș/ț with comma-below.\n- Poster titles: leading .92 plus padding-top .06em on the first line, so Ă/Â/Î clear the line above.\n\nApp screens:\n- Large title: Archivo 900 wdth 75, 44/.92 (hub 64–84 px).\n- Body: Inter 500, 17/24.\n- Buttons: Inter 600, 17 px, sentence case.\n- Counters are tabular.\n\nProjector (sized in vh):\n- Hero 32–40vh.\n- Rows 4.4vh.\n- Floor 3vh.\n- Secondary text white/72 or brighter.",
+  "spacing_radius": "Composition and fit:\n- The composition is 1080×1920 and shown full-bleed.\n- Scale = min(vw/1080, vh/1720), centred.\n- The container is painted in the current wash, so there is never a letterbox.\n- Side margin 72, about 26 CSS px.\n\nContent zone, y 250–1600:\n- Chrome overlays 0–220 and 1680–1920.\n- The PNG footer line sits at 1612–1648.\n- This zone is Instagram-safe.\n\nAnchors:\n- Eyebrow at y 260.\n- Statement and hero zone at y 330–1240. Before its Magic Move, the statement stands alone at y 760–900.\n- Charts and proof at y 700–1460.\n- Kicker at y 1400–1560.\n- Provenance tags sit directly under the text they qualify, ending by 1600.\n\nSpacing scale: 16, 24, 32, 48, 72, 96, 144, 192.\n- Eyebrow → hero: 48–72.\n- Hero → unit: 24–32.\n- Unit → kicker: 72–120.\n- Text → tag: 16.\n\nAlignment: left-aligned by default. Centre only the radial cards (mosh gauge, clock dial, persona badge). Never mix alignments within one card.\n\nRadii:\n- Capsule (h/2) for chips, quiz options, buttons and set pills.\n- 24 for chart column caps.\n- 28 for photos.\n- 56 for the summary card (64 padding, inner elements are capsules).\n- The receipt is square with a zigzag edge.\n\nApp screens:\n- 20 px margins on an 8-pt rhythm.\n- Concentric radii 12/24/28/36 plus capsule.\n- List rows at least 56 px; buttons 52–56 px.",
+  "motion": "Spring presets (Apple duration/bounce converted to Remotion {mass 1, stiffness, damping}):\n- snappy (d .35, b .12) = {322, 31.6}: dots, chips, petals, press release.\n- smooth (d .5, b 0) = {158, 25.1}: the default for rises, Magic Move and bars.\n- hero (d .6, b .18) = {110, 17.2}: exactly ONE element per card may overshoot, by about 6%.\n- flip (d .7, b .2) = {81, 14.4}: the persona badge only.\n- celebrate (d .7, b .32) = {81, 12.2}: once per story, for the persona badge settle.\n- slow (d .9, b 0) = {49, 14}: sun, scrub, sweeps and line draws.\n- Use overshootClamping for opacity and fills.\n- Exits: Easing.in(cubic) over 6 f, translateY −24 plus opacity.\n- Motion that represents time (playheads, progress) uses Easing.inOut(cubic) or linear.\n\nCard grammar on a 15-frame grid (120 BPM at 30 fps):\n1. Setup statement, f2–24.\n2. Magic Move into the eyebrow, f22–36.\n3. Signature reveal, f30–100.\n4. Kicker, f72–120.\n5. Hold of at least 2 s where nothing moves.\n- Cards without a setup open straight on eyebrow plus hero, which keeps the rhythm varied.\n\nStagger:\n- 2–3 f for lists; 4–5 f for columns and options.\n- At most 8 items per group.\n\nDurations:\n- Press: 100 ms.\n- Small state changes: 200–300 ms.\n- Sun cue: 400 ms.\n- Hero reveals: 600–900 ms.\n- Counts: 1.0 s or less.\n- Sweeps and scrubs: 2.2 s or less.\n\nCard to card:\n- A hard cut on tap and on auto-advance; scenes no longer overlap.\n- The sun cue plays only on the 3 act-opening cards, which shift their beats by 8 f.\n\nNever: loops, sin(), flashes, shake, or a second overshoot on a card.\n\nReduced motion: the timeline stays the same; each beat becomes a 200 ms opacity fade, numbers show their final value, the sun is static, and there is no flip, sweep or spot travel.\n\nApp CSS:\n- --ease-smooth: cubic-bezier(.23,1,.32,1).\n- linear() spring tokens, with that bezier as the fallback.",
+  "depth_texture": "Depth comes only from layering and light:\n1. The flat wash.\n2. One static radial spot behind the hero, whose opacity lights up at the reveal.\n3. Hairline charts and type.\n4. Physical objects.\n\nShadows:\n- Only physical objects cast one: the summary card, the receipt, photo prints and the persona badge.\n- Use a static two-layer, night-tinted soft shadow: 0 4px 8px rgb(0 16 48/.18), 0 48px 96px −32px rgb(0 16 48/.4).\n- On night, use the existing inset top highlight instead.\n- One specular sheen in the whole story, on the summary card.\n\nNo textures or decoration:\n- No grain, halftone, rays, starbursts, glows, text-shadows, hard offset shadows, outlined pills or tilted stickers.\n\nIllustration:\n- The AFTR sun is the only illustration: intro sunrise, golden-hour sun dip, outro crown and the act-opening sun cue.\n- Its three stripes are clipped to the disc and filled with the sky colour, so they read as cut-outs.\n\nChrome:\n- Chrome sits on static scrims.\n- Translucent material only on app bottom bars and toasts."
+ },
+ "story_structure": "Final order. A canonical ORDER array in lib/quizFlow.ts feeds expandStory(slides, extras), which keeps a card only when its data gate passes. Demo values are in brackets; * marks a new card.\n\nAct I „Ce-ai prins”\n1. intro, 150 f [287]\n2. minutes*, 135 f [692]\n3. quiz, 150 f. Holds at f40 until tap; auto-reveals after 10 s. Kept before sets so nothing spoils the answer.\n4. sets, 165 f [14 din 128]\n5. top5*, 210 f. #1 Yeat lands at ~f100, about 23 s in: PEAK 1 plus the quiz payoff.\n6. ontime*, 150 f [11 din 13]\n7. stage*, 135 f. Gate: at least 2 stages and the favourite at 90% or less. Off in the demo, on with the demo photo pack.\n\nAct II „Când” (opens with the sun cue)\n8. firstlast*, 135 f\n9. week*, 150 f [5 din 5]\n10. golden*, 135 f. Gate: at least 3 photos [7].\n11. night, 180 f [11,5 ore]\n12. clock*, 165 f [23:00, 42%]\n\nAct III „Cât de tare” (sun cue)\n13. crowd*, 120 f. Gate: a verified date in data/festival.json.\n14. mosh, 195 f [94]. The score lands at ~65 s: PEAK 2.\n15. wristband, 150 f. Only with the demo code; labelled Simulat.\n16. moments, 165 f. Only with a collage; off in the demo.\n\nAct IV „Cine ești” (sun cue)\n17. persona, 225 f, with a tap-to-reveal hold at f84 (auto-continues after 4 s). The reveal lands at ~76 s: PEAK 3, the „one more thing”.\n18. summary, 180 f. Holds on its last frame until tap.\n19. outro, 150 f [2026 → 2027].\n\nPacing:\n- Card lengths: statement cards 120–135 f, hero cards 150 f, visual and list cards 165–210 f, reveals 195–225 f.\n- Never two cards of the same type in a row.\n- Every hero is readable by f45.\n- All motion finishes by about 60% of the card, then at least 2 s of stillness, so a screenshot equals the PNG.\n- Demo deck: 16–17 cards, about 91 s of autoplay; about 95–100 s with the two taps.\n- Milestones: first number at 1.5 s, Top 5 by about 23 s, mosh at about 65 s, persona at about 76 s.\n- Progress bars are grouped by act: 4 px gaps within an act, 10 px between acts.\n\nStretch cards, if there is time:\n- echo, after firstlast.\n- twin, after persona.\n\nData plumbing:\n- Every derived value is computed once in lib/storyExtras.ts and stored as new StoryExtras fields in scenes/shared.tsx. buildStoryExtras already receives the full WrappedStats in both the real flow and the demo.\n- New fields: photos, minutes, minutesByArtist, top5, ontime, stageSplit, firstLast, week, golden, clock, crowd, moshSong, personaReason, edition, nextEdition, demo.\n- Each field gets Vitest tests (deRo, gates, demo values).\n- New keys are added to lib/slideTheme.ts.\n- No core card needs a Laptop 1 change.\n\nBuild order for the ~13 h before the freeze:\n- P0: chrome, Series timeline, primitives (Line, Handoff, Spot, Eyebrow, Tag, Count, Odometer, SunDisc), then intro, quiz, top5, mosh, persona, summary, outro.\n- P1: minutes, sets, week, night, golden.\n- P2: clock, ontime, firstlast, stage, crowd, wristband receipt.\n- P3: storyCards PNGs, moments, echo, twin.\n\nCut order if late: crowd → clock → ontime → firstlast → stage. Never cut the chrome, quiz, top5, mosh, persona or summary.",
+ "slide_redesigns": [
+  {
+   "slide": "intro",
+   "concept": "Cold open of the keynote: first a title card on a dark stage, then the sun rises behind your number. It continues the processing screen's night, where only the sun's crown peeks, so the Wrapped literally begins at sunrise.",
+   "layout": "Wash: a static sunrise sky (night 0% → plum 55% → deep at the horizon). The horizon sits at y 1560 (81%), the same height as on the processing screen. White ink, lime accent.\n\nBeat 1 (title card):\n- Brand line „{festival} {edition}”, Inter 700 44, white/72, at y 700.\n- „Wrapped-ul tău.”, Archivo 900 wdth 75 160 px, white, at x 72, y 760–900.\n\nBeat 2:\n- Eyebrow at y 260: lime cue dot + „Wrapped-ul tău · {festival} {edition}”, Inter 700 40, white/64.\n- Hero „287”: Archivo 900 wdth 62 600 px, three fixed digit slots, at x 56, y 420–900.\n- Unit „de poze și clipuri.”: Inter 600 56, white, at y 930.\n- Kicker: lime capsule „Ultima, la 04:12” (h 88, padding 0 36, Inter 700 44, night) at y 1050.\n\nSun:\n- An HTML disc, Ø 800, static pink → magenta gradient.\n- Three night stripes (12/18/24 px) clipped to the disc.\n- Final position: disc top at y 1250, so only the crown shows.\n- Reflections below the horizon are static pink at 35/22/12%.\n\nData and variants:\n- The count comes from a new x.photos field (stats.inWindowCount), not from parsing slide.big.\n- There is no in-scene footer.\n- When slide.aiNote is set, the AI caption replaces the kicker (Inter 600 48, white/85, y 1050), with the AI tag directly under it at y 1140.",
+   "animation": "Main move: SUNRISE.\n- f0–20: the title lines mask-rise (smooth, stagger 3).\n- f24–34: the big title exits (Easing.in(cubic), translateY −24, fade). At the same time the brand line Magic-Moves up into the eyebrow (translate only).\n- f30–78: the sun rises from translateY +820 to 0 (slow spring).\n- f36–60: the hero mask-rises with the hero spring, the card's only overshoot.\n- f60: the unit rises.\n- f84: the kicker capsule rises and scales .92 → 1 (snappy).\n- f96–150: hold.\n\nReduced motion: the sun is static in its final position and each beat fades in over 200 ms.",
+   "copy_ro": "„Beach, Please! 2026” (din data) · „Wrapped-ul tău.” → „287” „de poze și clipuri.” · „Ultima, la 04:12” · pentru 1: „poză sau clip.”"
+  },
+  {
+   "slide": "quiz",
+   "concept": "The interactive peak becomes a live poll. Your tap is answered with the real minutes behind each option, filling like a vote count. It comes right after the minutes card („692 de minute… la ce concert ai stat cel mai mult?”) and pays off again as the Top 5 #1.",
+   "layout": "Wash mist, night ink, lime accent (correct answer only).\n\nText:\n- Eyebrow at y 260: „Întrebare rapidă”, Inter 700 40, night/64.\n- Question at y 330–560: Inter 700 76/1.08, −0.02em, night, balanced, max 3 lines.\n\nOptions:\n- Three true capsules: x 72, w 936, h 170, radius 85, at y 760 / 960 / 1160.\n- Fill white with an inset 2 px night/14 hairline.\n- Labels: Archivo 900 wdth 75 80 px, night, padding-left 56. Shrink to 64 px, then ellipsis.\n- No letter circles and no hard shadows.\n- Hint at y 1380: Inter 600 44, night/64.\n\nAfter the answer, each capsule becomes a result bar:\n- Track night/6, plus a fill layer.\n- Minutes right-aligned inside the bar (Inter 700 48, tabular).\n- Wrong options fill night/14.\n- A wrong pick fills night, with a white label and a „Tu” micro-capsule.\n- The correct option fills lime with a night label, plus a 40 px SVG check.\n\nVerdict at y 1380: line 1 in Inter 700 76; line 2 in Inter 600 48, night/72.\n\nData: the minutes come from x.minutesByArtist (stats.sets), so no L1 change is needed.",
+   "animation": "Main move: POLL FILL.\n- f0–10: eyebrow and question mask-rise.\n- f14–30: the capsules rise 48 px (smooth, stagger 4).\n- f40 (QUIZ_HOLD): hold until tap; auto-reveal after 10 s.\n- On tap: the picked capsule scales to .97 for 4 f, then returns (snappy).\n- f44 and f52: the wrong bars fill (scaleX 0 → minutes/max, smooth, 18 f) while their minutes count up.\n- f60–78: the correct bar fills last, in lime.\n- f78–86: the check draws with stroke-dashoffset (the only stroke animation in the story).\n- f86–104: the verdict rises.\n- Haptics (Android): [12,40,18] on correct, 8 ms on wrong.\n- No shake, no magenta.\n- Hold until f150.\n\nReduced motion: the bars appear already filled.",
+   "copy_ro": "„Întrebare rapidă” · „La ce concert ai stat cel mai mult?” · „Atinge varianta ta.” → corect „Ai ghicit.” / greșit „Aproape.” / fără răspuns „Uite răspunsul.” + „Ai stat cel mai mult la {artist}: 1h 10m.” · pe bare: „1h 01m”, „1h 07m”, „1h 10m”"
+  },
+  {
+   "slide": "sets",
+   "concept": "„Din tot programul”: the whole timetable is a quiet constellation of 128 pills. Your 14 light up in the order you lived them, while the number counts them. It shows the scale of the lineup without an invented comparison.",
+   "layout": "Wash night, white ink, lime accent.\n\nText:\n- Setup „Din tot programul,”: Inter 600 64 at y 760, then it becomes the eyebrow at y 260.\n- Hero „14”: Archivo 900 wdth 62 320 px, two fixed digit slots, at x 72, y 330–620.\n- Unit to the right of the hero (x 420, aligned to its baseline): „din 128 de seturi / au fost ale tale.”, Inter 600 52, white/80.\n\nTimetable thumbnail, y 720–1440:\n- 5 day columns, each 168 wide, gap 24.\n- 3 stage lanes per column, each 48 wide, gap 12, in the priority order of FESTIVAL.stages.\n- y = 720 + 36 px × hours since 12:00.\n- The 128 slots are white/12 capsules drawn in one memoized SVG.\n- Your sets are 14 lime div capsules on top.\n- Day labels at y 1460: Inter 600 38, white/64.\n\nKicker at y 1530: „Cam unul din nouă.”\n- N = round(128/n). Use the number word for 2–10 and digits above 10.\n- Hide the kicker when n/128 > .5.\n\nL1's sets sub is not shown here, because it can name the quiz answer.",
+   "animation": "Main move: CONSTELLATION LIGHT-UP.\n- f2–20: the setup mask-rises.\n- f22–34: Magic Move into the eyebrow.\n- f30–40: the dim timetable fades in.\n- f42–84: your capsules light up in firstAt order, stagger 3: scaleY 0 → 1 from the top (snappy) plus opacity. With each one the hero ticks 1 → 14 in its fixed slots (no roll).\n- f86: the last capsule gets the card's single hero-spring pop.\n- f90: the kicker rises.\n- f100–165: hold.\n\nReduced motion: everything lit from the start, final number.",
+   "copy_ro": "„Din tot programul,” → „14” „din 128 de seturi au fost ale tale.” · „Cam unul din nouă.” · zile „Mi Jo Vi Sâ Du”"
+  },
+  {
+   "slide": "night",
+   "concept": "The longest day as a time-lapse. One playhead drives the clock readout, the hours counter, that day's set blocks and the sky, so the card literally plays the night back. It removes the „ORE” collision and replaces the random dots with your real sets.",
+   "layout": "Base: night, plus two static sky layers:\n- Dusk: plum → deep toward the bottom.\n- Dawn: night → plum → pink toward the bottom.\nWhite ink, lime accent.\n\nText:\n- Eyebrow at y 260: „Cea mai lungă zi · {Vineri, 10 iulie}”. The date is FESTIVAL.windowStart + (longestDay.day − 1).\n- Hero row at y 330–690, laid out with flex-start and gap 24 (never positioned absolutely): „11,5” in Archivo 900 wdth 62 440 px, followed by the stacked unit „ore” / „în picioare.” in Inter 600 56, white/80.\n\nTimeline at y 1100:\n- Track: 8 px, white/16, from x 72 to x 1008, mapping the first photo time to the last.\n- That day's sets as 24 px capsules in white/30.\n- A lime fill runs behind the playhead.\n- Playhead: a 32 px white dot with a hairline up to a readout at y 1010 (Inter 700 56, tabular).\n- End labels at y 1150: „16:42” and „04:12”.\n\nKicker at y 1300: lime capsule „Ultima poză: 04:12”, or the badge from data/badges.json if there is one.\n\nAI caption (if any): y 1400, with the tag at y 1480.",
+   "animation": "Main move: TIME SCRUB.\n- f0–12: eyebrow.\n- f16–28: track and set blocks fade in.\n- f30–96: the playhead travels (Easing.inOut(cubic)). In sync:\n  - the readout ticks from the first time to the last;\n  - the hero counts 0,0 → 11,5;\n  - set blocks go from white/30 to white as the playhead passes;\n  - the dusk layer fades out over f40–80 and the dawn layer fades in over f70–96 (opacity only).\n- f96–104: the playhead settles with the hero spring.\n- f104: the kicker rises (snappy).\n- f114–180: hold.\n\nReduced motion: final state with the dawn sky.",
+   "copy_ro": "„Cea mai lungă zi · Vineri, 10 iulie” · „11,5” „ore / în picioare.” · „16:42” → „04:12” · „Ultima poză: 04:12” (sau badge-ul din data, ex. „Ai rezistat până la {artist}”)"
+  },
+  {
+   "slide": "mosh",
+   "concept": "First „now playing”, then ignition. The song you jumped hardest to sets up the card, because it is the Moshpit Meter's differentiator. Then the same 42-LED meter used on /mosh and /stage lights up, and the score lands with one kick. The same instrument appears on phone, projector and story.",
+   "layout": "Wash night. HEAT colours are used only for the LEDs; the accent is the score ink, lime at 86 or above (scoreInk).\n\nBeat 1:\n- Setup „Cel mai tare ai sărit la”: Inter 600 60, white/80, at y 400.\n- Song: „„{title}””, Archivo 900 wdth 75 160 px, at y 480–800, max 2 lines, balanced. The title must pass data/title-blocklist.json.\n- Meta at y 830: „{artist} · piesă estimată după program”, or „piesa de pe scenă, live” when the song is exact.\n\nBeat 2:\n- Gauge centred at (540, 1000), outer radius 430, inner 346, 42 LEDs over 240°.\n- Geometry lives in a shared lib/heatGauge.ts.\n- Unlit LEDs are a memoized SVG at white/10; lit LEDs are per-LED opacity layers.\n- Number „94”: Archivo 900 wdth 62 380 px, centred; „din 100” below it.\n\nBeat 3:\n- Stats row at y 1430: only the rows that were measured (x.moshMore), with value in Archivo 96 and label in Inter 38, white/64.\n- In the demo, a „Simulat” tag sits next to the row.\n- Meta at y 1590: „vârf 4,8 g · 01:22”.\n\nEmpty state:\n- Dashed unlit track, a „?” at white/25.\n- „Încă n-ai un vârf măsurat.” plus one line of guidance.\n- No loop.",
+   "animation": "Main move: LED IGNITE.\n- f0–24: setup and song mask-rise.\n- f40–54: Magic Move: the song block scales to .5 and moves to y 250.\n- f56–100: the LEDs light up with an accelerating stagger: LED i lights at f56 + round(40·(i/N)^1.6).\n- f96–110: the number lands (scale 1.3 → 1, hero spring) with ONE shock ring: a fixed 1000 px circle with a 6 px lime border, scale .6 → 1.4, opacity .5 → 0, over 18 f.\n- No shake, no white flash, no glow.\n- f120–138: the stats rise (stagger 3).\n- f150: meta.\n- Then hold.\n\nReduced motion: the gauge is already lit, everything fades in.",
+   "copy_ro": "„Cel mai tare ai sărit la” → „„Breathe”” · „Yeat · piesă estimată după program” → „94” „din 100” · „14 minute în pit” „38 s cel mai lung mosh” „6 valuri” (în demo + „Simulat”) · „vârf 4,8 g · 01:22” · gol: „Încă n-ai un vârf măsurat.” / „Intră în Mosh Mode la următorul concert și aflăm la ce piesă ai sărit cel mai tare.”"
+  },
+  {
+   "slide": "wristband",
+   "concept": "„Bonul tău de festival”: the simulated cashless data prints as a receipt, and the required „Simulat” label becomes the punchline stamp. It tells the organizers' cashless story without pretending the data is real.",
+   "layout": "Wash plum, white ink.\n\nReceipt:\n- White object at x 160–920 (w 760), top y 380, height 860, with a static zigzag bottom edge.\n- Soft night shadow.\n- A 2 px white/24 printer-slot hairline at y 376 clips the receipt above it.\n- Contents, in night:\n  - Header „{festival} {edition}”.\n  - Dashed separator.\n  - Three rows with dotted leaders. Numbers are right-aligned in Archivo 900 wdth 62 96 px; text values in Inter 700 44:\n    - „Intrări … 4”\n    - „Reîncărcări … 4”\n    - „Cel mai mult pe … mâncare”\n  - „Mulțumim!”\n\nStamp:\n- Upright capsule with a 6 px deep #D12696 outline (4.74:1 on white).\n- „Simulat” in Archivo 900 wdth 75 88 px.\n\nMeta at y 1320: white/72.\n\nData comes from data/wristband-demo.json, with no currency and no stagesScanned.",
+   "animation": "Main move: RECEIPT PRINT.\n- f0–10: eyebrow.\n- f10–42: the receipt advances in 5 stepped ticks, translateY −860 → 0. Each tick eases over 3 f, then pauses 3 f, like a thermal printer.\n- f48–66: the stamp lands (scale 1.4 → 1 plus opacity, hero spring).\n- f72: meta.\n- f84–150: hold.\n\nReduced motion: receipt already in place, the stamp fades in.",
+   "copy_ro": "„Brățara ta” · „Intrări 4” · „Reîncărcări 4” · „Cel mai mult pe mâncare” · „Mulțumim!” · ștampila „Simulat” · „Date simulate, din brățara demo.”"
+  },
+  {
+   "slide": "moments",
+   "concept": "„Ziua ta în cadre”: your own photos as a fast full-bleed reel cut on the beat, then they collapse into a contact sheet. It is the only card where content is louder than type.",
+   "layout": "Wash night.\n\nReel:\n- Up to 5 collage photos, full-bleed with object-fit cover.\n\nContact sheet:\n- 2×3 grid: x 72, y 300, cells 456×360, gap 24, radius 28, soft shadow.\n- Eyebrow at y 240.\n- Caption at y 1460: Inter 600 48, white/85. Use the AI caption if present (with the tag directly under it at y 1540), otherwise the default line.\n\nTime codes appear only if L1 fills photoTimes: bottom-left on a static scrim.\n\nPhotos are at most 720 px and are decoded before the scene starts.",
+   "animation": "Main move: CUT & COLLAPSE.\n- f0–90: hard cut every 18 f. Each photo pushes in, scale 1 → 1.04 (linear, transform only).\n- f90–114: every photo FLIPs from full-bleed into its grid cell (translate plus scale, smooth, stagger 2).\n- f118: eyebrow and caption rise.\n- Hold until f165.\n\nReduced motion: the grid only, with fades.",
+   "copy_ro": "„Momentele tale” · „Câteva cadre din vara ta.” (sau textul AI + „Text generat cu AI”)"
+  },
+  {
+   "slide": "persona",
+   "concept": "The „one more thing”. Eight festival types appear as dim silhouettes, and a stage follow-spot searches across them until it stops on yours. The player waits for your tap. Then your badge flips into colour and your aura floods the stage. This holds the story's only celebratory spring.",
+   "layout": "Wash night until the reveal, then the persona aura: lib/aura.ts with analogous, OKLab-mixed, static palettes.\n\nBeat 1:\n- „Există 8 tipuri de festivalieri.”: Inter 600 64 at y 400.\n- 4×2 grid of PersonaBadge at 180 px, gap 72, y 700–1100, opacity .16, memoized.\n\nBeat 2:\n- „Tu ești…”: Inter 700 72 at y 1240.\n- Follow-spot: a 300 px static radial disc (white 26% → transparent), moved by translate only.\n- Hint at y 1340: „Atinge ca să afli.”\n\nReveal:\n- Hero badge rendered at 440 px, starting at scale .41 in its grid cell and ending centred at (540, 700).\n- Name: Archivo 900 wdth 75 170 px (150 px above 12 characters), night on the light aura, y 1040–1380, max 2 lines.\n- Line (AI or default): Inter 600 48, night/80, at y 1410.\n- AI tag directly under it at y 1546.\n- Reason line at y 1610: Inter 600 40, night/64, from the rule that matched.\n\nRules:\n- No emoji.\n- PersonaBadge builds its gradient ids from the persona id, so unmount the grid copy of the target when the hero copy mounts.",
+   "animation": "Main move: FOLLOW-SPOT & FLIP.\n- f0–24: the statement mask-rises.\n- f12–40: the grid fades in to .16.\n- f40–52: „Tu ești…” rises.\n- f44–84: the spot visits 3 decoy badges, then yours. Waypoints come from a seeded RNG on the persona; motion uses the slow spring and decelerates.\n- f84 (PERSONA_HOLD): hold for a tap; auto-continue after 4 s.\n\nReveal:\n- Decoys fade out over 6 f.\n- The badge moves to the centre and scales .41 → 1 with the celebrate spring (its single use in the story), while flipping rotateY 180° → 0° with the flip spring. Use two faces with backface-visibility hidden.\n- The aura layer fades in (opacity 0 → 1) and a 1200 px aura disc scales .6 → 1.2 (smooth).\n- f120–150: the name mask-rises; then the line, the tag and the reason follow.\n- Android haptic: 18 ms on the tap.\n\nReduced motion: no spot travel or flip; the badge, aura and name crossfade in.",
+   "copy_ro": "„Există 8 tipuri de festivalieri.” → „Tu ești…” · „Atinge ca să afli.” → „MOSH PIT MENACE” · „Unde se deschidea cercul, apăreai tu.” · „Pentru că ai atins 94 în Mosh Mode.” (night_shift: „Pentru că ultima ta poză e de la 04:12.”; sunset_chaser: „Pentru că ai 7 poze la ora de aur.”; headliner_hunter: „Pentru că ai prins 14 seturi.”)"
+  },
+  {
+   "slide": "summary",
+   "concept": "The card in your hand. Everything assembles on a physical card that floats on your aura; it settles like an object, catches one glint of light and waits for you. It is built to be the one image people post.",
+   "layout": "Wash: the persona aura (static).\n\nCard:\n- x 48–1032, y 230–1640, radius 56.\n- night800 fill, inset white/9 hairline, soft shadow, padding 64.\n\nInside the card:\n- Eyebrow at y 294: „Wrapped · {festival} {edition}”.\n- Badge at 112 px plus the name (Archivo 900 wdth 75 96 px, emoji stripped, max 2 lines) at y 360–560.\n- „Seturile tale de top” label at y 620.\n- 5 rows at y 680–1100: tabular rank in Inter 700 44 white/40, name in Archivo 900 wdth 75 72 px, row pitch 84.\n- 2×2 stats at y 1160–1540:\n  - The four stats: Seturi, La concerte, Ultima poză, Mosh.\n  - Labels: Inter 600 38, white/60.\n  - Numbers: Archivo 900 wdth 62 120 px (88 px above 5 characters).\n- Meta at y 1580: „5 zile · 287 de poze și clipuri”.\n\nThe only accent is the badge.",
+   "animation": "Main move: ASSEMBLE & SHEEN.\n- f0–20: the empty card rises 120 px (smooth).\n- f12–70: the contents build from the top with line-mask rises (stagger 2).\n- f80–92: the card settles like an object (scale 1 → .965).\n- f92–116: one sheen: a 220 px band (transparent → white/16 → transparent), rotated 20°, moves translateX −1300 → 1300 inside overflow:hidden (Easing.inOut(cubic)).\n- Then hold on the last frame until tap. The chrome primary reads „Distribuie cardul”.\n\nReduced motion: fades only, no sheen.",
+   "copy_ro": "„Wrapped · Beach, Please! 2026” · „Tipul tău” „Mosh Pit Menace” · „Seturile tale de top” 1 Yeat … 5 Puya · „Seturi 14” „La concerte 11h 32m” „Ultima poză 04:12” „Mosh 94” · „5 zile · 287 de poze și clipuri”"
+  },
+  {
+   "slide": "outro",
+   "concept": "„Încă un lucru”, the keynote's last slide: the edition year sits on stage and its last digit rolls over to next year, then the presale invitation follows. The real lime button lives in the chrome, so the canvas stays clean.",
+   "layout": "Wash: the static outro sky (night → plum → deep → pink at the bottom), with the sun's crown resting at the horizon y 1560 (static, stripes clipped).\n\nBeats:\n1. „Încă un lucru.”: Inter 600 64, white, centred at y 800.\n2. Hero „{edition}”: Archivo 900 wdth 62 400 px, at x 72, y 520–840, fixed digit slots in a mask with .12em padding.\n3. „Ne vedem la {festival}.” (Inter 600 56) at y 900, then „Fii primul la presale.” (Inter 600 48, white/80) at y 980.\n\nRules:\n- An AI outro caption, if present, replaces the first line and carries its tag.\n- L1's default „Presale-ul e deschis.” is never shown.\n- Chrome: a lime primary „Presale {nextEdition}” and a „Trimite-l gașcii” icon button.",
+   "animation": "Main move: YEAR ODOMETER.\n- f0–24: the statement mask-rises.\n- f28–34: it exits (translateY −24, fade).\n- f36–60: „2026” mask-rises.\n- f66–90: each digit that differs between edition and nextEdition rolls up one row (hero spring, right-to-left stagger 3), giving „2027”. If either value is not numeric, crossfade instead.\n- f96 and f108: the two lines rise.\n- The story ends here; nothing loops.\n\nReduced motion: show „2027” directly, with fades.",
+   "copy_ro": "„Încă un lucru.” → „2026” → „2027” · „Ne vedem la Beach, Please!” · „Fii primul la presale.” · buton „Presale 2027”"
+  }
+ ],
+ "new_slides": [
+  {
+   "name": "Minutele tale (minutes)",
+   "hook": "Spotify's most-compared opener: one huge personal number that friends screenshot and compare. It also sets up the quiz that follows.",
+   "data_from": "Formula:\n- total = Σ stats.sets[i].minutes. This is the same value as the summary's „La concerte”, so the two cards never disagree.\n- h = floor(total/60); m = total % 60.\n- Gate: total ≥ 30.\n\nThe meta line discloses the heuristic: photo span per set, a 15-min floor, and the full slot for lineup-added sets.\n\nComputed in buildStoryExtras → x.minutes.\n\nDemo: 692 → 11 h 32 m.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash magenta, night ink, spot pink 45% (Ø 1200, behind the number).\n\n- f2–20: setup „Ai stat cu ochii pe scenă” (Inter 600 64) at y 760.\n- f22–34: Magic Move into the eyebrow at y 260.\n- Main move COUNT-UP TICKER, f26–56:\n  - Hero: Archivo 900 wdth 62 600 px, night, at x 56, y 420–900, in three tabular fixed digit slots.\n  - Value = round(total·(1 − 2^(−10t))).\n  - On landing, one kick: scale 1 → 1.03 → 1 (hero spring).\n- f60: unit at y 930 (Inter 600 56).\n- f78: kicker at y 1060 (Inter 600 52, night/80) and meta at y 1150 (40 px, night/64).\n- Hold until f135.",
+   "copy_ro": "„Ai stat cu ochii pe scenă” → „692” „de minute la concerte.” · „Adică 11 ore și 32 de minute.” · „Estimat din orele pozelor, set cu set.”",
+   "effort": "S"
+  },
+  {
+   "name": "Seturile tale de top (top5)",
+   "hook": "Spotify's most-shared format, a ranked Top 5, with a countdown to #1 that pays off the quiz the user just played. It gives a personal ranking of the lineup to compare with friends.",
+   "data_from": "Formula:\n- byArtist = Σ stats.sets[].minutes grouped by artist; multi-slot artists are merged.\n- Sort descending. Ties go to the larger Σ mediaIds.length, then to the name (ro collation).\n- Take the top 5.\n- bar = minutes / top[0].minutes.\n- Quiz chip: compare x.quizAnswer with quiz.answer from the 'sets' SlideData.\n- Gate: at least 3 artists.\n\nDemo: Yeat 70 (1h 10m), Future 67, Don Toliver 61, Tyla 60, Puya 55.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash plum, white ink, pink accent.\n\nLayout:\n- #1 block at y 330–700:\n  - rank „1”: Archivo 900 wdth 62 200 px, pink, at x 72;\n  - name: Archivo 900 wdth 75 140 px at x 260, max 2 lines;\n  - minutes: Inter 700 52, white/80;\n  - a 10 px pink bar at y 690.\n- Rows #2–#5 at y 780 / 930 / 1080 / 1230:\n  - rank: Archivo 96 px, white/40;\n  - name: Archivo 900 wdth 75 88 px, shrinking to 64 px, max width 640;\n  - minutes: Inter 700 44, tabular, right-aligned at x 1008;\n  - a 6 px bar in white/24.\n\nMain move COUNTDOWN STACK:\n- f18, 26, 34, 42: rows #5 → #2 slide in from the right (translateX 120 → 0, smooth); their bars draw 4 f later.\n- f56–70: a breath. Rows 2–5 dim to 56% and a pink 18% spot lights behind #1.\n- f70–100: #1 lands. The rank scales 1.25 → 1 (hero spring), the name mask-rises, the bar draws (slow spring) and the minutes count up.\n- f104: the quiz chip appears (snappy).\n- f120: the kicker appears at y 1400.\n- Hold until f210.",
+   "copy_ro": "„Seturile tale de top” · „1 Yeat 1h 10m” … „5 Puya 55 min” · chip „Ai ghicit” / „Răspunsul de la quiz” · „Mai mult ca oriunde.”",
+   "effort": "M"
+  },
+  {
+   "name": "De la primul minut (ontime)",
+   "hook": "Fan proof without a fake percentile: „I was there from the first minute” is a brag people post, and anyone can check it against the official program.",
+   "data_from": "Formula:\n- eligible = stats.sets where mediaIds.length > 0 and the slot (SLOTS by slotId) has confidence 'high'.\n- Δ = round((firstAt − slot.start)/60000) minutes.\n- hits = count of sets with −10 ≤ Δ ≤ 10.\n- best = argmin |Δ|.\n- Gate: eligible ≥ 4 and hits/eligible ≥ .5.\n\nThe wording is always about the first photo, never about arrival.\n\nDemo: 11 of 13. Rich Amiri is excluded because its slot is 'medium'. Best: Future, Δ 0 at 01:20.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash pink, night ink, plum accent.\n\nLayout:\n- Hero at y 330–620, on one baseline: „11” (Archivo 360 px, night), „din” (Inter 56, night/64), „13” (Archivo 360 px, night/36).\n- Unit at y 660.\n- Chart at y 800–1420:\n  - start line: 2 px, night/40, at x 380, labelled „ora din program”;\n  - a static zone x 380–740 (36 px per minute, so 10 min) in night/8, labelled „10 min”;\n  - 13 rows, 48 px apart, each with a 28 px dot.\n\nMain move SNAP TO LINE:\n- All dots start at x 1000 at 30% opacity.\n- f44–80: each dot springs to x = 380 + 36·Δ, clamped to 96–1000 (smooth, stagger 2, in chronological order).\n- Dots that land inside the zone crossfade to plum.\n- f84: the best dot gets its label (Inter 700 40).\n- f96: kicker at y 1480 and meta at y 1560.",
+   "copy_ro": "„De la primul minut” · „11 din 13” „seturi: prima poză, în primele 10 minute.” · „La Future, prima poză e fix de la ora din program.” · „Doar seturile cu oră confirmată în program.”",
+   "effort": "M"
+  },
+  {
+   "name": "Scena ta (stage)",
+   "hook": "Tribal identity (Main vs Essence vs Nibiru): people post the stage they belong to. Stage names come only from data/.",
+   "data_from": "Formula:\n- byStage = Σ stats.sets[].minutes grouped by stageId.\n- pct = round(100·m/total).\n- Names come from FESTIVAL.stages.\n- favourite = argmax.\n- Gate: at least 2 stages with minutes > 0, and the favourite at 90% or less.\n\nThe card discloses the tie-break: when two stages overlap, the main stage wins.\n\nDemo: Main 94%, so the card is hidden. The demo photo pack shows it.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash mist, night ink, plum accent.\n\n- f2–16: setup „Casa ta a fost” (Inter 600 64) at y 330.\n- Split meter at y 760: a capsule track x 72–1008, h 120, radius 60, night/6.\n- Main move SPLIT METER, f20–60: segments grow one by one from their left edge (scaleX, smooth, 10 f apart). The favourite is plum; the others are night/24 and night/12. Labels sit under each segment (Inter 600 40, night/72).\n- f62–80: the favourite lifts (translateY −16, scale 1.02, hero spring) while the stage name mask-rises at y 420–560 (Archivo 900 wdth 75 150 px).\n- f90: kicker at y 1000 and meta at y 1080.\n- Hold until f135.",
+   "copy_ro": "„Casa ta a fost” → „{Scena}” · „{h}h {m}m acolo, {pct}% din timpul tău la concerte.” · „Unde două scene cântau deodată, am ales scena principală.”",
+   "effort": "S"
+  },
+  {
+   "name": "Primul și ultimul set (firstlast)",
+   "hook": "Nostalgic bookends, the festival version of „first song of the year”: where your festival started and where it ended, on one line across the week.",
+   "data_from": "Formula:\n- Sort stats.sets by firstAt. first = sorted[0]; last = sorted[n−1].\n- Weekday: windowStart + (day − 1), so day 1 = miercuri.\n- Time: localHHMM(firstAt). For lineup-added sets use slot.start and add the meta „ora din program”.\n- Add „noaptea” when the local hour is before 08:00.\n- between = n − 2.\n- Node position: x = 72 + 936·(t − windowStart)/(windowEnd − windowStart).\n- Gate: n ≥ 2 and first.day ≠ last.day.\n\nDemo: Killa Fonic, miercuri 22:25 → Don Toliver, duminică noaptea 01:09; between = 12.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash night, white ink, magenta accent. Opens Act II with the sun cue (f0–12).\n\nLayout:\n- Axis at y 1000: a white/24 hairline with day labels under it.\n- Start block above-left, y 600–900: label, artist (Archivo 900 wdth 75 120 px), time.\n- End block below-right, right-aligned to x 1008, y 1080–1380.\n\nMain move BOOKEND DRAW:\n- f10: the start node (28 px, magenta) pops (snappy) and the start block rises.\n- f30–72: an 8 px magenta line draws from first to last (scaleX, origin left, slow spring).\n- f68: the end node pops and the end block rises.\n- f100: kicker at y 1480.",
+   "copy_ro": "„De la primul la ultimul set” · „Primul set” „Killa Fonic” „Miercuri, 22:25” · „Ultimul set” „Don Toliver” „Duminică noaptea, 01:09” · „Între ele, încă 12 seturi.”",
+   "effort": "S"
+  },
+  {
+   "name": "Săptămâna ta (week)",
+   "hook": "A streak flex („5 din 5 zile”) plus „my night was Friday”: friends compare nights, and the chart reads at a glance.",
+   "data_from": "Formula:\n- days = unique(stats.daysPresent ∪ stats.sets[].day).\n- Per day: count of sets and Σ minutes.\n- fullest = argmax count; ties go to more minutes.\n- Weekday names come from FESTIVAL.windowStart.\n- Gate: at least 2 days.\n\nDemo: 5 din 5; minutes per day [40, 92, 216, 178, 166]; fullest is vineri with 4 sets. Sâmbătă also has 4, so the tie is broken by 216 min.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash mist, night ink, plum accent.\n\nLayout:\n- Hero „5” (Archivo 420 px) with „din 5 zile.” (Inter 56) on its baseline, at y 330–666.\n- Columns: bottom at y 1400, max height 560, width 152, gap 44, night/16, top radius 24.\n- Day labels at y 1424.\n\nMain move EQUALIZER RISE:\n- f30–62: columns scaleY 0 → 1 from the bottom, left to right (smooth, stagger 5). The fullest column uses the hero spring.\n- f64–76: the fullest crossfades to plum and its value „3h 36m” rises above it.\n- f84: kicker at y 1500.\n- Hold until f150.",
+   "copy_ro": "„Săptămâna ta” · „5” „din 5 zile.” · „Vineri a fost seara ta: 4 seturi.”",
+   "effort": "S"
+  },
+  {
+   "name": "Ora de aur (golden)",
+   "hook": "The most aesthetic card, a striped sun going down: beautiful to post, and honest because the time window is printed on it.",
+   "data_from": "Formula:\n- n = stats.goldenHourCount, i.e. photos taken 20:00–21:15 local time.\n- Export the window constants from lib/stats.ts, so the copy prints the exact window used in the count.\n- Gate: n ≥ 3.\n\nDemo: 7.",
+   "computable_in_L2_layer": true,
+   "animation": "Layers:\n- Static dusk sky above the horizon at y 1360: plum → deep → pink.\n- A static evening layer (night → plum) on top, starting at opacity 0.\n- Below the horizon: night water with static reflections.\n\nSun:\n- HTML disc, Ø 640, stripes clipped to the disc, centred at (540, 1360).\n\nText:\n- Hero „7”: Archivo 760 px, white, mask-rises f6–30 with the hero spring.\n- Unit at y 940, from f40.\n\nMain move SUN DIP:\n- f30–110: the sun sinks translateY 0 → +340 (slow spring) until only its crown shows.\n- Meanwhile the evening layer fades 0 → .8, so the sky cools.\n- f100: the kicker appears on the water at y 1480.\n- Hold until f135.",
+   "copy_ro": "„Ora de aur” · „7” „poze între 20:00 și 21:15.” · „Ai prins ora de aur.” (1: „o poză între 20:00 și 21:15.”)",
+   "effort": "S"
+  },
+  {
+   "name": "Ceasul tău (clock)",
+   "hook": "Night-owl identity: „ora mea de vârf a fost 23:00” and „42% după miezul nopții” are funny, personal and easy to compare.",
+   "data_from": "Formula:\n- For each set with mediaIds.length > 0, for every minute in [firstAt, lastAt): bucket[localHour] += 1.\n- peak = argmax; ties go to the earlier festival hour.\n- afterMidnight = Σ buckets 0–7 / Σ all buckets.\n- Gate: Σ ≥ 60 and at least 3 non-empty hours.\n\nDemo: peak 23:00 (150 min); 290/692 = 42% after midnight.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash magenta, night ink, white accent (non-text).\n\nLayout:\n- Hero „23:00”: Archivo 280 px at y 330–554.\n- Dial centred at (540, 1060):\n  - static ring at r 380, night/24, with 24 ticks;\n  - labels 00 (top), 06, 12, 18;\n  - petals: 40 px capsules rotated 15° per hour, starting at r 150, length 40 + 200·min/max, night/72.\n\nMain move CLOCK SWEEP:\n- f30–100: a 4 px hand rotates clockwise from the first concert hour to the last. Each petal grows (scaleY, snappy) as the hand passes it.\n- f104: the hand fades and the peak petal turns white.\n- f112: kicker at y 1530 and meta at y 1600.\n- Hold until f165.",
+   "copy_ro": "„Ora ta de vârf” · „23:00” · „42% din timpul la concerte a fost după miezul nopții.” · „Din orele seturilor tale, adunate pe toate zilele.”",
+   "effort": "M"
+  },
+  {
+   "name": "Și tu ai fost acolo (crowd)",
+   "hook": "A scale-and-belonging moment (155.000 de oameni, și tu printre ei) built on a real, sourced organizer figure.",
+   "data_from": "Source: data/dashboard-sim.json, field attendees = 155000, with sources.attendees („155.000 în ziua 3 (org.)”, zilesinopti.ro, 12.07.2026).\n\nThe organizers number days 0–4, so the day is ambiguous. Before the card can show:\n1. Verify the calendar date.\n2. Store it in data/festival.json as attendance: {date, people, source}.\n3. Show the card only if festivalDay(date) is in daysPresent ∪ sets[].day.\n\nThe card never shows per-user numbers or percentiles.",
+   "computable_in_L2_layer": true,
+   "animation": "Wash deep, white ink with no alpha, lime dot. Opens Act III with the sun cue.\n\nLayout:\n- Eyebrow: the verified date.\n- Hero „155.000”: Archivo 900 wdth 62 270 px at y 560–776.\n- Unit at y 820.\n\nMain move PULL-BACK:\n- f6–60: the hero starts at scale 3.4 (transform-origin 30% 50%, cropped by the frame) and pulls back to 1 (slow spring, will-change only while moving), like a camera leaving the crowd.\n- f72: a 36 px lime dot pops at (72, 1062) and „Și tu ai fost acolo.” (Inter 700 64) rises beside it.\n- f90: source line at y 1560.\n- Hold until f120.",
+   "copy_ro": "„{Ziua}, {data}” · „155.000” „de oameni, după cifra organizatorilor.” · „Și tu ai fost acolo.” · „Sursa: organizatorii, prin zilesinopti.ro.”",
+   "effort": "S"
+  },
+  {
+   "name": "Piesa care s-a repetat (echo, stretch)",
+   "hook": "Trivia that starts conversations: the same song was performed at two different sets you attended.",
+   "data_from": "Formula:\n- norm = lowercase, remove „(…)” and punctuation.\n- For each attended set that has SETLISTS[slotId] (fan-entered), map norm(title) to the set of artists who performed it.\n- Candidates: titles with at least 2 artists, minus any match in data/title-blocklist.json.\n- Pick the candidate with the highest Σ minutes across those sets.\n- Claim: performed at both sets according to public setlists. Never claim that you heard it.\n\nDemo: „Rendezvous”, at Yeat and Don Toliver, 131 min (ATM 108, Smoke 106, MM3 57).",
+   "computable_in_L2_layer": true,
+   "animation": "Wash pink, night ink, plum accent.\n\nLayout:\n- Title „„Rendezvous””: Archivo 150 px, centred at y 820.\n- Artist A at top-left (y 420) and artist B at bottom-right (y 1260), Archivo 96 px.\n\nMain move CONVERGE:\n- f20–60: two 6 px plum lines draw from the artists toward the title (smooth).\n- f60: the title mask-rises as the lines meet (hero spring).\n- f80: the kicker appears.",
+   "copy_ro": "„Piesa care s-a repetat” · „„Rendezvous”” · „S-a cântat și la Yeat, și la Don Toliver.” · „După setlist-uri publice, scrise de fani.”",
+   "effort": "M"
+  },
+  {
+   "name": "Geamănul tău de festival (twin, stretch)",
+   "hook": "Spotify's Blend and Audio Twin in festival form: tag the friend you shared the most sets with. This is the strongest social pull in the story.",
+   "data_from": "Formula:\n- me = crewPayloadFromStats(stats, persona).\n- Members come from getCrew(code) for the crews in localStorage bpw.crews. That is an async Supabase call through lib/crewApi.ts.\n- Alternatively, demoCrewData() for DEMO42 (data/crew-demo.json, fictitious, labelled „date demo”).\n- twin = rankCompanions(me, members)[0], ranked by Σ min(myMin, theirMin) over shared slotIds.\n- Show nicknames only.\n- Gate: the user belongs to a crew with at least one other payload.",
+   "computable_in_L2_layer": false,
+   "animation": "Wash night, lime accent.\n\nLayout:\n- Two tracks, you and {nickname}, over the 5-day axis at y 900 and y 1040.\n\nMain move OVERLAP MERGE:\n- f20–50: both tracks grow (scaleX).\n- f56–80: the tracks slide together (translateY) and the shared sets light up lime.\n- The hero time counts up above them.\n\nData is fetched in components/story before playback. If the fetch fails, the card is skipped.",
+   "copy_ro": "„Geamănul tău de festival” · „{h}h {m}m” „cu {nickname}” · „{N} seturi împreună.” · „Date demo” pe crew-ul demo",
+   "effort": "L"
+  }
+ ],
+ "animation_vocabulary": [
+  {
+   "name": "Line mask rise (grammar)",
+   "description": "Each text line sits in an overflow:hidden box with .12em of top padding. The inner line moves translateY 100% → 0 with the smooth spring, 3 f stagger between lines. It replaces the per-letter Letters animation and the bouncy 90 px Rise.",
+   "used_on": "All text on every card",
+   "perf_note": "Transform on 8 or fewer line boxes per beat; no per-glyph spans, so kerning is kept."
+  },
+  {
+   "name": "Magic Move handoff (grammar)",
+   "description": "The setup statement is rendered at 64 px and laid out at its eyebrow position. It starts translated down and moves into place over 12 f (smooth spring), with transform-origin 0 0 and scale 1 → .625. There is no reflow.",
+   "used_on": "intro (brand line), minutes, sets, mosh (song block), stage",
+   "perf_note": "One transform; will-change only during the move."
+  },
+  {
+   "name": "Spot light-up (grammar/depth)",
+   "description": "A static radial-gradient disc behind the hero fades from 0 to 1 over 10–20 f.",
+   "used_on": "minutes, top5, plus the travelling follow-spot in persona",
+   "perf_note": "Opacity on a static gradient layer; no blur."
+  },
+  {
+   "name": "Sun cue (act transition)",
+   "description": "The first 12 f of an act-opening card show the previous wash. A Ø 480 disc in the new wash rises from below and scales ×5 to cover the screen (smooth). The card's beats then shift by 8 f.",
+   "used_on": "firstlast (Act II), crowd or mosh (Act III), persona (Act IV)",
+   "perf_note": "One div, transform only; the soft edge is accepted. Reduced motion: a 6 f crossfade."
+  },
+  {
+   "name": "Exit (grammar)",
+   "description": "Easing.in(cubic) over 6 f: translateY −24 plus fade. Used only when a beat must leave rather than transform.",
+   "used_on": "intro title, outro statement",
+   "perf_note": "Transform and opacity."
+  },
+  {
+   "name": "Sunrise",
+   "description": "The striped sun disc rises from behind the horizon (slow spring) while the hero number mask-rises in front of it. This continues the processing screen's night.",
+   "used_on": "intro",
+   "perf_note": "HTML disc moved by translateY inside a horizon clip; stripes clipped to the disc; static reflections."
+  },
+  {
+   "name": "Count-up ticker",
+   "description": "Tabular digits count from 0 to the value with an ease-out expo over 1 s in fixed slots, then land with one 3% kick.",
+   "used_on": "minutes",
+   "perf_note": "Text changes inside fixed-width slots, so there is no layout shift."
+  },
+  {
+   "name": "Poll fill",
+   "description": "Answer capsules turn into result bars. The wrong bars fill first and the correct one fills last in lime, with the minutes counting up inside each bar and a check that draws in.",
+   "used_on": "quiz",
+   "perf_note": "scaleX on the fill layers; stroke-dashoffset on a single 40 px icon."
+  },
+  {
+   "name": "Constellation light-up",
+   "description": "The 128 timetable pills sit dim. Your sets light up in chronological order (scaleY from the top, snappy) while the hero counts each light.",
+   "used_on": "sets",
+   "perf_note": "One memoized static SVG plus 14 animated divs."
+  },
+  {
+   "name": "Countdown stack",
+   "description": "Rows #5 → #2 slide in from the right, a dark breath dims them, then #1 lands with the hero spring, its bar drawing and the quiz chip popping in.",
+   "used_on": "top5",
+   "perf_note": "translateX, scaleX and opacity only."
+  },
+  {
+   "name": "Snap to line",
+   "description": "Dots start at the right edge and spring to their offset from the official start time. Dots that land inside the 10-minute zone light up.",
+   "used_on": "ontime",
+   "perf_note": "13 dots, translateX plus a crossfade between two stacked dots."
+  },
+  {
+   "name": "Split meter",
+   "description": "Stage segments grow one after another inside a single capsule. The favourite segment lifts and its name rises.",
+   "used_on": "stage",
+   "perf_note": "scaleX per segment; one translateY lift."
+  },
+  {
+   "name": "Bookend draw",
+   "description": "The start node pops, a line draws across the week to the end node, and both labels rise.",
+   "used_on": "firstlast",
+   "perf_note": "One scaleX bar and two node pops."
+  },
+  {
+   "name": "Equalizer rise",
+   "description": "Five day columns rise from the bottom, left to right. The fullest column overshoots once, then turns to the accent colour.",
+   "used_on": "week",
+   "perf_note": "scaleY with origin at the bottom; a two-layer crossfade for the colour change."
+  },
+  {
+   "name": "Sun dip",
+   "description": "The sun sinks below the horizon while a pre-built evening layer fades in, so the sky cools as the count settles.",
+   "used_on": "golden",
+   "perf_note": "translateY on the sun plus an opacity crossfade between static gradients."
+  },
+  {
+   "name": "Time scrub",
+   "description": "One playhead drives four things at once: the HH:MM readout, the hours counter, the set blocks lighting up, and the dusk → dawn sky.",
+   "used_on": "night",
+   "perf_note": "translateX on the playhead, scaleX on the fill, opacity on the sky layers."
+  },
+  {
+   "name": "Clock sweep",
+   "description": "A hand rotates through the concert hours, and each hour's petal grows as the hand passes it. At the end the peak petal lights up.",
+   "used_on": "clock",
+   "perf_note": "rotate on one hand; scaleY on 24 or fewer petals."
+  },
+  {
+   "name": "Pull-back",
+   "description": "A giant cropped number pulls back to its natural size, like a camera leaving the crowd. Then a single dot appears for „you”.",
+   "used_on": "crowd",
+   "perf_note": "will-change scale only during the move; the number is rendered at its final size."
+  },
+  {
+   "name": "LED ignite + shock ring",
+   "description": "Forty-two LEDs light up with an accelerating stagger, the score lands with one kick, and one lime ring expands and fades out.",
+   "used_on": "mosh",
+   "perf_note": "Static unlit SVG plus per-LED opacity; the ring is a fixed div using scale and opacity."
+  },
+  {
+   "name": "Receipt print",
+   "description": "The receipt advances from a printer slot in stepped ticks, then the „Simulat” stamp lands.",
+   "used_on": "wristband",
+   "perf_note": "Stepped translateY; the stamp uses scale and opacity."
+  },
+  {
+   "name": "Cut & collapse",
+   "description": "Full-bleed photos are hard-cut on the beat with a slight push-in, then FLIP into a contact sheet.",
+   "used_on": "moments",
+   "perf_note": "Images 720 px or smaller; FLIP uses transforms; at most 6 images."
+  },
+  {
+   "name": "Follow-spot & flip",
+   "description": "A stage spot searches across eight dim badges and stops on yours, then waits for a tap. The badge then flips and settles with the celebrate spring while the aura blooms.",
+   "used_on": "persona",
+   "perf_note": "Static radial spot moved by translate; rotateY with two faces; aura via opacity and scale."
+  },
+  {
+   "name": "Assemble & sheen",
+   "description": "Contents build on a card, the card settles to .965 like an object, and one specular band sweeps across it once.",
+   "used_on": "summary",
+   "perf_note": "The sheen is a translateX band inside overflow:hidden, played once."
+  },
+  {
+   "name": "Year odometer",
+   "description": "The edition year sits still, then each changed digit rolls up one row to the next edition.",
+   "used_on": "outro",
+   "perf_note": "translateY on the digit columns inside a mask."
+  },
+  {
+   "name": "Converge (stretch)",
+   "description": "Two lines draw from two artist names and meet at the shared song title.",
+   "used_on": "echo",
+   "perf_note": "Two scaleX/scaleY segments."
+  },
+  {
+   "name": "Overlap merge (stretch)",
+   "description": "Your track and your friend's track slide together, and the shared sets light up.",
+   "used_on": "twin",
+   "perf_note": "translateY plus opacity."
+  },
+  {
+   "name": "Press & release (chrome/app)",
+   "description": "On press: scale .97 over 100 ms with cubic-bezier(.2,0,0,1). On release: snappy spring over 430 ms. List rows get a background highlight instead of scaling.",
+   "used_on": "Story chrome buttons, quiz capsules, all app buttons",
+   "perf_note": "Transform only. Reduced motion: opacity .7."
+  },
+  {
+   "name": "Hold-to-hide chrome",
+   "description": "After a press longer than 200 ms the story pauses and the bars and buttons fade out in 160 ms, giving a clean screenshot. They return on release.",
+   "used_on": "Story chrome",
+   "perf_note": "Opacity on two overlay layers."
+  }
+ ],
+ "chrome": "Full-bleed story (RemotionStory + StoryScreen, L2)\n\nContainer and fit:\n- The container is fixed inset-0, painted in the current card's wash (top colour behind the top chrome, bottom colour behind the bottom chrome), so the canvas never sits between navy bars.\n- Player scale = min(vw/1080, vh/1720), centred.\n- Chrome overlays the canvas; it is never stacked above or below it.\n\nTop:\n- A static 96 CSS px scrim on dark washes. On light washes there is no scrim and the chrome turns night.\n- Progress: one 3 px capsule per card, 4 px gaps within an act and 10 px between the 4 acts. Track ink/30, fill ink.\n- Fills are written as transform scaleX to refs inside the frameupdate listener. Index state changes only when the card index changes.\n- A 44 px row below the bars:\n  - AFTR mark (22 px) on the left;\n  - a „Demo · date fictive” capsule whenever the story is the demo (L2 can detect ?demo);\n  - an SVG close button (44×44) on the right.\n\nNavigation:\n- Tap right 70% = next; tap left 30% = back. Both are a hard cut to the scene's real start (no overlap left to replay).\n- Back on the first card = a 16 px rubber-band nudge.\n- Tap a progress segment (44 px hit area) = jump to that card.\n- Swipe down past 120 px = close (the card follows at 0.5×).\n- Pause when document.hidden.\n- Arrow keys are kept.\n- Hold longer than 200 ms = pause, and all chrome fades out in 160 ms for a clean screenshot. Release = chrome back and playback resumes.\n\nBottom:\n- One fixed 52 px row plus the safe area, on a static 160 px scrim. The row never changes height: no second row at the climax.\n- Single contextual primary (lime capsule, Inter 600 17, sentence case):\n  - „Distribuie” on normal cards;\n  - „Distribuie cardul” on the summary (shares only wrapped-rezumat.png);\n  - „Presale {nextEdition}” with an arrow on the outro (tracked as presale_click).\n- Secondaries are 52×52 circular quiet icon buttons with aria-labels: download („Salvează”) and paper plane („Trimite-l gașcii”, summary and outro only).\n- Cards without a PNG hide the primary and show „Ține apăsat pentru o captură curată”.\n- Notes become a toast 76 px above the row (material capsule, 160 ms fade, 2.5 s).\n\nQuiz:\n- Options are real buttons in composition coordinates, drawn as true capsules (rounded-full), inside a role=radiogroup, with no autoFocus.\n- Press: background night/8 plus the scene's .97 press.\n- Focus ring for keyboard only: 3 px white with a 6 px night offset. Never magenta.\n- Bottom actions are hidden while the quiz waits; auto-reveal after 10 s.\n\nPersona:\n- During the hold, one full-card button („Atinge ca să afli”) triggers the reveal; auto-continue after 4 s.\n\nSummary:\n- Holds on its last frame until tap; the hint „Atinge ca să continui” appears after 3 s.\n\nFirst run:\n- On card 1, the capsule „Atinge ca să continui · ține apăsat ca să pui pauză” shows for 2 s, once (localStorage).\n\nHaptics:\n- Android only (navigator.vibrate after a user gesture), and only for user-triggered events: quiz result ([12,40,18] if correct, 8 ms if wrong) and the persona reveal (18 ms).\n- Never on taps, auto-advance or scrolling.\n- iPhone gets the matching visual feedback only.\n\nSound:\n- None by default. Optional P3: a toggle for three synthesized WebAudio cues, never artist audio.\n\nAccessibility:\n- Each card exposes a visually hidden aria-live summary (statement plus hero value).\n- Counters expose their final text to screen readers.\n- Reduced motion: chrome only fades, no rubber band.",
+ "other_screens": [
+  {
+   "screen": "Hub (app/page.tsx)",
+   "owner": "L1",
+   "concept": "Keynote title slide.\n\nVisuals:\n- Flat night with one light source: a static sun glow, radial-gradient(60% 40% at 50% 62%, rgb(238 67 223/.16), transparent).\n- Remove the lime halo and the 3 px magenta offset shadow.\n\nContent:\n- Eyebrow from data: „Beach, Please! 2026 · Wrapped”, 13/700, white/64.\n- Title: Archivo 900 wdth 75 at clamp(52px, min(19vw, 9.5svh), 84px): „Festivalul tău, în cifre.”\n- Body (17/24): „Concertele prinse, orele târzii, cel mai tare mosh și gașca ta. Direct din poze, fără cont.”\n- One lime primary: „Fă-ți Wrapped-ul”.\n- Below it, an inset grouped list (radius 24, night800, hairline) with three 64 px rows in jury order, each with an SVG chevron and a background press state:\n  - „Mosh Mode” · „Cât de tare sari, live pe ecranul mare”\n  - „Vezi un Wrapped demo” · „Un minut, date fictive”\n  - „Crew” · „Wrapped-ul gașcii tale”\n\nMotion:\n- One-shot entrance, once per session: title lines mask-rise 70 ms apart, the CTA arrives at 520 ms.\n\nDesktop (≥lg): two columns, with a 320 px QR on a white tile.\n\nOwnership: per app-wrapped/CLAUDE.md (16:20), the visual layer was handed to L2; confirm before editing."
+  },
+  {
+   "screen": "/wrapped landing + ConsentAI (app/wrapped/page.tsx markup, components/wrapped/TimeMatch.tsx, components/ConsentAI.tsx)",
+   "owner": "L1",
+   "concept": "TimeMatch becomes the hero and plays once (about 1.6 s, transform and opacity only):\n- Grey set blocks fade in 40 ms apart.\n- A 1 px playhead sweeps 21:00 → 06:00.\n- Pins drop on each photo and the matched block ignites via a pre-rendered pink layer.\n- Tap replays it.\n\nContent:\n- Title (44 px): „Pozele tale știu unde ai fost.”\n- One line: „Le punem lângă programul scenelor. Pozele rămân pe telefon.”\n- Lime primary: „Alege pozele”.\n- Quiet buttons: „Vezi demo” and „Aleg din lineup”; labels never wrap.\n- The picker tip shows on iOS only.\n- ConsentAI becomes an iOS-style switch (role=switch): „Trimite și poze la AI” / „Cel mult 24, micșorate, cu fețele blurate.”"
+  },
+  {
+   "screen": "Processing (components/wrapped/ProcessingScreen.tsx, components/brand/Horizon.tsx)",
+   "owner": "L1",
+   "concept": "The night before the reveal.\n\nSun:\n- Only the sun's crown peeks, at most 18% of the disc at 100% progress.\n- The glow's opacity tracks progress.\n- The horizon sits at 81% of the viewport, the same as the story intro, so the cut into the story reads as one continuous shot.\n- Stripes are clipped to the disc.\n\nHero:\n- A real ticking counter: Archivo 900 wdth 62, 88 px, tabular: „137” over „poze citite din 412”.\n- One overall percentage that never resets.\n\nStep label, tied to the real phase:\n- „Citim ora fiecărei poze” → „Punem pozele lângă program” → „Măsurăm mosh-ul din clipuri” (only when there are videos).\n- Crossfade 240 ms; aria-live on the step label only.\n\nDuring the AI wait, real numbers drop in 600 ms apart: „14 seturi.” „287 de poze și clipuri.” „Gata?”\n\nAlso: Screen Wake Lock, no phrase carousel, no fake progress."
+  },
+  {
+   "screen": "Confirm + wristband + lineup (components/wrapped/ConfirmScreen.tsx, WristbandConnect.tsx, components/LineupPicker.tsx)",
+   "owner": "L1",
+   "concept": "„Am ghicit bine?” becomes the first personal reveal:\n- The title line counts up: „Te-am văzut la 14 seturi.”\n- Matched rows stagger in (45 ms, capped at 8) with a background press state, not a scale.\n- A compact TimeMatch of the user's real night sits above the list; tapping a block toggles its row.\n- WristbandConnect moves above the lineup, with a „Folosește codul demo” chip and a one-shot lime ring when connected.\n- The lineup shows one day at a time, with a sliding segmented control („Ziua 1–5”).\n- Scroll resets on every phase change.\n- SVG icons replace the ✓ › ◎ glyphs."
+  },
+  {
+   "screen": "/mosh (app/mosh, components/mosh/HeatGauge.tsx)",
+   "owner": "L1",
+   "concept": "One instrument, one action.\n\nIntro:\n- A pinned BottomBar „Intru în pit”, never below the fold.\n- One line: „Ține telefonul în mână și sari. Scorul apare live pe ecranul mare.”\n- Idle meter: LEDs at 16%, lit up to the record, with marks at 0 / „mosh” 50 / „val” 70 / 100.\n\nIn the pit:\n- The LED meter is the hero.\n- Tier stamps appear on upward crossings only, once each: „Mosh”, „Val”, „Cutremur” (scale 1.35 → 1, 220 ms).\n- A static radial heat layer whose opacity tracks the score; it repaints only on tier changes.\n- A one-time pill „Live pe ecranul mare ca {nick}”.\n- Exit = „Ține apăsat ca să ieși” with a progress ring.\n\nDone screen, as a 4-beat mini-Wrapped:\n1. LED cascade plus a 900 ms count-up.\n2. Tier stamp, or „Record nou”.\n3. Three stats.\n4. A share-card thumbnail, with „Distribuie” and „Încă o dată”.\n\nUse the same tier table everywhere."
+  },
+  {
+   "screen": "/stage projector (app/stage)",
+   "owner": "L2",
+   "concept": "The room's keynote.\n\nBase:\n- Flat #000820 with no lime haze.\n- One HeatGauge (the same 42 LEDs) at about 60vh as the only instrument.\n- The number is 34vh, coloured with scoreInk, captioned „Cel mai tare telefon acum”.\n- vh type scale: floor 3vh, secondary white/72 or brighter.\n\nStates and moments:\n- Empty room → attract layout immediately: QR at least 50vh on white, „Scanează și intră în pit”.\n- Leaderboard re-sorts once a second with a FLIP translateY (snappy).\n- A new #1 gets one lime scaleX wipe plus the banner „Record nou: {nick} · 94”.\n- Now-playing block: eyebrow „Acum cântă”, title 6vh, artist 3.6vh, crossfading on change.\n- Join ticker: „{nick} a intrat în pit”.\n- „Sala face mosh! · 74” as a 1.2 s lime wipe.\n\nRemove all loops (animate-pulse, QR pulse) and the '—' placeholder.\n\nOperator controls leave the projector: /stage?op on Victor's phone."
+  },
+  {
+   "screen": "/battle + CrewBattle (app/battle, components/CrewBattle.tsx)",
+   "owner": "L1",
+   "concept": "A keynote versus slide.\n\nLayout:\n- Two 28vw numerals, lime vs magenta, smoothed (lerp .3, redrawn twice a second).\n- The tug bar moves to the vertical middle, with a 4vh „VS” on an unclipped midline.\n- The fill uses scaleX.\n\nRounds (key R):\n1. „3 · 2 · 1 · Sari!” stamps (1.4 → 1, 300 ms).\n2. A 30 s round with a 0.6vh scaleX timer bar.\n3. „{crew} preia conducerea” toasts on lead changes.\n4. A full-bleed winner wipe in the winner's colour: „{crew} câștigă runda”, with the round's average counting up."
+  },
+  {
+   "screen": "/crew (app/crew, components/crew/*)",
+   "owner": "L1",
+   "concept": "One decision per screen.\n\n- BottomBar „Creează crew-ul”.\n- „Am un cod” reveals the code field in place.\n- The demo crew becomes a preview card: mini tracks, „{h}h {m}m cu {nickname}” and a „Date demo” chip.\n- Overlap tracks grow once (scaleX by start time, 40 ms stagger).\n- Shared sets become a soft magenta column with pink hairlines instead of toggle-like capsules.\n- The Blend-style hero counts up with a transform-only entrance, so it can never stick half-transparent.\n- Leaving is confirmed inline („Ieși și șterge-mi rândul” / „Rămân”)."
+  },
+  {
+   "screen": "/dashboard (app/dashboard, components/dashboard)",
+   "owner": "L2",
+   "concept": "Organizer keynote.\n\nDefault view:\n- Fluid projector type: hero at clamp(96px, 9vw, 176px).\n- One hero, shown as a base plus a live delta chip: „64.700” [Simulat] „+27 din sală” [Live].\n- A 2×2 hairline KPI grid in pitch order: story-uri → afișări → € → presale.\n- Simulat/Live chips on every simulated or live figure.\n- '—' instead of 0 when a value is unknown.\n- No false growth flash on load.\n- Motion: static dot, motion-safe guards.\n\nPrezintă mode (key P):\n- A 5-card Festival Wrapped using the story grammar:\n  1. „{N} de Wrapped-uri” count-up.\n  2. The reach equation building term by term.\n  3. Heatmap time-lapse with a playhead.\n  4. Top mosh #1 reveal.\n  5. The live „Au intrat în pit” counter.\n\nArtists tab: a 9:16 artist card with a chip rail, labelled Simulat."
+  },
+  {
+   "screen": "/email preview (app/email)",
+   "owner": "L2",
+   "concept": "Structure:\n- One night canvas and one card (#0B1B45, hairline, radius 24).\n- Headline: „Wrapped-ul tău / e gata.”, with lime on „e gata.”\n- One lime primary: „Vezi-ți Wrapped-ul”.\n\nCuriosity gap:\n- One stat: „Ai prins 14 seturi.”\n- Two locked tiles: „Ultima ta poză: ??:??” and „Tipul tău de festivalier: ???”.\n- An „Exemplu” chip.\n- Presale as a quiet row.\n\n375 px fixes:\n- Stats in one column below 400 px.\n- whitespace-nowrap on pills.\n- NBSP inside the festival name."
+  },
+  {
+   "screen": "Open Graph image (lib/ogImage.tsx)",
+   "owner": "L2",
+   "concept": "The same brand as the app:\n- A subset Archivo extra-condensed black instance (wdth 62).\n- „WRAPPED-UL TĂU / E GATA.” at 150 px, line-height .86, no shadow, lime on line 2.\n- The AftrLogo SVG paths instead of typed text.\n- Exact Horizon geometry: sun, clipped stripes, 1 px pink horizon at 50%, reflections.\n- No flat band.\n- Key content inside a centred 630 px safe square."
+  },
+  {
+   "screen": "Share PNGs (lib/share.ts)",
+   "owner": "L1",
+   "concept": "WYSIWYG request to L1:\n- Each PNG reproduces the card's final frame. Content stays within y 250–1580.\n- One footer line at y 1612: „Wrapped · {festival} · {host}/wrapped”, Inter 600 34, ink/70.\n- Use the loaded Archivo and Inter, not system-ui.\n- 38 px text floor.\n- AI tag directly under the AI text.\n- „Exemplu · date fictive” on demo cards.\n- QR only on the summary.\n- No outlined pills.\n- Default outro line: „Fii primul la presale-ul {nextEdition}.”\n- The moments PNG is opt-in and excluded from „Distribuie tot”.\n- Add a dispatch, (drawCard[slide.key] ?? drawSlide), so L2 can supply the drawers."
+  },
+  {
+   "screen": "New-card share drawers (new lib/storyCards.ts)",
+   "owner": "L2",
+   "concept": "Canvas drawers for minutes, top5, ontime, stage, firstlast, week, golden, clock and crowd, plus WYSIWYG mosh and persona cards.\n- They reuse each scene's exported LAYOUT constants.\n- StoryScreen calls them in idle time after buildStoryFiles.\n- Files are named wrapped-{key}.png and mapped by key, not by index."
+  },
+  {
+   "screen": "Tokens (app/globals.css, app/layout.tsx)",
+   "owner": "L1",
+   "concept": "Requested token changes:\n- --ease-snappy, --ease-smooth and --ease-hero as linear() curves, with a cubic-bezier fallback.\n- .btn: Inter 600, 17 px, sentence case, 54 px tall.\n- Secondary text white/72; meta floor white/50.\n- Radii 12/24/28/36 plus capsule.\n- .press: scale .97 over 100 ms on press, 430 ms snappy release.\n- .press-row: background highlight for rows.\n- .material: solid fallback when there are 4 cores or fewer.\n- Inter opsz axis in layout.tsx, and font-optical-sizing: none inside the Remotion composition."
+  }
+ ],
+ "perf_guardrails": [
+  "Animate only transform and opacity. Never animate width, height, left, top, box-shadow, text-shadow, filter, backdrop-filter, gradients or background-position. SVG moves through a CSS transform on a wrapper. stroke-dashoffset is used only for the quiz check, a single small element.",
+  "Zero loops. Delete every sin() or infinite animation: sun wobble, reflections, BobDot, Bob, Band glow, PresaleLine, the persona throb, and on /stage the animate-pulse and QR pulse. Every move plays once, and every card ends in at least 2 s of stillness.",
+  "Gradients are static layers: skies, dusk/dawn, aura, spots. Changes happen as opacity crossfades between pre-built layers. No filter: blur anywhere in the composition. Translucency only on app bottom bars, with a solid fallback when navigator.hardwareConcurrency is 4 or less.",
+  "Per-scene budget of 150 DOM nodes or fewer. Static layers (the 128-pill timetable SVG, LED track, badge grid, dial ticks, receipt) go in React.memo components that never call useCurrentFrame. Derived numbers are computed once in buildStoryExtras, never per frame, and nothing uses random() per frame.",
+  "Replace TransitionSeries with Series. Only one scene is mounted per frame (the act sun cue lives inside the opening scene), the timeline has no overlap math, and taps seek to the true start of each scene.",
+  "Keep the chrome off the React render loop. Write progress fills and chrome fades to refs from the frameupdate listener, and update React state only when the card index changes. Today setFrame re-renders the player and footer 30 times a second.",
+  "Large moving layers: at most 3 will-change layers per scene (sun, aura, scrub sky), set only while they move. Render scalable objects at their final size and animate up from scale below 1, so they are crisp at rest. Cap the sun-cue disc at Ø 480 scaled ×5 or less.",
+  "Keep the fonts-ready gate. Every counter uses fixed digit slots, so nothing shifts layout. Collage photos are 720 px JPEG or smaller, at most 6, and decoded with img.decode() before the moments scene starts.",
+  "Reduced motion keeps the same timeline. Each beat becomes a 200 ms opacity fade, numbers show their final value, the sun is static, and there is no flip, sweep, spot travel or sheen. The act sun cue becomes a 6 f crossfade.",
+  "Check every scene on /qa/story contact sheets at f0, f30, f60, f90 and the hold, in normal and reduced motion. Then run scripts/perf-story.mjs at 6× CPU on the Moto G Power profile (median 55 fps or better, no long task over 100 ms after load). Finish with one pass on a real mid-range Android over USB, and one on an iPhone in Safari with the toolbars visible, cropped to 320×568 and 360×640.",
+  "Share PNGs keep building in requestIdleCallback after card 1. The drawers in lib/storyCards.ts reuse each scene's layout constants instead of measuring the DOM.",
+  "Live screens: the heat layer on /stage and /mosh repaints only on tier changes, at most 7 times per climb. The leaderboard reorders with FLIP at most once a second. Never put backdrop-filter over changing content."
+ ],
+ "risks": [
+  "Scope. In about 13 h this means 9 new scenes, 10 rebuilt scenes, new chrome and a timeline refactor, alongside /stage, /dashboard and the handed-over screens. Mitigation: build the shared primitives first, then follow the P0→P3 build order. Each new card is one file fed by buildStoryExtras. Cut order if late: crowd → clock → ontime → firstlast → stage. Never cut the chrome, quiz, top5, mosh, persona or summary.",
+  "Ownership mismatch. The task list keeps the hub, /wrapped, /mosh, /crew, /battle, components/brand and globals.css at L1. app-wrapped/CLAUDE.md (16:20, acknowledged by L1 at 16:25) hands their visual layer to L2. The owner fields above follow the task list. Confirm who edits these files before starting.",
+  "Setlist titles are fan-entered and include profanity and at least one racial slur (Future's list, position 3). Before any title appears on screen (mosh song, echo card, /stage operator list), it must pass a data/title-blocklist.json filter. If a title is blocked, show only „În timpul setului {artist}”.",
+  "Honesty edges:\n- Minutes are a heuristic (15-min floor; the full slot for lineup-added sets), so they carry an „Estimat” meta.\n- The stage split is biased toward the main stage; this is disclosed and the card is gated at 90% or less.\n- Golden hour is a clock window, and the card prints that window.\n- Ontime uses only 'high' confidence slots and talks about the first photo, not arrival.\n- The day of the 155.000 figure is ambiguous (the organizers count days 0–4), so crowd stays off until a verified date is in data/.\n- The demo's pit numbers are fictitious, so they get a „Simulat” tag plus the „Demo · date fictive” chip.",
+  "Quiz spoilers. L1's sets sub („Pe {topArtist} l-ai pozat cel mai mult”), an AI sets caption or the sets PNG can each reveal the answer. Mitigation: the quiz stays before sets, the sets scene never shows that sub, and the share buttons are hidden while the quiz waits.",
+  "Timeline refactor. Moving from TransitionSeries to Series, adding expandStory gates and order, holds for quiz, persona and summary, and act-grouped bars all touch the progress bars, QUIZ_HOLD seeks and PNG mapping at once. Write Vitest tests for the ORDER array, gates, timeline starts, hold frames and key→file mapping before wiring the UI.",
+  "Share parity. New cards have no PNG until lib/storyCards.ts exists; until then they hide the share button and show the hold-to-screenshot hint. L1's share.ts still draws generic system-font cards and still uses „Presale-ul e deschis.”, and the requested fixes may not land before the freeze.",
+  "Holds may read as a frozen app. Mitigation: visible hints, persona auto-continues after 4 s, the quiz auto-reveals after 10 s, and the summary shows „Atinge ca să continui” after 3 s.",
+  "Platform:\n- iPhone has no Vibration API, so every haptic has a visual twin.\n- rotateY on SVG can flicker in iOS Safari: use two faces with backface-visibility hidden, and fall back to a scale-in.\n- linear() easing needs Safari 17.2+; keep the bezier fallback.\n- The full-bleed canvas paints about 40% more pixels, so re-measure performance.",
+  "Typography. Verify that Archivo ships tabular figures and the ș, ț, Ă, Â, Î glyphs at 900 / wdth 62–75; otherwise use fixed slots and adjust leading. Long names such as „Ski Mask the Slump God” need per-row auto-shrink.",
+  "PersonaBadge gradient ids come only from the persona id, so two copies of the same badge in one frame collide. Unmount the grid copy when the hero copy mounts, or add a uid prop in components/brand.",
+  "Naming and borrowing. „Wrapped” is Spotify's term and its trademark status is unverified. „Încă un lucru” is an homage to Apple. We borrow patterns, not marks, fonts or copy, and the share cards keep the AFTR mark and the festival lockup from data/."
+ ]
+}

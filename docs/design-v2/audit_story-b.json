@@ -1,0 +1,184 @@
+{
+ "surface": "Story scenes part B (Mosh, Wristband, Moments, Persona/Aura, Summary, Outro: components/story/remotion/scenes/*.tsx after the per-scene refactor) + story chrome (RemotionStory player, progress bars, tap layer, quiz overlay; StoryScreen footer) + PNG share-card consistency (lib/share.ts)",
+ "summary": "Part B has the right Spotify skeleton (colour-blocked full-bleed cards, giant kinetic numerals, an aura persona, a summary card), but it reads as a loud poster template, not an Apple-grade story. Every scene stacks 6–9 elements, enters with the same Rise/Pop overshoot and then sits still for 3+ s, decorated with clichés (offset shadows, halftone, rotating rays, a starburst, polaroids, outlined pills, a logo footer on every slide), and the transitions are a six-effect sampler. The demo captures show visible craft bugs: pushCut leaves the mosh scene zoomed 1.07× so it clips at the screen edges, the gauge has mismatched caps and a hard lime chunk, the outro sun collides with the recap pills under full-width stripes, and pink↔lime gradients turn to mud on persona and outro. The chrome boxes the story in navy bands with ~26% of the canvas dead (pillarboxed to a ~257px column on iPhone SE Safari); labels, including the legally required AI/simulat tags, render at ~6–10pt; and the footer grows a second row at the climax, so the whole canvas jumps. Most damaging for virality, the PNG people actually post is a generic system-font text card, not the scene they just saw. Fix these, then rebuild mosh, persona, summary and outro as 2–3-beat scenes with one hero and one signature move each, and this becomes a premium, Spotify-level Wrapped.",
+ "issues": [
+  {
+   "where": "components/story/remotion/WrappedComposition.tsx:60 (visible in docs/demo-assets/story-05.png)",
+   "problem": "Confirmed bug. TransitionSeries keeps the entering presentation mounted for the WHOLE sequence: linearTiming.getProgress clamps at 1, so prevProgress is never null. pushCut's default incomingEndScale is 1.07, so the entire Mosh scene plays 7% zoomed for all 6 s. In story-05 the footer row is 1.07× wider than in story-06 (x 10→1168 vs 47→1130). The title 'CEL MAI MARE MOSH AL TĂU' starts at the screen edge (x=0), and the festival pill is clipped on the right. On phones that already crop the 9:16 canvas, left-aligned text at PAD=72 falls off-screen. /qa/story renders scenes without their enter transition, so it hides this bug.",
+   "severity": "high",
+   "fix": "pushCut({ flashColor:'#FFFFFF', flashOpacity:0.2, outgoingScale:1.04, incomingStartScale:1.06, incomingEndScale:1 }) so the punch-in settles at identity. Rule for every presentation: its progress=1 state must be the identity, because it stays applied for the whole scene. Verify in the real story (not /qa/story): the mosh footer must line up pixel-for-pixel with the wristband footer."
+  },
+  {
+   "where": "components/story/remotion/scenes/Outro.tsx:15, 37–49, 60–73; scenes/shared.tsx:31–59 (story-09.png; /qa/story?slide=outro&frame=130)",
+   "problem": "The sun (top ≈ y1100) rises under the recap pill row (y1060–1130). The pills are outlined and transparent, so 'mosh 94' is white text on light-lime sun, at roughly 1.3:1 contrast and unreadable. The stripes are full-width rects (shared.tsx:49), so they read as dark scan-line glitches across the whole sky instead of cutting the sun as in the logo. The lime→pink sun gradient, interpolated in sRGB, goes khaki/grey in the middle. The reflection bars (lime at .55/.40/.25 on navy) come out olive and wobble forever. The bottom ~30% is flat navy plus one small lime line that appears only at 3 s, bounces (spring damping 8) and pulses forever (line 67). The recap pills repeat the summary card shown 6 s earlier. The 12px magenta offset shadow on the festival name looks like WordArt. This is the last image the jury sees.",
+   "severity": "high",
+   "fix": "Delete the recap (it's redundant), or move it to y≤940 as filled chips (white/12 + inset 0 0 0 1px white/14, Inter 600 36px). Clip the stripes to the sun disc (clipPath = the sun path), fill them with the sky colour at 100%, static, at 10/16/22px. Use an analogous sun gradient (pink→magenta) with OKLab-mixed stops. Lower the horizon to y1500, make the reflections static pink at 35/22/12%. The outro's one signature move: the sun rises slowly behind '2027' (translateY, ENTER spring). Remove the text-shadow. Replace PresaleLine with a static line just above the footer, 'Fii primul la presale-ul 2027.' (Inter 600 46px, white/80), with no bounce and no pulse, pointing at a lime 'Presale 2027' CTA."
+  },
+  {
+   "where": "lib/share.ts:49–169 (drawSlide/drawFooter; L1-owned) vs all part-B scenes",
+   "problem": "Every card except the summary is shared through one generic template: system-ui type, title + 'big' + 'sub', a 2-stop flat gradient (flat colour on solid themes), and no gauge, aura, badge or sunset. Mosh shares as a 170px '94' in system font on flat navy. Persona shares as '🌀 Mosh Pit Menace' as plain text on flat pink. Friends on Instagram see something far weaker than the in-app scene, the reverse of Spotify, where the share image IS the card. The 200px white QR in the corner of a phone story adds little (nobody scans their own screen) and wrecks the composition.",
+   "severity": "high",
+   "fix": "WYSIWYG cards. L2 adds an L2-owned lib/storyCards.ts with canvas drawers for mosh (LED/arc gauge + number + song), persona (aura from OKLab stops + PersonaBadge SVG drawn via new Image('data:image/svg+xml,…') + name + line + AI tag) and outro (clipped sunset). They reuse the scene tokens: the same Archivo/Inter via the CSS font vars (not system-ui), the same PAD and sizes, no emoji. Ask L1 for a one-line dispatch in buildStoryFiles: (drawCard[slide.key] ?? drawSlide)(…). On per-slide cards, use a single bottom line 'Wrapped · {festival} · Fă-ți și tu Wrapped-ul: {host}/wrapped' (Inter 600 34px, ink/70). Keep the QR only on the summary card."
+  },
+  {
+   "where": "components/story/RemotionStory.tsx:128–160; primitives.tsx:162–180; every scene's At y={270} (story-06/07.png)",
+   "problem": "The story is boxed, not immersive. Progress bars sit on a navy strip, buttons on a navy band, and the 9:16 player is height-fitted. With Safari's toolbars, iPhone SE (≈375×553 visible) gets a ~457px-tall player, i.e. a ~257px-wide column with ~59px navy bars beside a lime slide, and only ~228px wide on summary/outro (two footer rows). In the 390×844 capture it crops ~4% per side, leaving text ~13 CSS px from the edge, and ~6 px on 20:9 phones with hidden bars. Inside the canvas, titles start at y270 and the brand footer ends at ~y1684, so 26% of every slide is reserved for Instagram safe areas, yet the in-app player never goes to Instagram (the PNGs are drawn separately). Content ends up filling ~60% of the screen.",
+   "severity": "high",
+   "fix": "Full-bleed like Spotify/IG. Paint the container with the current scene's colours (slideTheme(key): top stop behind the bars, bottom stop behind the footer) so pillarbox/letterbox areas become invisible. Overlay the bars and an SVG close on a top scrim (linear-gradient(rgb(0 0 0/.22), transparent), 88px), and overlay the footer on a bottom scrim. In scenes, start content at y≈150, remove the in-scene footer (or keep one static 34px brand line at y≈1790), and pass the real crop as extras.safeX (computed from the container aspect) so left-aligned text always keeps ≥ 20 CSS px."
+  },
+  {
+   "where": "primitives.tsx:169 (AI tag 22px); scenes/Mosh.tsx:89 (26px); Wristband.tsx:53 (28px); Moments.tsx:46, 57 (30/24px); Persona.tsx:158 (24px); Summary.tsx:12 (32px)",
+   "problem": "In Safari the player is ~560–690 CSS px tall for 1920 comp px (factor ~0.29–0.36). 22–28px labels therefore render at ~6.5–10pt, below Apple's 11pt floor. That includes the regulation-critical 'Text generat cu AI' (≈7pt) and 'simulate în demo' (≈9pt). On iPhone SE the factor drops to ~0.21–0.24, so 22–32px text becomes 5–8pt. The jury reads these on their own phones. The AI tag also lives in the footer on Mosh, Outro and Moments, not next to the AI text.",
+   "severity": "high",
+   "fix": "Comp-px floors: legal tags ≥ 36px via one shared Tag component (h 64, radius 32, fill ink/10, Inter 700 36px at ink/80, 28px spark; variants 'Text generat cu AI' and 'Simulat') placed directly under the text it qualifies. Labels/meta ≥ 36px Inter 600 sentence case at ink/60. Sentences 46–56px Inter 600, −0.015em. Combined with full-bleed, real sizes land at ≥ 11–12pt."
+  },
+  {
+   "where": "components/story/remotion/scenes/Mosh.tsx:17–113 (story-05.png; /qa/story?slide=mosh&frame=49 and frame=60)",
+   "problem": "Eight stacked layers (title, gauge, 500px number, 'din 100', three stats, song pill, meta, footer). The song is the Moshpit Meter's differentiator, yet it's a white chip near the bottom with '(estimat)' in brackets and a straight closing quote ('„Breathe\"', lib/slides.ts:139). Gauge craft: a round-cap track under butt-cut lit segments leaves flat diagonal cuts at both ends; the hard pink→lime jump at 90% reads as a glitch; faint seams show between the 90 segments; 90 paths are re-rendered every frame. The impact is generic. Random per-frame jitter up to ±43px shakes the whole layer, title included. The 0.55 white flash turns the navy screen into a flat grey veil at frame 49 (it looks disabled, not explosive), ~1.3 s after pushCut's own white flash. Three rings animate left/top/width/height with 10px borders, and at frame 60 they cut through the title and stats. A 40→160px text-shadow blur on 500px glyphs looks arcade-neon and is heavy to paint.",
+   "severity": "high",
+   "fix": "Three beats, ~6.5 s. (1) 0–1.6 s: 'Cel mai tare ai sărit la' (Inter 600 56px, white/70), then the song title as hero (Archivo 900 wdth 75, 150px, max 2 lines, text-wrap balance, „…”) with 'Yeat · piesă estimată' (Inter 600 40px, white/60). (2) 1.6–3.5 s: the title shrinks into an eyebrow (transform only). A 24-segment LED meter (9° arcs, 2.25° gaps, round caps, unlit white/10, lit by HEAT position, top 2 segments lime) lights on an accelerating stagger; keep the needle overshoot. KineticNumber lands with one HERO kick (scale 1→1.06→1). One ring: a fixed 1000px div, scale .4→1.6, opacity .5→0, 18 frames, finished before beat 3. No full-screen flash; a static lime radial disc behind the number fades 0→.35 instead. (3) 3.5–6.5 s: stats row (Archivo 88 / Inter 36 at white/60) + 'vârf 4,8 g · 01:22'. No pill containers. Ask L1 (slides.ts:139) for the closing ” (U+201D) and to move 'estimat' into the meta line."
+  },
+  {
+   "where": "components/story/remotion/scenes/Mosh.tsx:22, 68–72, 80–99 (no-peak path; docs/demo-pack.md 'Night Shift' scenario on phone A)",
+   "problem": "With no saved peak, which is the live-pitch path for the Night Shift demo, the gauge shows a FAKE reading: 4–14 segments wobbling forever (10 + 6·sin(frame/8)). It reads as a measurement, breaks the 'missing data → the element doesn't appear' rule, and loops. On top, a 150px 'INTRĂ ÎN MOSH MODE' (≈3 lines at 936px) sits inside the ring, and the ~64-char sub starting in lowercase ('la următorul festival…') becomes a 2-line stadium pill. This is probably the weakest screen the jury will see.",
+   "severity": "high",
+   "fix": "A real empty state. Show only the unlit track (white/10, dashed) with a centred '?' (Archivo 900 300px, white/25), the title 'Încă n-ai un vârf măsurat.' (Inter 600 56px) and one line 'Intră în Mosh Mode la următorul concert și aflăm la ce piesă ai sărit cel mai tare.' (Inter 600 46px, white/70). No pill, no loop. Optional: a one-time phone-shake icon (rotate ±8° twice, then still)."
+  },
+  {
+   "where": "components/story/remotion/scenes/Persona.tsx:26–168; lib/aura.ts:5, 50–53 (story-07.png; /qa/story?slide=persona&frame=205)",
+   "problem": "One beat stacks the aura, a halftone (a moving 28px dot grid that shimmers/moirés at ~0.35 scale), 18 rotating white rays, a 620px lime starburst that both flips and bobs, the per-letter name, a full-opacity white flash and the iris transition: 5 layers and 6 simultaneous motions. That's the comic 'achievement unlocked' template, the opposite of Apple restraint. The aura puts complementary pink/magenta next to lime, interpolated in sRGB, and the result is a khaki/taupe band mid-screen that the 28%-white rays turn milky. Rays, Halftone and Bob loop for the full 5.6 s (design-direction.md forbids looping background animation), and the suspense throb (line 32) ignores reduced motion. 'EȘTI:' with a colon reads like a form-field label.",
+   "severity": "high",
+   "fix": "Delete Rays, Halftone, Bob and Flash. Suspense (42 frames): still type on night, 'După 287 de poze și 14 seturi, ești…' (real numbers from extras) in Inter 600 60px, with a slow push-in (scale 1→1.05, Easing.in(cubic)) instead of the throb. Reveal: the aura blooms once (scale .7→1 + opacity, ENTER spring); the badge at 300px enters with ENTER; the name (Archivo 900 190px, max 2 lines) is the only HERO; the line is Inter 600 48px at 80% ink, with the AI tag right under it. Aura: analogous palettes per persona (menace lime→mist→white, night plum→magenta→pink, sunset pink→mist), with stops computed in OKLab in lib/aura.ts so the DOM and the canvas card match and never go muddy."
+  },
+  {
+   "where": "components/story/remotion/primitives.tsx:31–117 (Rise/Pop/Drop/Flip) as used by every part-B scene",
+   "problem": "The choreography is the same three moves everywhere: title Rise at frame 0 at y270, hero Pop (scale 1.6→1 with a damping-10 overshoot), sub-lines Rise. Everything has landed by ~2.5 s, followed by 3–4 s with nothing but a 4% background zoom. There are no exits, no beats and no in-scene transformations. About 10 different easings are in use (springs with damping 8/10/11/12/14, back(2), cubic, three béziers) despite the single-easing rule in design-direction.md, and nearly every element overshoots, which reads as 'boing' rather than Apple. That is the 'boring' the team is complaining about: plenty of motion, zero surprise.",
+   "severity": "high",
+   "fix": "Four motion tokens in primitives.tsx and nothing else. ENTER: spring {damping:200, mass:.6}, ~14 frames, translateY 40→0 + opacity, no overshoot. HERO: spring {damping:14, mass:.8}, one element per scene, ≤6% overshoot. EXIT: Easing.in(cubic), 6 frames, translateY 0→−24 + opacity→0. STAGGER: 2 frames. Rebuild each scene as 2–3 beats (setup → reveal → kicker) where the previous beat exits or transforms (e.g. the setup line shrinks into an eyebrow). Snap beats to a 15-frame grid (120 BPM). Give every scene ONE signature move nobody else uses: mosh LED fill, wristband receipt print, persona aura bloom, summary card sheen, outro sunrise."
+  },
+  {
+   "where": "components/wrapped/StoryScreen.tsx:119–163; components/story/RemotionStory.tsx:210–212 (compare story-08/09 with 05/06)",
+   "problem": "isLastStoryIndex() is true for both summary and outro, so a second row (Presale / Trimite-l gașcii) appears exactly at the climax. The height-fitted canvas shrinks ~7%, and the whole story visibly jumps (footer x 47→85px in the captures). The 'Salvat…' note and the in-app-browser banner are also in-flow, so every toast rescales the story again.",
+   "severity": "med",
+   "fix": "A fixed 52px single-row footer, overlaid rather than in-flow. Notes become a toast: absolute, 76px above the footer, .material background, 160ms fade, auto-hide after 2.5 s. Secondary actions become 52×52 circular icon buttons, so the row never changes height."
+  },
+  {
+   "where": "components/wrapped/StoryScreen.tsx:130–160",
+   "problem": "The last screens show five buttons. Presale, the organizer's KPI (story-09 is documented as 'un singur buton lime'), is a 44px quiet pill with the same weight as 'Trimite-l gașcii'. The lime primary is 'Distribuie tot', which hands ~10 PNGs to navigator.share; Instagram Stories accepts one image, so the main share likely never reaches Stories. Meanwhile 'Salvează' saves just one card. ✕ is a text glyph at bottom-right next to Salvează: one mis-tap throws the jury out of the story, and the convention is top-right.",
+   "severity": "med",
+   "fix": "A contextual single primary. Quiz: no actions. Normal slides: 'Distribuie'. Summary: 'Distribuie cardul' (only wrapped-rezumat.png). Outro: lime 'Presale 2027 →'. Secondaries become icon buttons with aria-labels (download = Salvează, paper plane = Trimite-l gașcii). 'Salvează tot' becomes a text link on the outro. ✕ becomes a 44×44 SVG in the top bar."
+  },
+  {
+   "where": "components/story/remotion/WrappedComposition.tsx:56–66",
+   "problem": "Six different transitions across the six part-B slides (pushCut, slide from-left, flip, iris, slide from-bottom, clockWipe) make a PowerPoint sampler, not a language. flip, iris and clockWipe run on linear timing, so they move at constant speed and feel mechanical. Wristband enters from the LEFT on a forward tap, which reads as going back. The flip shows a navy frame when both cards are edge-on.",
+   "severity": "med",
+   "fix": "One grammar. Forward = slide from-right with springTiming {damping:200} (~14 frames), or an 8-frame crossfade with the choreography inside the scene. At most two signature transitions, both eased with Easing.inOut(Easing.cubic): persona (aura bloom or iris) and outro (clockWipe = 'time passes'). Drop flip; wristband enters from-right."
+  },
+  {
+   "where": "components/story/remotion/scenes/Wristband.tsx:9–103 (story-06.png)",
+   "problem": "Two identical 560px navy '4's side by side read as '44' and give no hierarchy. With real values (e.g. 12 reîncărcări), two 2-digit numbers at 560px (~470px each) overflow 936px and collide. The band is a ribbon of six repeated logo marks with a lime chip cut off at the left edge (left:-120), plus a 30px flat drop shadow and a box-shadow glow re-painted every frame via sin(). Honesty rests on one 28px footnote ('simulate în demo'). And a lime full-bleed spends the brand's rare accent.",
+   "severity": "med",
+   "fix": "'Bonul tău de festival': night background, a white 760px receipt with a zigzag bottom edge that prints down in 4 stepped translateY ticks. Rows with dotted leaders and tabular numerals: 'Intrări …… 4', 'Reîncărcări …… 4', 'Cel mai mult: mâncare'; values in Archivo 120px. The last beat (the scene's HERO) is a magenta-outline 'SIMULAT' stamp landing at −8°. No band, glow or offset shadow."
+  },
+  {
+   "where": "components/story/remotion/scenes/Summary.tsx:8–66; lib/slides.ts:66 (story-08.png)",
+   "problem": "'🌀 MOSH PIT MENACE' puts a blue Apple emoji next to Archivo: the only blue on the card, a different glyph on Android, and it looks cheap. Five stats leave 'MOSH 94' orphaned in row 3, and lime goes arbitrarily to k===0. The uppercase tracked labels contradict globals.css .label ('fără majuscule cu tracking: arată a șablon'). The magenta AFTR mark disappears on the pink bottom. The card auto-advances after 6 s, so the most screenshot-worthy screen vanishes. The PNG (drawSummary) uses PAD 96, system-ui labels and ctx.fontStretch 'extra-condensed' (verify on Safari), while the scene uses PAD 72, Inter and wdth 75: not the same card.",
+   "severity": "med",
+   "fix": "Strip the emoji (same regex as PersonaReveal) and show PersonaBadge at 112px. Use 2×2 stats (Seturi, La concerte, Ultima poză, Mosh), with 'Zile' as meta under the title. Labels: Inter 600 36px sentence case at white/60. Frame it as a card (inset 48, radius 56, night800 + inset 0 0 0 1px white/9) on the aura, with a one-time sheen (a 30° white/16% band crossing once in 0.9 s). Hold on the last frame until tap, like QUIZ_HOLD. Export SUMMARY_LAYOUT tokens from an L2 file used by both the scene and drawSummary."
+  },
+  {
+   "where": "components/story/remotion/scenes/Moments.tsx:10–62; lib/share.ts:76–111",
+   "problem": "Polaroids dropping with a 25° spin, plus a lime sticker with a magenta offset shadow, is a scrapbook cliché. Photo 5 ends at ~y1600, and the sticker (y1380–1600) collides with the footer AI tag (y1560) and the footer (y1628). The AI tag sits in the footer ~1000px below the AI caption (y566), while Art. 9.2 wants it at the text. The share PNG draws up to 6 gallery photos, so other people's faces can be posted publicly (Art. 10.2). The scene isn't in the demo captures, so it's visually untested.",
+   "severity": "med",
+   "fix": "'Ziua ta în 5 cadre': each photo full-bleed for 18 frames with a Ken Burns move (scale 1→1.06, transform only), the time code bottom-left in Archivo 96px on a bottom scrim, hard cuts on the beat. The last beat collapses into a 2×3 contact grid (radius 28, gap 12) with the caption and the AI tag directly beneath. The moments PNG becomes opt-in or uses on-device face blur, and is excluded from 'Distribuie tot' by default."
+  },
+  {
+   "where": "components/story/remotion/scenes/Persona.tsx:140–161",
+   "problem": "A 3-word name ('Mosh Pit Menace' → 3 lines of ~148px from y1060) ends at ~y1505, and the 42px line ends at ~y1580–1629. With AI on (the live path), the AI chip lands at ~y1651–1703, inside the footer row (y1628–1684). The /qa/story frame-205 render already shows the line touching the footer.",
+   "severity": "med",
+   "fix": "Cap the name at 2 lines (balance; join the two shortest words) and use 170px for names over 12 characters. With a 300px badge, start the block at ~y900, and anchor the text column to the bottom (flex-end at y1640 once the in-scene footer is gone)."
+  },
+  {
+   "where": "primitives.tsx:187 (Bg); scenes/shared.tsx:33–34, 54 (Sunset); Wristband.tsx:73, 84 (Band); Persona.tsx:32 (suspense); Outro.tsx:67 (PresaleLine)",
+   "problem": "These run regardless of prefers-reduced-motion: the background zoom on every scene, the sun rise plus stripe/reflection wobble, the band slide plus glow pulse, the suspense throb, and the presale spring bounce plus endless pulse. Zoom and pulsing are exactly what Reduce Motion users opt out of.",
+   "severity": "med",
+   "fix": "Gate all of them with useReducedMotion(): render the final state with the 200ms ReducedFade. Delete the infinite sin() pulses outright (design-direction.md: 'Fără animații de fundal în buclă'). Drop Bg's zoom entirely: it's invisible on the solid scenes but still costs a full-screen layer."
+  },
+  {
+   "where": "scenes/Mosh.tsx:46, 64; Wristband.tsx:84; scenes/shared.tsx:34, 54; RemotionStory.tsx:66–73, 133",
+   "problem": "Several animations violate the transform/opacity rule. The rings animate left/top/width/height of boxes up to 1500px with 10px borders. A box-shadow blur and a text-shadow blur (40→160px on 500px glyphs) are re-painted every frame. Sunset changes SVG rect attributes every frame, re-rastering a full 1080×1920 SVG. The progress fills animate width, and setFrame re-renders RemotionStory and the footer 30×/s. The 6× CPU-throttle test in docs/perf doesn't throttle raster/GPU, so this cost is under-measured for real mid Androids.",
+   "severity": "med",
+   "fix": "Rings: a fixed-size div animated with scale + opacity. Glows: a static radial-gradient disc whose opacity animates. Sunset: static after the rise (translate the group only). Progress: write style.transform = scaleX(p) (transform-origin left) on refs inside the frameupdate listener, with no React state per frame. Re-run scripts/perf-story.mjs and profile on a real Android over USB."
+  },
+  {
+   "where": "scenes/Outro.tsx:22; Moments.tsx:55; Wristband.tsx:81; Outro.tsx:42; primitives.tsx:162–180 (Footer)",
+   "problem": "Hard offset shadows (12px magenta text-shadow, 8px magenta sticker shadow, 30px band shadow) and 2–3px outlined pills (recap, festival pill, AI chip) are 2019 neo-brutalist tropes; design-direction.md asks for 1px inset hairlines. The brand footer (AFTR logo + outlined festival pill) fades in again on every slide (useIn(12)), so the least important element animates every 5 s. Two brands also compete on what should be the festival's 'official' Wrapped.",
+   "severity": "med",
+   "fix": "No offset shadows anywhere. Chips: fill ink/10 + inset 0 0 0 1px ink/14. Brand: one static line 'Wrapped · {festival}' (Inter 600 34px, ink/60) in a fixed corner of every scene, with no entrance animation. That's good for screenshot virality, like Spotify's corner logo. The AFTR mark appears only on share PNGs and the hub."
+  },
+  {
+   "where": "All part-B scenes: display() for every title/label (Mosh.tsx:38, Wristband.tsx:22/36, Moments.tsx:25, Persona.tsx:130/142, Outro.tsx:18/22, Summary.tsx:12/27/39) + .btn uppercase in app/globals.css",
+   "problem": "Every title, label, name, number and button is uppercase: Archivo 900 condensed or Inter 800 tracked. With no weight or case contrast, every screen shouts at the same volume, and the hierarchy depends on size alone (104→560px). Apple premium, and Spotify's recent Wrapped, pair one heavy display moment with calm sentence-case text. Here even setup lines ('CEL MAI MARE MOSH AL TĂU', 'BRĂȚARA TA', 'NE VEDEM LA') compete with the hero.",
+   "severity": "med",
+   "fix": "Two voices. Display (Archivo 900, uppercase) only for the hero numeral or hero name, one per beat. Everything else in Inter, sentence case: setup 600 56px/1.15 −0.015em at ink/80; body 600 46px/1.25 at ink/72; labels 600 36px at ink/60; tabular-nums for times. For the Apple read, buttons in 17px semibold sentence case ('Distribuie', 'Presale 2027'). Keep uppercase only if matching the BP site matters more."
+  },
+  {
+   "where": "lib/slideTheme.ts:40, 48; scenes/Mosh.tsx:55, 64; Moments.tsx:55; Outro.tsx:33, 70; Summary.tsx:21, 39, 53",
+   "problem": "brand.ts defines lime as 'accent rar: presale, PEAK, badge-uri', but part B uses it on the gauge, the 94, the sticker, the starburst, the summary eyebrow and numbers, '2027.', the sun, the presale line and the button, and as a full-bleed background (wristband). By the outro, lime no longer signals 'act here', which is exactly what the presale CTA needs.",
+   "severity": "med",
+   "fix": "Lime only for the mosh peak, the presale CTA and the primary button. Wristband background → night or mist. Summary numerals → white, with #1 in pink. '2027' in white or pink. No lime-next-to-pink in auras."
+  },
+  {
+   "where": "lib/slides.ts:139, 189 (L1); scenes/Mosh.tsx:38; Persona.tsx:130; Wristband.tsx:53",
+   "problem": "'„Breathe\"' has a straight closing quote. '(estimat)' sits inside the hero sentence. 'CEL MAI MARE MOSH AL TĂU' is a label, not a hook. 'EȘTI:' reads like a form field. 'Presale-ul e deschis.' asserts a fact that BP's CEO can contradict on stage. 'simulate în demo' is clumsy.",
+   "severity": "low",
+   "fix": "„Breathe” (U+201E…U+201D), with 'piesă estimată după program' as meta. Mosh setup: 'Cel mai tare ai sărit la'. Persona: 'Și tu ești…' (or the data-backed 'După 287 de poze și 14 seturi, ești…'). Outro: 'Fii primul la presale-ul 2027.' (true whatever the presale state). Tag: 'Simulat'. L1 owns slides.ts, so request those two lines."
+  },
+  {
+   "where": "components/story/RemotionStory.tsx:130–136, 185–208",
+   "problem": "The 4px bars sit on their own strip, with no pause affordance. Holding pauses playback but keeps every bar and button on screen, so the most common organic share path, a screenshot, always captures the chrome.",
+   "severity": "low",
+   "fix": "3px bars, rounded-full, gap 4, track white/30, fill white, overlaid on the scrim. On hold > 200ms, fade the bars and footer out (opacity 0, 160ms ease) and back in on release, as Instagram and Spotify do, so screenshots come out clean."
+  },
+  {
+   "where": "components/story/RemotionStory.tsx:162–183; StoryScreen footer while quizOpen",
+   "problem": "The transparent answer buttons give no touch-down feedback: the card reacts only after the seek. rounded-[3%] produces an elliptical focus ring that doesn't match the 48px cards. autoFocus on option A after an ArrowRight shows a magenta ring that looks like a pre-selected answer on the jury laptop. The footer 'Distribuie' stays live during the quiz and shares the sets PNG, which reveals the answer.",
+   "severity": "low",
+   "fix": "Add active:bg-[#001030]/12 with border-radius `${48/936*100}% / ${48/170*100}%`. Focus a role='radiogroup' wrapper instead of option A. Hide or disable the footer actions while quizOpen."
+  },
+  {
+   "where": "components/story/remotion/primitives.tsx:220 (KineticNumber)",
+   "problem": "aria-label on a plain span is ignored by VoiceOver/TalkBack, and the digit columns are aria-hidden, so every big number is silent to screen readers.",
+   "severity": "low",
+   "fix": "Add a visually-hidden span containing the text (or role='img' on the wrapper with that aria-label)."
+  }
+ ],
+ "strengths": [
+  "KineticNumber (primitives.tsx:211–245) is the most premium motion in the story: masked per-digit roulette, one easing, 120ms stagger, reduced-motion aware. Make it the house style for every number, including the summary.",
+  "Spotify-style colour blocking through slideTheme: one flat token colour per scene, shared with the canvas. Keep the system; it just needs lime discipline.",
+  "Data honesty is built into the components: moshMoreRows shows only measured values, summaryOf omits missing stats, the wristband is marked as simulated, and the persona AI tag sits inline under the AI line. That's rare in hackathon builds and exactly what the regulations reward.",
+  "The aura concept (lib/aura.ts) is deterministic from persona + last-shot hour, uses no blur and is cheap: the seed of a Spotify 'Audio Aura' moment.",
+  "The quiz uses real buttons over the scene (keyboard and screen reader), and the player holds at QUIZ_HOLD until a tap. That's the right Spotify-style participation beat, done accessibly.",
+  "Solid motion plumbing: the useSyncExternalStore reduced-motion hook, ReducedFade, transitions that fall back to a fade, and the fonts-ready gate before autoplay (no first-frame jump).",
+  "Share engineering is robust: PNGs are built in idle time after the first slide, navigator.share is called synchronously (Safari gesture), saveToPhotos has an iOS path, and there's an in-app-browser fallback.",
+  "The mosh 'hit' concept (the needle overshoots past the score, then impact) is the right dramatic instinct for the flagship feature; it just needs craft.",
+  "The AFTR sunset motif bookending intro and outro is real brand storytelling.",
+  "The footer follows the design doc: a single lime primary with quiet secondaries, 52px targets and .press feedback."
+ ],
+ "opportunities": [
+  "A WYSIWYG 'card in hand' finale. The summary becomes a physical card (inset 48, radius 56) that the persona badge flies into from the previous slide (a 12-frame transform for a shared-element feel). It gets a one-time specular sheen and holds until tap; tapping flips it (rotateY, transform-only) to a back side with the invite: QR plus 'Fă-ți și tu Wrapped-ul'. That front/back PNG pair is the viral asset.",
+  "A 'Now Playing' mosh reveal. Open on 'Cel mai tare ai sărit la' and the song title on a lock-screen-style media card (generative aura art instead of cover art, plus a 5-bar equalizer that runs 2 s and stops). Then the LED VU meter fills and the number lands with one kick. On Android, add a haptic at the hit with navigator.vibrate([12,40,24]) (silently skipped on iOS). This makes the product's differentiator, the song, the hero.",
+  "Aura as identity (Spotify's 2021 Audio Aura was its most-shared card). The OKLab aura blooms from the hour of your last photo on a faint 24h dial, the name lands, then 'De ce:' chips show two real facts ('ultima poză la 04:12', 'mosh 94'). The same aura becomes the background of the summary card and of every share PNG, giving each person one visual identity.",
+  "'Bonul tău de festival' for the wristband: a receipt that prints in stepped ticks, with a 'SIMULAT' stamp landing last. It turns the compliance label into the punchline and fits the cashless story the organizers sell.",
+  "A beat grid and optional soundtrack. Snap every beat to 15 frames (120 BPM) and cut scenes on bar lines. If the organizers approve a Global Records track (still an open question in CLAUDE.md), add a muted-by-default sound toggle in the top bar and the story instantly feels like Spotify Wrapped. Without audio, the rhythm still reads.",
+  "Hold-to-hide chrome plus a static corner brand line on every scene ('Wrapped · {festival}', 34px). Screenshots are how most stories spread, and today they capture the buttons.",
+  "New part, 'Topul tău: 5 seturi': a Spotify Top Songs countdown #5→#1 built from the minutes per artist already computed in summaryOf. Rows slide in on beats, and #1 gets a full-screen reveal with its minutes ('2h 40m') in KineticNumber. Since artist photos are off-limits, use stage-coloured tiles with set times.",
+  "New part, 'Ziua ta pe ceas': a 24h radial dial (Activity-ring style) where an arc sweeps from the first to the last photo and photo ticks pop on: 'Prima poză: 14:32 · Ultima: 04:12'. Needs L1 to add an hour histogram to WrappedStats (add-only).",
+  "New part, 'Scena ta': minutes per stage as a split bar that fills like a meter, e.g. 'Ai stat 2h 40m la scena principală'. Stage names come from data/, so nothing is hard-coded.",
+  "New part, 'Ora de aur' (goldenHourCount): the AFTR sun sets below the horizon while the count rolls, with the copy 'N poze la apus.' Shown only when N > 0.",
+  "New parts from sets[].firstAt/lastAt: 'Primul set' as a nostalgic opener ('Totul a început la {ora}, cu {artist}.') and 'Maratonul tău' ('3 seturi la rând, fără pauză.', the longest chain of sets with gaps under 20 minutes).",
+  "New part, 'Din tot programul': a ring 'Ai prins 14 din cele 136 de seturi', where 136 comes from the timetable in data/. A real ratio, not an invented number.",
+  "A second interactive beat: quiz #2 'La ce oră ai făcut ultima poză?' (answer from latestShot, two plausible distractors), reusing quizFlow and the real-button overlay to give the story a Spotify-style participation moment halfway through.",
+  "A business hook for the jury: 'Lineup-ul tău de vis pentru 2027'. The user taps up to 3 artists from a data/ list; that feeds /dashboard as a demand signal and leads straight into the lime 'Presale 2027' CTA. It's user input, so there are no invented numbers."
+ ]
+}

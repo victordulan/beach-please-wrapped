@@ -1,0 +1,246 @@
+{
+ "patterns": [
+  {
+   "name": "Escalating story arc with a share finale",
+   "what": "Spotify orders Wrapped from warm-up totals, to ranked lists, to a ranked climax, to identity, and ends on sharing and a social layer. Spotify's 2025 newsroom presents 17 stories, several shown only to some users: Minutes, Top Songs, Top Artists, Top Genres, artist clip, Top Podcasts, Listening Age, Top Song Quiz, Top Albums, audiobook and podcaster clips, Top Artist Sprint, Fan Leaderboard, Clubs, Listening Archive, Wrapped Party. 2026 opens with Intro Track and closes with trading cards and Audio Twin.",
+   "why_engaging": "Rising stakes keep people tapping. The most personal reveal (identity) comes late. By the peak-end rule, people remember the peak plus the final shareable card. Spotify reports 200M engaged users and more than 500M shares in the first 24 h of the 2025 edition.",
+   "our_version": "Turn the current 10 cards (about 60 s) into 14–16 cards: about 90 s of autoplay plus interactive holds. Order: 0 „Rupe biletul ca să începi.” → 1 „5 zile. 287 poze.” → 2 Minute la concerte → 3 Totul a început aici → 4 Quiz → 5 Top 5 seturi → 6 Artistul tău (cât din set ai prins) → 7 Cursa scenelor → 8 Ceasul tău de festival → 9 Cea mai lungă zi → 10 Mosh (ține apăsat) → 11 Momentele tale → 12 Pachetul de cartonașe → 13 Tipul tău de festivalier → 14 Premiile gașcii (only with a crew) → 15 Rezumatul → 16 Ne vedem în {nextEdition}. Order and insertion go in lib/quizFlow.ts: extend expandWithQuiz into expandStory, which we own. Derived data goes in lib/storyExtras.ts as pure functions with Vitest tests. New scenes go in components/story/remotion/scenes/*, registered in SCENES/ENTER in WrappedComposition.tsx and in slideTheme. Reordering the existing cards alone is easy.",
+   "feasibility": "medium",
+   "data_needed": "Existing SlideData and StoryExtras. Each new card's needs are in its own pattern. Cards inserted by expandStory have no PNG in lib/share.ts (L1); see sharing."
+  },
+  {
+   "name": "Cards gated by data thresholds",
+   "what": "Spotify shows a story only when the data clears a threshold. Top Songs needs 30 streamed tracks, Fan Leaderboard appears only for top listeners, and Listening Archive needs more than 20 days of significant listening. Strava 2026 chooses from up to 14 possible cards per person.",
+   "why_engaging": "Every card feels earned and true, with no awkward zeros. Friends get different decks, which makes comparing more fun.",
+   "our_version": "Each card gets a `when` rule in expandStory:\n- Top 5 needs at least 3 sets.\n- Artistul tău needs a known slot length for set #1.\n- Cursa scenelor needs at least 2 stages.\n- Ceasul tău needs at least 20 dated shots.\n- Drumul tău needs at least 3 stage changes.\n- Premiile gașcii appears only with a crew.\n- Pachetul needs at least 1 unlocked card.\n\nThis applies our existing rule („lipsește un câmp → rândul nu apare”) to whole cards. The lineup-only path (0 poze) drops the photo cards automatically. Write one test per rule.",
+   "feasibility": "easy",
+   "data_needed": "Nothing new; the rules read WrappedStats and StoryExtras."
+  },
+  {
+   "name": "Big-number opener (minutes)",
+   "what": "Spotify opens with Minutes Listened as one huge number. The others open with a total too: Apple Replay (minutes), YouTube Music 2025 (listening time and longest streak), Duolingo (XP, minutes, lessons) and Strava (distance, hours).",
+   "why_engaging": "One surprising number in the first second sets the stakes. It is also the easiest thing to screenshot and compare.",
+   "our_version": "Card „LA CONCERTE” on a magenta field with night ink:\n- Label 28px.\n- Hero „1.034” in Archivo wdth 62 at about 600px, using the digit roller from lib/kinetic.ts with a 2-frame overshoot.\n- Unit „MINUTE”.\n- Sentence „Adică 17 ore și 14 minute cu ochii pe scenă.”\n- Underneath, 5 thin columns, one per day, growing by scaleY with a 4-frame stagger.\n\nAll numbers are arithmetic on real data.",
+   "feasibility": "easy",
+   "data_needed": "sum(WrappedStats.sets[].minutes), grouped by sets[].day. Already exists, in the demo too."
+  },
+  {
+   "name": "Guess before the reveal",
+   "what": "2020 Wrapped added quizzes: guess your top artist and songs before they are revealed. 2021 had Two Truths and a Lie: tap the false card. 2025 has the Top Song Quiz.",
+   "why_engaging": "It opens a curiosity gap and makes people participate. Being right feels like winning and being wrong is a funny story; both drive sharing.",
+   "our_version": "Keep „La ce concert ai stat cel mai mult?” and pay it off on the Top 5 #1: a lime chip „Ai ghicit!” or „Era {artist}.” Later in the story, add a different mechanic: drag a clock hand. Prompt „Ghicește ora ultimei tale poze.”, then „Fix pe minut. Respect.” or „Aproape! Ai greșit cu 23 de minute.” Do not build „două adevăruri și o minciună”: the lie would put an invented fact on screen. For a true/false beat, use only true statements, e.g. „Adevărat sau fals? Ai stat mai mult la {scena A} decât la {scena B}.” Reuse the QUIZ_HOLD pause and the real-button overlay from RemotionStory.tsx.",
+   "feasibility": "medium",
+   "data_needed": "WrappedStats.latestShot (exists). SlideData.quiz already comes from L1."
+  },
+  {
+   "name": "Top 5 countdown with a #1 reveal",
+   "what": "Spotify presents Top Songs, Artists, Genres and Albums as ranked lists, and #1 gets its own moment. Since 2025 the Top Songs playlist shows play counts.",
+   "why_engaging": "Ranking turns data into a climax. Lists can be compared directly with friends: you belong, and you stand out.",
+   "our_version": "„TOP 5 SETURI”:\n1. Rows 5→2 drop in every 8 frames: rank numeral, artist, „Ziua 3 · {scena}”, and minutes as a scaleX bar.\n2. A 30-frame dark beat: the field dims to night and rows scale to 0.96.\n3. #1 slams in full-bleed: a circle grows from its row (transform scale) until it becomes the next card's field. Text: „Numărul 1.” / „70 de minute. Mai mult ca oriunde.”\n4. The quiz payoff chip appears. On Android, vibrate [20,40,60].",
+   "feasibility": "easy",
+   "data_needed": "Sets aggregated per artist (minutes, day, stageId), which exist. Stage names from FESTIVAL.stages in lib/festival.ts."
+  },
+  {
+   "name": "Rank race over time (sprint)",
+   "what": "Spotify's 2025 Top Artist Sprint animates your top 5 artists changing rank month by month.",
+   "why_engaging": "Motion explains change, and a race builds suspense even when you think you know the winner.",
+   "our_version": "„CURSA SCENELOR”: the three stage bars grow day by day (Ziua 1→5, 18 frames per day, scaleX only), and labels re-order with a damped spring. Finish line: „Scena ta: {scena}.” / „{pct}% din timpul tău la concerte.” A second race can find „Ziua ta de aur”.",
+   "feasibility": "medium",
+   "data_needed": "sets[].stageId, day and minutes, all existing."
+  },
+  {
+   "name": "Fan proof without inventing a percentile",
+   "what": "Spotify had a Top Listeners percentile (2024) and a Fan Leaderboard shown only to top fans (2025). Duolingo uses top 0.1% / 1% tiers. Strava 2026 gives Rare cards to the top 10% and Legendary to the top 2%.",
+   "why_engaging": "Proof that you are a real fan is the line people brag about most: status plus belonging.",
+   "our_version": "We have no real population data, so no „top X%”. Use ratios anyone can check instead:\n- „{artist}: ai prins 92% din set.” (minutes divided by scheduled length), with the stamp „De la prima la ultima piesă” at 90% or more.\n- „{n} din cele {total} de seturi ale festivalului.”\n\nA real percentile needs aggregated anonymous Wrapped data in Supabase; that is for later and is hard. Anything simulated must say „simulat”.",
+   "feasibility": "easy",
+   "data_needed": "SetMatch.minutes plus slot start/end from SLOTS (lib/timetable.ts, data/bp2026-timetable.json). The total slot count comes from the same data."
+  },
+  {
+   "name": "Identity type with a flip reveal",
+   "what": "2022 Listening Personality: 16 types built from 4 binary axes (Familiarity/Exploration, Timelessness/Newness, Loyalty/Variety, Commonality/Uniqueness), each with its own share card. 2023 Me in 2023: flip a card to reveal 1 of 12 characters. 2025 Clubs: 6 clubs plus a role (leader, scout, archivist). 2026 Sound Status: 6 types drawn as charms.",
+   "why_engaging": "Identity labels are the most shared Wrapped asset. Seeing the axes makes the label feel earned rather than random, and the flip makes it feel like a gift.",
+   "our_version": "Keep the 8 personas but show them as charms: the PersonaBadge SVG, with no emoji on the hero.\n\nAdd 3 trait meters from real data, each a pill with a sliding dot (translateX):\n- „Zi ↔ Noapte” from the last shot.\n- „Plajă ↔ Gard” from golden hour vs. mosh.\n- „Fidel ↔ Explorator” from stages and sets.\n\nAdd a rule-based role line, e.g. „Night Shift · paznicul răsăritului”.\n\nReveal: the existing 42-frame suspense, then „Atinge ca să întorci cartonașul.”, a rotateY flip with perspective, then the name letter by letter. The AI line keeps its „text generat cu AI” badge. Learned from Spotify: 2024 drew criticism for leaning on AI, 2025 limited AI to one feature, and 2026 reportedly keeps AI out of visible data stories. So computed facts are never AI-written.",
+   "feasibility": "medium",
+   "data_needed": "persona, latestShot, topMosh.score, goldenHourCount and the stages in sets, all existing. The role copy table goes in data/ or lib (ours)."
+  },
+  {
+   "name": "Time-of-day dial (Audio Day)",
+   "what": "2022 Audio Day showed listening across morning, midday and evening. Duolingo has learner styles such as Night Owl. YouTube Music 2025 shows a calendar of the days you played your top artist. Apple Music Replay shows milestones with timestamps.",
+   "why_engaging": "When you were active is intimate and funny („ești pasăre de noapte”). It differs for everyone and reads at a glance.",
+   "our_version": "„CEASUL TĂU DE FESTIVAL”: a 20-hour dial (12:00→08:00). 20 petals scale out from the center by photo count per hour (transform only), with 4 arcs labelled Plajă / Apus / Noapte / După. Copy: „Ora ta de vârf: 23:00.” and „61% din poze sunt de după miezul nopții.” Optional milestone line: „Poza cu numărul 100: 23:41, la {artist}.”",
+   "feasibility": "medium",
+   "data_needed": "New: all in-window capture times.\n1. Add `shotTimes?: number[]` (ms, sorted) to WrappedStats in lib/types.ts (add-only).\n2. Fill it in lib/stats.ts, which is L2 per the table in app-wrapped/CLAUDE.md.\n3. Generate fictive times for the demo in scripts/gen-demo.mjs → data/demo-wrapped.json.\n4. Add hourHistogram() in lib/storyExtras.ts."
+  },
+  {
+   "name": "Map / route card (Sound Town analog)",
+   "what": "2023 Sound Town: an animation lands on a map coordinate for the city that matches your taste. 2026 Listening Place: your taste as a filmed location. YouTube Music Musical Passport: the countries your artists come from.",
+   "why_engaging": "Spatial metaphors read instantly and feel like a souvenir of where you were.",
+   "our_version": "„DRUMUL TĂU”: an abstract site map. A sea line runs along the bottom, and the 3 stages are nodes drawn as Soare / Orizont / Brățară shapes, with names from data. A lime dot hops from stage to stage in set order (translate plus a 6-frame squash), and each visited set leaves a small dot that scales in. Copy: „Ai schimbat scena de 9 ori.” / „Cel mai des te-ai întors la {scena}.” GPS is stripped from the photos, so the route comes only from set order, which keeps it honest.",
+   "feasibility": "medium",
+   "data_needed": "sets sorted by firstAt, plus stageId. Both exist."
+  },
+  {
+   "name": "Chapters by day (Music Evolution analog)",
+   "what": "2024 Your Music Evolution: up to 3 phases with descriptors. 2025 Listening Archive: up to 5 memorable days, summarized by AI. 2026 Time Machine: past years compared.",
+   "why_engaging": "It brings back specific days and tells a story of change. „Îți amintești ziua 3?” starts conversations.",
+   "our_version": "„FESTIVALUL TĂU ÎN 5 CAPITOLE”: one strip per day, panning left (translateX) for 24 frames each, e.g. „Ziua 3 · Maratonul · 4 seturi · până la 04:12”.\n\nTitles come from rules, not AI:\n- Last shot at 04:00 or later → „Răsăritul”.\n- 4 or more sets → „Maratonul”.\n- The day of the mosh peak → „Pitul”.\n- The first day → „Încălzirea”.\n\nIt ends on „Ziua ta de aur: Ziua 3.”",
+   "feasibility": "medium",
+   "data_needed": "Sets per day (exists). The per-day last shot comes from shotTimes (pattern 9); without it, use the last set's lastAt."
+  },
+  {
+   "name": "First moment (Intro Track analog)",
+   "what": "Spotify 2026 opens with Intro Track: the first song you played this year.",
+   "why_engaging": "A gentle, nostalgic opener before the numbers, framing the story as a journey.",
+   "our_version": "„TOTUL A ÎNCEPUT AICI.” / „Ziua 1 · 18:42 · {scena}” / „Primul tău set: {artist}.” If a setlist exists, add „Se cânta «{title}» (estimat).” A single dot travels onto a thin timeline, in the same line language as „Cea mai lungă zi”, and the time stamp drops in. No audio (Art. 9.1).",
+   "feasibility": "easy",
+   "data_needed": "The earliest set by firstAt (exists) plus songAt() from lib/mosh/song.ts with data/setlists.json, which covers 18 artists."
+  },
+  {
+   "name": "Collectible cards with rarity",
+   "what": "2020 Wrapped badges (Pioneer, Tastemaker, Collector). 2026 shareable Top Artist Trading Cards. Strava 2026 opens with a pack of Rare and Legendary cards. Duolingo rewards sharing with a badge.",
+   "why_engaging": "Collecting and completing, plus a variable reward when the pack opens. Each card is its own share unit.",
+   "our_version": "„AI DEBLOCAT 4 CARTONAȘE.” then „Trage în sus ca să deschizi pachetul.” Cards fan out (rotateZ/translate, 4-frame stagger) and a tap flips one.\n\nRarity follows fixed public rules, never fake percentiles:\n- LEGENDAR: „Ai rezistat până la Carti” (data/badges.json).\n- RAR: „Răsărit la festival” (last shot after 05:30).\n- RAR: „Trei scene într-o noapte”.\n- COMUN: „5 din 5 zile”.\n- COMUN: „Ora de aur” (5 or more photos between 20:00 and 21:15).\n\nEach card prints the real stat that unlocked it.",
+   "feasibility": "medium",
+   "data_needed": "data/badges.json (ours), plus daysPresent, goldenHourCount, latestShot and sets per day and stage, all existing. badgesFor() lives in lib/wrapped/flow.ts (L1), so compute the new rules in lib/storyExtras.ts."
+  },
+  {
+   "name": "Summary card as the share hero",
+   "what": "Spotify ends on a summary card (top artists, top songs, minutes, and a type or genre). Duolingo bundles everything into a final shareable card, YouTube Music 2025 ends on a closing graphic, and Apple saves the Replay reel as an image or a video.",
+   "why_engaging": "One image tells the whole story. It is the most posted asset and the best carrier for going viral.",
+   "our_version": "Keep SummaryScene and drawSummary and make them the hero. Layout: persona charm and name on top, then „TOP 5 SETURI”, 4 stats and the QR. Add 3 colorways the user picks by tapping the card (Noapte / Magenta / Lime), using the same tokens from slideTheme in the story and the PNG. Give „Distribuie tot” a one-time emphasis on this card. Fix the Instagram safe zones (see sharing).",
+   "feasibility": "easy",
+   "data_needed": "WrappedSummary (exists). The colorway choice has to reach lib/share.ts: a request to L1."
+  },
+  {
+   "name": "One bold color field and one shape family per card",
+   "what": "2022 Wrapped used layered monograms on a 16×16 grid in three shape families (square, spiky, round), giving 48 shape-and-colour combinations. 2024 used saturated, high-contrast solid fields with type as the graphic. 2026 uses one contour language that forms a globe.",
+   "why_engaging": "Each tap opens a new color world, which feels new without feeling chaotic. A strict system stays premium and recognizable in a feed.",
+   "our_version": "- One full-bleed AFTR field per card (night, magenta, plum, lime, pink, deep, mist), never the same twice in a row.\n- Ink flips: night on lime, pink, mist and magenta; white on night, plum and deep.\n- Four shape families from our own brand: Soare (half-disk), Orizont (3 stripes), Brățară (pill), Insignă (the star/scallop paths from PersonaBadge).\n- Rule per card: one giant cropped shape, one hero number, one sentence.\n- Assign field and shape deterministically per card key in lib/slideTheme.ts, so the story frame and the PNG match.\n- Gradients only on the intro, the persona aura, the summary and the outro.",
+   "feasibility": "easy",
+   "data_needed": "None."
+  },
+  {
+   "name": "Kinetic type as the main graphic",
+   "what": "2024 made Spotify's own typeface the main graphic element, looping and transforming its letterforms. Wrapped statements are huge and bold.",
+   "why_engaging": "Big type reads at a glance and feels confident and premium. It also works without photos, and we cannot use artist photos.",
+   "our_version": "- Hero numbers: Archivo 900 wdth 62 at 600–820px, bleeding off the edge.\n- Titles: wdth 75 at 110–150px, leading 0.86, tracking −0.02em.\n- Labels: Inter 800 at 26–30px, tracking 0.1em.\n- Sentences: Inter 800 at 40–46px, at most 2 lines.\n\nMoves:\n- Per-character mask rise and digit roller (lib/kinetic.ts).\n- Stacked words („AI / PRINS / 14 / SETURI.”), one line every 4 frames.\n- Stretch-in on impact words: scaleX 0.6→1 over 12 frames.\n- One lime or magenta keyword per card.\n\nNever animate font-size or letter-spacing.",
+   "feasibility": "easy",
+   "data_needed": "None."
+  },
+  {
+   "name": "Continuity transitions (shape carry-over)",
+   "what": "Spotify 2022 gave each layer its own behaviour while all layers move in harmony. In 2026 the globe is built from shapes that expand and contract, so cards hand off through shapes instead of hard cuts.",
+   "why_engaging": "Continuity feels expensive (Apple-like) and keeps momentum between cards.",
+   "our_version": "The outgoing card's shape becomes the incoming card's field:\n- The circle of the Top 5 #1 scales up to fill the screen.\n- The mosh gauge ring becomes the Ceasul tău dial.\n- The wristband pill becomes the card pack.\n\nKeep @remotion/transitions elsewhere (12–16 frames). Test iris and clockWipe (SVG masks) at 6× CPU throttle with scripts/perf-story.mjs, and fall back to slide/fade on low-end phones. Reduced motion uses fades, as it already does.",
+   "feasibility": "medium",
+   "data_needed": "None."
+  },
+  {
+   "name": "Tactile reveals (unwrap, hold, swipe, flip)",
+   "what": "2023: flip a card to see your character. 2026: Audio Twin's song is a gift to unwrap, and the aura follows your finger. Strava 2026 opens a pack of cards.",
+   "why_engaging": "Doing something physical before the reveal makes the result feel like a gift you earned. A different gesture every few cards prevents fatigue.",
+   "our_version": "One gesture every ~3 cards:\n- „Rupe biletul ca să începi.” — drag across a ticket stub; this also unlocks audio.\n- „Ține apăsat ca să încarci pitul.” — the gauge fills while held; on release the real score slams in.\n- „Trage în sus ca să deschizi pachetul.”\n- „Atinge ca să întorci cartonașul.”\n\nEngineering: the gesture scrubs the Remotion timeline. Map drag or hold progress p to player.seekTo(holdStart + p·N). Release past 50% → play(); otherwise spring back. This reuses the quiz pause and overlay mechanism (QUIZ_HOLD). Every gesture also gets a real „Dezvăluie” button for accessibility, plus a 10 s auto-continue so nobody gets stuck. The current tap layer pauses on pointerdown, so these cards need an override.",
+   "feasibility": "medium",
+   "data_needed": "None."
+  },
+  {
+   "name": "Generative aura from real data",
+   "what": "2021 Audio Aura turned your two dominant moods into a color gradient, made with an aura reader. 2026: the aura-like visual pulses with the music and moves with the user's finger.",
+   "why_engaging": "A beautiful artifact that is only yours. It works as a signature background across cards and shares well.",
+   "our_version": "lib/aura.ts already makes a deterministic gradient from persona + last shot. Make each parameter mean something:\n- Color weights from when you were active: day = lime/pink, sunset = pink/deep, night = magenta/plum, taken from the hour histogram.\n- Blob count = days present.\n- Blob size = minutes at concerts.\n- A small legend: „Culorile vin din orele pozelor tale.”\n\nUse it behind the persona and as a summary colorway. Make it follow the finger: 2–3 blobs translate toward the touch point (±40px) in a DOM layer over the Player, transform only. Radial gradients only, no filter: blur.",
+   "feasibility": "medium",
+   "data_needed": "persona and latestShot (exist). The full version needs the hour histogram from shotTimes (pattern 9)."
+  },
+  {
+   "name": "Sound cues, beat pulse and haptics",
+   "what": "2026 visuals react to the sound that is playing, for the first time in Wrapped. From knowledge (not verified in these sources): Spotify's stories play your own songs.",
+   "why_engaging": "Sound and touch double the punch of a reveal; without them, reveals feel flat.",
+   "our_version": "No artist music (Art. 9.1). Synthesize original sounds with WebAudio, no files:\n- tic on count-ups, at most 12 per second.\n- whoosh on transitions: filtered noise, 180 ms.\n- bum on reveals: a 55 Hz sine decay.\n- riser for 1.4 s before the persona reveal.\n\nOptional: a 120 BPM kick/hat bed with a ±2% scale „breath” on the hero shape, in sync.\n\nSound is off by default; a „Sunet” toggle sits on the opening card, and the first tap unlocks the AudioContext.\n\nHaptics only through navigator.vibrate, which means Android only: [8] per Top 5 row, [20,40,60] on #1, [60,30,120] on mosh. iPhone gets none: Safari has no Vibration API, and the checkbox-switch trick only works on iOS 17.4–26.4.\n\nMute when document.hidden. No shake or flash with reduced motion.",
+   "feasibility": "medium",
+   "data_needed": "None."
+  },
+  {
+   "name": "Social awards (Wrapped Party / Blend / Audio Twin analog)",
+   "what": "2025 Wrapped Party: a live game for up to 10 friends, with data-driven awards that change as people join. 2021 Blend. 2026 Audio Twin pairs you anonymously with a listener who shares your taste and gifts you a song.",
+   "why_engaging": "Comparing with people you know drives sharing more than anything else, and awards give everyone a role.",
+   "our_version": "„PREMIILE GAȘCII”, only if the user joined a crew:\n- „Ultimul plecat acasă: {nume} · 05:12”\n- „Regele pitului: {nume} · 91”\n- „Colecționarul de seturi: {nume} · 14”\n- „Prezent la apel: {nume} · 5 din 5 zile”\n- „Geamănul tău de festival: {nume} · 9 seturi împreună” — the most shared slotIds; this is our Audio Twin, crew-only for privacy.\n\nAwards drop in like medals: translateY plus a 6-frame bounce. Live version on /stage after a round: „Premiile rundei”. The demo crew is labelled „date demo”.",
+   "feasibility": "medium",
+   "data_needed": "Crew payloads (sets slotIds, topMosh, daysPresent, latestShot, persona) through lib/crew.ts and lib/crewApi.ts, which are L1 logic. data/crew-demo.json is ours and fictive."
+  },
+  {
+   "name": "Receipt card",
+   "what": "2026 Listening Receipts: an icon on the top lists opens up to 20 items with a month-by-month breakdown. The receipt is a familiar, viral recap format.",
+   "why_engaging": "Lists are satisfying to scan, and the receipt metaphor is funny and instantly shareable.",
+   "our_version": "„BON DE FESTIVAL”: every set is a line item, e.g. „Z3 · 23:35 · {artist} · 46 min”. Use tabular-nums and dashed separators, then „TOTAL 1.034 MIN”, „14 SETURI · 5 ZILE” and the footer „Mulțumim! Ne vedem în {nextEdition}.” Animation: the receipt slides up out of a slot (translateY) while lines appear 3 frames apart. It can also be the detail sheet behind the Top 5 card, like Spotify's receipt icon.",
+   "feasibility": "easy",
+   "data_needed": "sets (exists) and nextEdition from data/festival.json."
+  },
+  {
+   "name": "Wrapped for the other side (artist/organizer)",
+   "what": "Spotify gives artists, podcasters and authors their own Wrapped and shows top fans thank-you clips. Apple gives artists a separate Replay reel with milestones.",
+   "why_engaging": "It shows the platform's value to the jury (the festival's CEO and Global Records) and gives artists content to repost.",
+   "our_version": "On /dashboard, a 9:16 „Wrapped-ul artistului” for the featured artist, built from the same Remotion scenes: peak mosh song and time, photographers, fans in the pit. The data comes from data/artists-sim.json and is labelled „simulat”. In the fan story, a text-only „Mulțumim că ai fost aici.” card from the organizers, only with their consent. The text lives in data/festival.json; no artist voice or video.",
+   "feasibility": "medium",
+   "data_needed": "data/artists-sim.json (simulated) and data/festival.json (name, featuredArtist, a new thank-you text field)."
+  },
+  {
+   "name": "Revisit hub and playback control",
+   "what": "Spotify 2025 lets users change playback speed and revisit moments without restarting, and keeps a Wrapped hub that holds all the stories. Strava lets you save each image separately.",
+   "why_engaging": "People want to re-show one card to a friend or grab one image. Control means less frustration and more shares.",
+   "our_version": "Keep tap right 70% / left 30%, long-press to pause, and the arrow keys. Add:\n- Swipe down to close.\n- Pause on visibilitychange (people jump to Instagram and come back).\n- Tap a progress segment to jump to that card.\n- An end grid „Toate cardurile” with thumbnails of each card's final frame, plus „Reia de la început”.\n\nIn StoryScreen.tsx (ours), disable „Distribuie/Salvează” on cards that have no PNG instead of showing the error message.",
+   "feasibility": "easy",
+   "data_needed": "None."
+  }
+ ],
+ "pacing": "Reference points:\n- Spotify's 2025 newsroom lists 17 stories, several shown only when the data clears a threshold.\n- Interaction is spread through the sequence: Top Song Quiz is #8, Top Artist Sprint #13, Wrapped Party at the end.\n- Spotify 2025 also added playback speed and revisiting moments.\n- Strava 2026 picks up to 14 cards per person.\n- Per-card timings are not published. From use, roughly 5–10 s per auto-advancing card; this is from knowledge, not verified.\n\nRecommendation: 14–16 cards, about 90 s of autoplay plus interactive holds. Today we have 10 cards, about 60 s.\n\nFrame budget at 30 fps:\n- Number cards: 135–150 frames (4.5–5 s).\n- Visual and list cards: 165–180.\n- Top 5: 210. Rows every 8 frames, a 30-frame dark beat, #1 lands around frame 90.\n- Persona: 210. The existing 42-frame suspense plus a flip hold.\n- Summary: 180. Outro: 150.\n- Transitions: 12–16 frames, overlapping.\n- Trim the intro from 165 to 135 and moments from 165 to 150.\n\nRules:\n- The hero value must be readable by frame 18–24, because people tap fast.\n- All motion finishes by about 60% of the card. The last 1.5–2 s stay still, so a screenshot looks like the PNG.\n- Alternate fast number cards with slower visual cards, never two of the same type in a row.\n- A different interaction every 3–4 cards: quiz paid off on the Top 5, hold-to-charge mosh, the pack, the flip.\n\nPeaks and breathers:\n- ~35%: the #1 reveal with the quiz payoff.\n- ~60%: the mosh slam with the song.\n- ~85%: the persona reveal.\n- Then the share finale (summary) and the presale CTA, following the peak-end rule.\n- Breathers with softer motion and one sentence: Ceasul tău, Momentele tale, Drumul tău.\n\nJury path on their own phones: first number within 3 s, Top 5 by about 25 s, persona by about 75 s. Offer „Sari la rezumat” after the persona for people in a hurry.",
+ "visual_system": "Direction: Apple discipline for structure, Spotify energy for content.\n\nFrom Apple:\n- One idea per card and generous space: a 72px side gutter on the 1080×1920 canvas, with content between y 250 and 1670.\n- One accent color per card.\n- Depth from scale and soft static shadows.\n- One easing for UI: cubic-bezier(.23,1,.32,1).\n- Three springs for story motion: snap (damping 200), pop (damping 12, mass 0.7) and slam (damping 8).\n\nFrom Spotify 2022–2026, not 2023's lo-fi chaos:\n- Full-bleed saturated fields.\n- Type as the main graphic.\n- A small family of big cropped shapes.\n- One generative signature visual (the aura).\n\nColor:\n- One AFTR field per card: night #001030, magenta #EE43DF, plum #3A1260, lime #73F94C, pink #FD7FD2, deep #D12696, mist #F3EEF6.\n- Ink flips with the field.\n- The HEAT scale only on mosh and /stage.\n- Gradients only on the intro, the persona aura, the summary and the outro.\n\nShapes: Soare (half-disk), Orizont (stripes), Brățară (pill), Insignă (star/scallop). One per card, cropped by the frame.\n\nType:\n- Archivo 900 wdth 62 for hero numbers, 600–820px.\n- wdth 75 for titles: 110–150px, leading 0.86, tracking −0.02em.\n- Inter 800 for sentences (40–46px, at most 2 lines) and labels (26–30px, tracking 0.1em, uppercase).\n- tabular-nums everywhere.\n\nVoice: second person, short and playful, number first, one sentence of at most about 60 characters per card. Romanian numerals take „de” from 20 upward („23 de minute”, „14 minute”).\n\nPersona as charms (the PersonaBadge SVG) instead of emoji on the hero.\n\n3D through transforms only (rotateY flips, card fans, slight pointer tilt); no WebGL.\n\nNot allowed: grain images, filter: blur, animated gradients or loops.\n\nLabels: „text generat cu AI” next to every AI sentence; „date demo” / „simulat” on wristband, artist and crew demo data.\n\nPerformance: animate only transform and opacity. Violations in the current scenes to fix during the redesign:\n- scenes/Night.tsx animates width and box-shadow blur every frame. Use scaleX plus a static glow element whose opacity changes.\n- scenes/Wristband.tsx oscillates box-shadow blur with Math.sin every frame. Use a static glow plus one opacity pulse.\n- Sunset animates SVG rect y and width every frame. Move a group with transform instead.\n\nKeep scenes to about 60 nodes or fewer, and downscale collage images to 720px or less. Check every new scene with scripts/perf-story.mjs at 6× CPU throttle.\n\nReduced motion: fades instead of transitions, final numbers without the roll, no shake or flash. The fade and kinetic fallbacks already exist.",
+ "interaction": "Keep:\n- Tap the right 70% for next, the left 30% for back.\n- Long-press to pause (350 ms).\n- Arrow keys.\n- Progress bars above the frame.\n- The quiz pause at QUIZ_HOLD with its real-button overlay.\n\nAdd:\n- Swipe down to close.\n- Pause on visibilitychange.\n- Tap a progress segment to jump to that card.\n- An end grid „Toate cardurile” plus „Reia de la început”.\n\nInteractive beats: one different gesture every 3–4 cards. Each has a fallback „Dezvăluie” button and auto-continues after 10 s.\n- „Rupe biletul ca să începi.” — horizontal drag; also unlocks audio.\n- The quiz tap (exists) and a clock-hand drag guess.\n- „Ține apăsat ca să încarci pitul.”\n- „Trage în sus ca să deschizi pachetul.”\n- „Atinge ca să întorci cartonașul.” — persona and badge cards.\n- A tap on the summary card to change its colorway.\n\nImplementation:\n- Gestures scrub the Remotion timeline through player.seekTo(holdStart + p·N), so the animation itself follows the finger.\n- On release, play() or spring back.\n- Overlays are placed in composition coordinates, like QUIZ_OPT.\n- The tap layer needs a per-card override on interactive cards.\n- The finger-reactive aura lives in a DOM layer over the Player, transform only.\n\nHaptics: Android only, via navigator.vibrate. Nothing on iPhone: Safari has no Vibration API, and the switch trick only works on iOS 17.4–26.4.\n\nSound: off by default, toggled on the opening card, only original synthesized cues.",
+ "sharing": "What the references do:\n- A share button on every card (Spotify, Strava).\n- A summary card as the hero (Spotify, Duolingo, YouTube).\n- 9:16 cards that drop into Stories without cropping (YouTube Music 2025).\n- Trading cards as separate share units (Spotify 2026).\n- A badge as a reward for sharing (Duolingo).\n- Spotify counts native shares plus downloads plus screenshots: more than 500M in the first 24 h of the 2025 edition.\n\nFor us:\n1. Keep Distribuie / Salvează / Distribuie tot / Trimite-l gașcii and the QR on the PNGs.\n2. Fix the Instagram safe zones. On 1080×1920, the top ~250px and bottom ~340px are covered by Instagram's header and reply bar. lib/share.ts uses PAD = 96: the summary title sits at y≈120, and the QR plus the „Fă-ți și tu Wrapped-ul” link sit at y≈1730–1824, under Instagram's UI. Request to L1: keep content between y 250 and 1580, with the QR fully above 1580.\n3. Cards inserted by expandStory have no PNG; their orig index points to a neighbouring card. In StoryScreen (ours), disable Save/Share on them, or ask L1 for draw functions. Alternative: renderStillOnWeb from @remotion/web-renderer exports the exact final frame. It supports only a subset of CSS and needs WebCodecs / Safari 26+, so test it before relying on it.\n4. Share moments: a one-time emphasis on „Distribuie” (scale 1 → 1.04 → 1, once) right after #1, mosh, the card pack, the persona and the summary. Never a looping pulse.\n5. Extra share units: summary colorways (Noapte / Magenta / Lime) and each badge card on its own.\n6. Labels travel with the image: „text generat cu AI”, „date demo”, „simulat”.\n7. Viral loop: the QR plus the „Trimite-l gașcii” invite lead into the crew awards.\n8. Drop moment: email or SMS „Wrapped-ul tău e gata” the morning after the last day (the app/email preview exists). Spotify's single launch day is what creates the shared moment.\n\nLater and hard: an MP4 of the whole story through renderMediaOnWeb. Apple lets subscribers save Replay as an image or a video.\n\nNaming: Apple (Replay), YouTube (Recap) and Amazon (Delivered) avoid the word „Wrapped”. Consider our own name on the PNGs, e.g. „AFTR” or „Recap-ul tău”. The trademark status is not verified.",
+ "sources": [
+  "[Spotify Newsroom: 2025 Wrapped user experience](https://newsroom.spotify.com/2025-12-03/2025-wrapped-user-experience/)",
+  "[Spotify Newsroom: How your 2025 Wrapped is made (thresholds, Fan Leaderboard)](https://newsroom.spotify.com/2025-12-03/how-your-wrapped-is-made/)",
+  "[TechCrunch: Spotify's 2025 Wrapped becomes a multiplayer experience](https://techcrunch.com/2025/12/03/spotifys-2025-wrapped-becomes-a-multiplayer-experience)",
+  "[TechCrunch: Wrapped 2025 biggest yet, 200M users first day](https://techcrunch.com/2025/12/04/spotify-says-wrapped-2025-is-its-biggest-yet-with-200m-users-in-its-first-day)",
+  "[Music Business Worldwide: 200M engaged users in 24 hours](https://www.musicbusinessworldwide.com/spotify-wrapped-campaign-hit-200m-engaged-users-in-24-hours-a-19-yoy-increase)",
+  "[Fortune: Spotify Wrapped 2025 less about AI](https://fortune.com/2025/12/04/spotify-wrapped-2025-less-about-ai/)",
+  "[9to5Mac: Spotify Wrapped 2026 features](https://9to5mac.com/2026/12/02/spotify-wrapped-2026/)",
+  "[Design Compass: Wrapped 2026 contour graphics moving to music](https://designcompass.org/en/2026/12/03/spotify-wrapped-audio-reactive-design/)",
+  "[Design Compass: Wrapped 2026 globe from abstract shapes](https://designcompass.org/en/2026/12/07/spotify-wrapped-globe-design-process/)",
+  "[Gizmodo: Spotify Wrapped 2026 new tricks](https://gizmodo.com/spotify-wrapped-2026-rolls-out-with-some-weird-new-tricks-2000848009)",
+  "[Fast Company: Inside the design of Wrapped 2026 (search snippet only, page blocked)](https://fastcompany.com/91650768/spotify-wrapped-2026-inside-the-design)",
+  "[Fast Company Brasil: Wrapped 2026 design, no AI in data stories (search snippet)](https://fastcompanybrasil.com/design/por-dentro-do-design-do-spotify-wrapped-2026/)",
+  "[It's Nice That: Wrapped 2022 identity (monograms, 48 combos, Hornet motion)](https://www.itsnicethat.com/features/spotify-wrapped-campaign-identity-2022-graphic-design-301122)",
+  "[The Brand Identity: making of Wrapped 2023](https://the-brandidentity.com/interview/raw-playful-and-laced-with-a-chaotic-energy-we-dive-into-the-making-of-spotify-wrapped-2023)",
+  "[It's Nice That: Inside the design of Wrapped 2024](https://itsnicethat.com/features/spotify-wrapped-2024-graphic-design-041224)",
+  "[Spotify Engineering: Animation landscape of 2023 Wrapped (native vs Lottie)](https://engineering.atspotify.com/2024/1/exploring-the-animation-landscape-of-2023-wrapped)",
+  "[Spotify Engineering: What's a Listening Personality?](https://engineering.atspotify.com/2023/1/whats-a-listening-personality)",
+  "[Rive: Spotify used Rive for Wrapped 2025](https://rive.app/blog/spotify-used-rive-for-spotify-wrapped-2025)",
+  "[Emanuele Colombo (Contra): Wrapped 2025 Rive animations, 9:16 single file, safe zone](https://contra.com/p/WcBPgYQq-spotify-wrapped-2025)",
+  "[TechCrunch: 2020 Wrapped quizzes, badges and stories](https://techcrunch.com/2020/12/02/spotify-launches-2020-wrapped-with-new-features-including-quizzes-badges-and-yes-stories)",
+  "[Spotify Newsroom: 2021 Wrapped (Audio Aura, Two Truths and a Lie)](https://newsroom.spotify.com/2021-12-01/the-wait-is-over-your-spotify-2021-wrapped-is-here/)",
+  "[TechCrunch: 2021 Wrapped with Blend and a game](https://techcrunch.com/2021/12/01/spotifys-wrapped-2021-arrives-with-artist-video-messages-blend-and-even-a-game)",
+  "[Spotify Newsroom: 2022 Wrapped (Listening Personality, Audio Day)](https://newsroom.spotify.com/2022-11-30/everything-you-need-to-know-about-2022-wrapped/)",
+  "[Spotify Newsroom: 2023 Wrapped (Me in 2023, Sound Town)](https://newsroom.spotify.com/2023-11-29/wrapped-user-experience-2023/)",
+  "[TechCrunch: 2024 Wrapped AI podcast](https://techcrunch.com/2024/12/04/spotify-wrapped-2024-adds-an-ai-podcast-powered-by-googles-notebooklm)",
+  "[Clemson News: the marketing genius of Spotify Wrapped (optimal distinctiveness)](https://news.clemson.edu/the-marketing-genius-of-spotify-wrapped/)",
+  "[MacRumors: Apple Music Replay 2025](https://www.macrumors.com/2025/12/02/apple-music-replay-2025-fully-available/)",
+  "[Apple Newsroom: Replay redesigned Highlight Reel and All Time view (2026)](https://apple.com/newsroom/2026/11/apple-music-replay-launches-redesigned-highlight-reel-and-all-time-view/)",
+  "[Apple Support: Apple Music Replay (milestones)](https://support.apple.com/en-ae/109356)",
+  "[9to5Google: YouTube Music 2025 Recap](https://9to5google.com/2025/11/24/youtube-music-2025-recap/)",
+  "[TechRadar: YouTube Music Recap 2025 AI share cards](https://www.techradar.com/audio/audio-streaming/the-youtube-music-recap-for-2025-is-rolling-out-now-with-new-ai-tricks-heres-how-to-get-it)",
+  "[Android Authority: Duolingo Year in Review 2025](https://www.androidauthority.com/duolingo-year-in-review-2025-3621782)",
+  "[SlashGear: Duolingo Year in Review 2023 (learner styles, top % tiers)](https://www.slashgear.com/1467611/how-to-find-duolingo-year-in-review-2023)",
+  "[Strava Support: Your Year in Sport](https://support.strava.com/hc/en-us/articles/22067973274509-Your-Year-in-Sport)",
+  "[Tom's Guide: Strava Year in Sport 2026 legendary cards](https://www.tomsguide.com/wellness/fitness/you-collected-6-legendary-cards-whats-new-with-stravas-personalized-year-in-sport-stats-for-2026)",
+  "[Gadget Hacks: Strava 2026 rarity tiers (Rare top 10%, Legendary top 2%)](https://smartphones.gadgethacks.com/news/how-to-find-strava-year-in-sport-2026-free-access-dec-10/)",
+  "[ios-haptics README: works only on iOS 17.4–26.4](https://unpkg.com/ios-haptics@3.1.1/README.md)",
+  "[WebKit: An HTML switch control](https://webkit.org/blog/15054/an-html-switch-control/)",
+  "[Remotion: renderStillOnWeb](https://www.remotion.dev/docs/web-renderer/render-still-on-web)",
+  "[Remotion: web renderer overview](https://www.remotion.dev/docs/web-renderer/)",
+  "[Make Tech Easier: Instagram Story/Reel safe zone](https://maketecheasier.com/instagram-story-reel-safe-zone)",
+  "[TechCrunch: Spotify Wrapped copycats (2026)](https://techcrunch.com/2026/12/06/done-obsessing-over-spotify-wrapped-meet-the-copycats/)",
+  "Knowledge-based, not verified in these sources: Spotify per-card durations, Spotify stories playing your own songs, exact contents of Spotify's classic summary card.",
+  "Repo files read (read-only): app-wrapped/docs/design-direction.md, lib/slides.ts, lib/types.ts, lib/stats.ts, lib/storyExtras.ts, lib/slideTheme.ts, lib/quizFlow.ts, lib/aura.ts, lib/kinetic.ts, lib/share.ts (PAD = 96), components/story/RemotionStory.tsx, components/story/remotion/WrappedComposition.tsx, components/story/remotion/scenes/* (in-progress refactor by the other session), components/wrapped/StoryScreen.tsx, data/*.json"
+ ]
+}
