@@ -35,8 +35,7 @@ export function buildTicketStory(code: string, livePeak: MoshPeak | null): Ticke
       return {
         ...rest,
         summary: {
-          ...s.summary,
-          festival: festivalLabel,
+          ...s.summary, // `festival` rămâne scurt (titlul cardului); eticheta e în footer-ul cardului și al PNG-ului
           stats: s.summary.stats.map((x) => (x.label === "Ultima poză" ? { ...x, label: "Ai plecat la" } : x)),
         },
       };

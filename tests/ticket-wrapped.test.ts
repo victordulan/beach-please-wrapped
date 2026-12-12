@@ -248,7 +248,7 @@ describe("buildTicketStory", () => {
     const sum = by("outro").summary!;
     expect(sum.stats).toContainEqual({ label: "Ai plecat la", value: "05:35" });
     expect(sum.stats.some((s) => s.label === "Ultima poză")).toBe(false);
-    expect(sum.festival).toContain(SIMULATED_LABEL);
+    expect(sum.festival).toBe(FESTIVAL_BRAND.name); // titlul cardului rămâne scurt; eticheta e în footer
     expect(by("outro").big.startsWith(FESTIVAL_BRAND.name)).toBe(true); // numele real rămâne pe outro
   });
 
