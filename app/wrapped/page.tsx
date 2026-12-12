@@ -9,6 +9,7 @@ import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, Secondar
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
+import { crewAfterWrapped } from "@/lib/crewApi";
 import { deviceId, track } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
 import { preloadFaceDetector } from "@/lib/media/signals";
@@ -62,6 +63,7 @@ export default function WrappedPage() {
       new Promise<null>((r) => setTimeout(() => r(null), 9000)),
     ]);
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
+    crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload local + intrare în fundal
     setSlides(
       buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
         festivalName: DEMO.festivalName,
@@ -143,6 +145,7 @@ export default function WrappedPage() {
         onStatus: setStatus,
       });
       setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
+      crewAfterWrapped(out.stats, out.persona); // Crew: payload local + intrare în fundal
       setSlides(out.slides);
       track("wrapped_generated");
       setTiming((t) => ({ files: t?.files ?? 0, processMs: t?.processMs, generateMs: performance.now() - tg }));
