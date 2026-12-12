@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AftrLogo } from "@/components/brand/Logo";
 import Qr from "@/components/Qr";
+import { crossedUp, crowdStats, nextRecord } from "@/lib/crowd";
 import { eventCounts } from "@/lib/events";
 import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
@@ -20,25 +22,35 @@ const REBROADCAST_MS = 5000; // telefoanele care intră târziu află melodia
 
 type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
 
-function Gauge({ value }: { value: number }) {
-  // semicerc: 0 → stânga, 100 → dreapta
+const DISPLAY = { fontFamily: "var(--font-display)", fontStretch: "62%" } as const;
+
+function Gauge({ value, className = "max-w-[56vw]" }: { value: number; className?: string }) {
+  // semicerc: 0 → stânga, 100 → dreapta; scala de căldură AFTR (bleumarin → magenta → lime)
   const r = 180;
   const len = Math.PI * r;
-  const hue = 280 - value * 2.8;
   return (
-    <svg viewBox="0 0 400 220" className="w-full max-w-[56vw]">
-      <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#27272a" strokeWidth="28" strokeLinecap="round" />
+    <svg viewBox="0 0 400 220" className={`w-full ${className}`}>
+      <defs>
+        <linearGradient id="heat" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#26357F" />
+          <stop offset="0.45" stopColor="#D12696" />
+          <stop offset="0.75" stopColor="#EE43DF" />
+          <stop offset="0.9" stopColor="#FD7FD2" />
+          <stop offset="1" stopColor="#73F94C" />
+        </linearGradient>
+      </defs>
+      <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="28" strokeLinecap="round" />
       <path
         d="M 20 200 A 180 180 0 0 1 380 200"
         fill="none"
-        stroke={`hsl(${hue} 100% 58%)`}
+        stroke="url(#heat)"
         strokeWidth="28"
         strokeLinecap="round"
         strokeDasharray={len}
         strokeDashoffset={len * (1 - value / 100)}
-        style={{ transition: "stroke-dashoffset 120ms linear, stroke 120ms linear" }}
+        style={{ transition: "stroke-dashoffset 120ms linear" }}
       />
-      <text x="200" y="190" textAnchor="middle" fill="white" fontSize="110" fontWeight="900">
+      <text x="200" y="195" textAnchor="middle" fill={value >= 90 ? "#73F94C" : "white"} fontSize="130" fontWeight="900" style={DISPLAY}>
         {value}
       </text>
     </svg>
@@ -54,6 +66,14 @@ export default function StagePage() {
   const [artist, setArtist] = useState("");
   const [title, setTitle] = useState("");
   const [setId, setSetId] = useState("");
+  // issue #7: Q = QR pe tot ecranul, S = modul „Sala" (energia întregii săli)
+  const [qrFull, setQrFull] = useState(false);
+  const [sala, setSala] = useState(false);
+  const [crowd, setCrowd] = useState({ live: 0, avg: 0, max: 0 });
+  const [record, setRecord] = useState(0);
+  const [hypeAt, setHypeAt] = useState(0); // momentul ultimului „SALA FACE MOSH!" (cheie pentru animație)
+  const recordRef = useRef(0);
+  const prevAvg = useRef(0);
 
   const [totalPit, setTotalPit] = useState<number | null>(null);
   useEffect(() => {
@@ -96,17 +116,28 @@ export default function StagePage() {
       }
       setGauge(max);
       setOnline(n);
+      const c = crowdStats(recent.current.values(), now);
+      setCrowd(c);
+      if (c.avg > recordRef.current && c.live > 0) {
+        recordRef.current = nextRecord(recordRef.current, c.avg);
+        setRecord(recordRef.current);
+      }
+      if (crossedUp(prevAvg.current, c.avg)) setHypeAt(now);
+      prevAvg.current = c.avg;
       setLeaders([...board.current.values()].sort((a, b) => b.best - a.best).slice(0, 5));
     }, 150);
     const rebroadcast = window.setInterval(() => {
       if (songRef.current) publishNowPlaying(songRef.current);
     }, REBROADCAST_MS);
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (e.key === "o" || e.key === "O") {
-        e.preventDefault(); // altfel „o” ajunge în câmpul care primește focus
-        setOperator((v) => !v);
-      }
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "o" || k === "q" || k === "s") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
+      if (k === "o") setOperator((v) => !v);
+      if (k === "q") setQrFull((v) => !v);
+      if (k === "s") setSala((v) => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -134,55 +165,106 @@ export default function StagePage() {
     board.current.clear();
     recent.current.clear();
     setLeaders([]);
+    recordRef.current = 0;
+    prevAvg.current = 0;
+    setRecord(0);
   }
 
   const mosh = gauge >= 90;
 
+  const top5 = (
+    <div>
+      <h2 className="mb-3 text-2xl font-bold tracking-widest text-[#A9A6C0] uppercase">Top mosh</h2>
+      <ol className="space-y-2">
+        {leaders.length === 0 && <li className="text-2xl text-[#6B6584]">Încă nimeni în pit.</li>}
+        {leaders.map((l, i) => (
+          <li key={l.deviceId} className="flex items-baseline justify-between rounded-2xl bg-[#0B1B45] px-5 py-3">
+            <span className="truncate text-3xl font-bold">
+              {i + 1}. {l.nickname}
+            </span>
+            <span className={`text-5xl font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`} style={DISPLAY}>
+              {l.best}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+
   return (
-    <main className="relative flex min-h-dvh flex-col bg-black p-8 text-white">
-      <header className="flex items-baseline justify-between">
-        <h1 className="text-4xl font-black uppercase tracking-widest">Moshpit Meter</h1>
-        <p className="text-zinc-400">
-          {online} în pit acum
-          {totalPit !== null && totalPit > 0 && <> · <span className="font-bold text-white">{totalPit}</span> au intrat în total</>}
+    <main
+      className="relative flex min-h-dvh flex-col overflow-hidden p-8 text-white"
+      style={{
+        background:
+          "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.55) 0%, rgba(238,67,223,0) 45%), radial-gradient(circle at 10% 95%, rgba(115,249,76,0.22) 0%, rgba(115,249,76,0) 40%), #001030",
+        fontFamily: "var(--font-text)",
+      }}
+    >
+      <header className="flex items-center justify-between">
+        <div className="flex items-center gap-5">
+          <AftrLogo height={52} />
+          <h1 className="text-5xl font-black tracking-wide uppercase" style={DISPLAY}>
+            {sala ? "Toată sala în pit" : "Moshpit Meter"}
+          </h1>
+        </div>
+        <p className="text-2xl text-[#A9A6C0]">
+          <span className="font-bold text-white">{online}</span> în pit acum
+          {totalPit !== null && totalPit > 0 && (
+            <>
+              {" "}
+              · <span className="font-bold text-white">{totalPit}</span> au intrat în total
+            </>
+          )}
         </p>
       </header>
 
       <div className="grid flex-1 grid-cols-[1fr_auto] items-center gap-10">
-        <div className="flex flex-col items-center">
-          <Gauge value={gauge} />
-          <div className={`mt-4 h-24 text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
-            <p className="animate-pulse text-7xl font-black text-orange-400">MOSH!</p>
+        {sala ? (
+          <div className="flex flex-col items-center gap-[1vh] text-center">
+            <p className="leading-[0.85] font-black text-[#73F94C] tabular-nums" style={{ ...DISPLAY, fontSize: "min(26vh, 18vw)" }}>
+              {crowd.live}
+            </p>
+            <p className="font-black uppercase" style={{ ...DISPLAY, fontSize: "6vh" }}>
+              {crowd.live === 1 ? "telefon în pit acum" : "telefoane în pit acum"}
+            </p>
+            <div className="mt-[2vh] flex w-full items-center justify-center gap-[3vw]">
+              <div className="w-[30vw]">
+                <p className="text-[3.4vh] font-bold tracking-widest text-[#FD7FD2] uppercase">Energia sălii</p>
+                <Gauge value={crowd.avg} className="max-w-[30vw]" />
+              </div>
+              <div className="text-left">
+                <p className="text-[3.4vh] font-bold tracking-widest text-[#A9A6C0] uppercase">Recordul sălii</p>
+                <p className="leading-none font-black text-[#73F94C]" style={{ ...DISPLAY, fontSize: "18vh" }}>
+                  {record}
+                </p>
+              </div>
+            </div>
           </div>
-          <p className="mt-2 text-3xl">
-            {song ? (
-              <>
-                ♪ {song.title} <span className="text-zinc-400">· {song.artist}</span>
-              </>
-            ) : (
-              <span className="text-zinc-600">—</span>
-            )}
-          </p>
-        </div>
+        ) : (
+          <div className="flex flex-col items-center">
+            <Gauge value={gauge} />
+            <div className={`mt-4 h-24 text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
+              <p className="animate-pulse text-8xl font-black text-[#73F94C] uppercase" style={DISPLAY}>
+                Mosh!
+              </p>
+            </div>
+            <p className="mt-2 text-4xl">
+              {song ? (
+                <>
+                  ♪ {song.title} <span className="text-[#A9A6C0]">· {song.artist}</span>
+                </>
+              ) : (
+                <span className="text-[#3B3F5C]">—</span>
+              )}
+            </p>
+          </div>
+        )}
 
-        <aside className="flex w-[26rem] flex-col gap-8">
-          <div>
-            <h2 className="mb-3 text-xl uppercase tracking-widest text-zinc-400">Top mosh</h2>
-            <ol className="space-y-2">
-              {leaders.length === 0 && <li className="text-zinc-600">Încă nimeni în pit.</li>}
-              {leaders.map((l, i) => (
-                <li key={l.deviceId} className="flex items-baseline justify-between rounded-xl bg-zinc-900 px-4 py-3">
-                  <span className="text-2xl font-bold">
-                    {i + 1}. {l.nickname}
-                  </span>
-                  <span className="text-3xl font-black tabular-nums">{l.best}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+        <aside className="flex w-[30rem] flex-col gap-8">
+          {top5}
           <div className="flex items-center gap-4">
-            <Qr path="/mosh" size={160} />
-            <p className="text-2xl font-bold leading-tight">
+            <Qr path="/mosh" size={180} />
+            <p className="text-3xl leading-tight font-bold">
               Scanează și
               <br />
               intră în pit
@@ -191,13 +273,48 @@ export default function StagePage() {
         </aside>
       </div>
 
+      {/* „SALA FACE MOSH!": flash pe tot ecranul, CSS pur (nu blochează randarea), repornit la fiecare trecere peste 70 */}
+      {hypeAt > 0 && (
+        <div key={hypeAt} className="stage-hype pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+          <p className="text-center leading-none font-black text-[#001030] uppercase" style={{ ...DISPLAY, fontSize: "16vw" }}>
+            Sala face mosh!
+          </p>
+        </div>
+      )}
+      <style>{`
+        .stage-hype { animation: stageHype 1.8s ease-out forwards; background: #73F94C; }
+        @keyframes stageHype { 0% { opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+        .stage-hype p { animation: stageHypeText 1.8s cubic-bezier(.2,.8,.2,1) forwards; }
+        @keyframes stageHypeText { 0% { transform: scale(1.6); } 30% { transform: scale(1); } 100% { transform: scale(1.04); } }
+      `}</style>
+
+      {/* Q: QR pe tot ecranul, scanabil din spatele sălii (≥ 60% din înălțime) */}
+      {qrFull && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]">
+          <div className="rounded-[3vh] bg-white p-[2vh]">
+            <Qr path="/mosh" size={1000} className="block h-[72vh] w-[72vh] rounded-none" />
+          </div>
+          <div className="flex max-w-[34vw] flex-col gap-[3vh]">
+            <p className="leading-[0.9] font-black uppercase" style={{ ...DISPLAY, fontSize: "9vh" }}>
+              Scanează.
+              <br />
+              <span className="text-[#EE43DF]">Sari.</span>
+              <br />
+              <span className="text-[#73F94C]">Intră în clasament.</span>
+            </p>
+            <p className="text-[3.2vh] font-bold text-[#A9A6C0]">{online} în pit acum</p>
+            <div className="origin-top-left scale-90">{top5}</div>
+          </div>
+        </div>
+      )}
+
       {!realtimeAvailable() && (
         <p className="absolute bottom-3 left-8 text-sm text-yellow-400">Lipsesc cheile Supabase: ecranul nu primește scoruri.</p>
       )}
 
       {operator && (
         <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
-          <p className="font-bold">Operator (tasta O)</p>
+          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala</p>
           <select
             value={setId}
             onChange={(e) => setSetId(e.target.value)}
