@@ -33,23 +33,43 @@ export default function StoryScreen({
 
   // PNG-urile se pregătesc înainte să apară butonul (share-ul trebuie să plece sincron din click).
   const [files, setFiles] = useState<File[]>([]);
+  // „gata" = build-ul s-a terminat (chiar și cu eșec), nu „avem câte un PNG pentru fiecare slide":
+  // share.ts sare peste un slide dacă toBlob dă null, iar un singur eșec nu trebuie să blocheze butoanele.
+  const [built, setBuilt] = useState(false);
   const [note, setNote] = useState("");
   const [canShare, setCanShare] = useState(true);
   useEffect(() => {
     let alive = true;
-    buildStoryFiles(slideData, `Wrapped · ${festivalName}`).then((f) => {
-      if (!alive) return;
-      setFiles(f);
-      // bannerul apare doar în browserele din aplicații (Instagram, TikTok, Facebook), unde share-ul nu merge
-      setCanShare(canShareFiles(f.slice(0, 1)) || !IN_APP.test(navigator.userAgent));
-    });
+    setBuilt(false); // eslint-disable-line react-hooks/set-state-in-effect
+    buildStoryFiles(slideData, `Wrapped · ${festivalName}`)
+      .then((f) => {
+        if (!alive) return;
+        setFiles(f);
+        // bannerul apare doar în browserele din aplicații (Instagram, TikTok, Facebook), unde share-ul nu merge
+        setCanShare(canShareFiles(f.slice(0, 1)) || !IN_APP.test(navigator.userAgent));
+      })
+      .catch(() => {
+        if (alive) setFiles([]);
+      })
+      .finally(() => {
+        if (alive) setBuilt(true);
+      });
     return () => {
       alive = false;
     };
   }, [slideData, festivalName]);
 
+  // PNG-ul unui slide, după cheie (dacă un slide a fost sărit, indicii nu mai corespund)
+  const fileAt = (i: number) => files.find((f) => f.name === `wrapped-${slideData[i]?.key}.png`);
+  const NO_FILE = "N-am putut pregăti imaginea pentru slide-ul ăsta. Fă un screenshot.";
+
   function onShare(i: number) {
-    const f = files[i] ? [files[i]] : [];
+    const one = fileAt(i);
+    if (!one) {
+      setNote(NO_FILE);
+      return;
+    }
+    const f = [one];
     shareFiles(f, `Wrapped-ul meu de la ${festivalName}`).then((r) => {
       if (r === "shared") track("story_shared");
       if (r === "unsupported") {
@@ -59,6 +79,10 @@ export default function StoryScreen({
     });
   }
   function onShareAll() {
+    if (!files.length) {
+      setNote(NO_FILE);
+      return;
+    }
     shareFiles(files, `Wrapped-ul meu de la ${festivalName}`).then((r) => {
       if (r === "shared") track("story_shared");
       if (r === "unsupported") {
@@ -68,8 +92,12 @@ export default function StoryScreen({
     });
   }
   function onSave(i: number) {
-    if (!files[i]) return;
-    saveToPhotos([files[i]]);
+    const one = fileAt(i);
+    if (!one) {
+      setNote(NO_FILE);
+      return;
+    }
+    saveToPhotos([one]);
     setNote(SAVED);
   }
   function onInvite() {
@@ -78,7 +106,7 @@ export default function StoryScreen({
     });
   }
 
-  const ready = files.length === slides.length;
+  const ready = built;
   const footer = (i: number) => {
         const last = i === slides.length - 1;
         return (
