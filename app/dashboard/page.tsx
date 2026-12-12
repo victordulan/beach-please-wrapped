@@ -9,8 +9,7 @@ import sim from "@/data/dashboard-sim.json";
 import { FESTIVAL } from "@/lib/festival";
 import { AftrLogo } from "@/components/brand/Logo";
 import { compact, kFactor, reachValue } from "@/lib/dashboard";
-import { eventCounts, type EventType } from "@/lib/events";
-import { supabase } from "@/lib/supabase";
+import { eventCountsStatus, type EventType } from "@/lib/events";
 import ArtistsPanel from "@/components/dashboard/ArtistsPanel";
 
 const REFRESH_MS = 5000;
@@ -35,7 +34,7 @@ function useLiveCounts(): {
   useEffect(() => {
     let stop = false;
     const tick = async () => {
-      const c = await eventCounts();
+      const { ok: connected, counts: c } = await eventCountsStatus();
       if (stop) return;
       const next: Live = {};
       const uniq: Live = {};
@@ -44,9 +43,8 @@ function useLiveCounts(): {
         next[k as EventType] = v.n;
         uniq[k as EventType] = v.unique_refs;
       }
-      // #23: un tabel gol (după reset, înainte de demo) nu e „fără conexiune”. Până dă L1 `{ ok }` din eventCounts(),
-      // „fără conexiune” = lipsesc cheile Supabase.
-      setOk(supabase !== null);
+      // #23: „fără conexiune” doar la eroarea query-ului sau fără Supabase; un tabel gol (după reset) e conectat
+      setOk(connected);
       setLive(next);
       setUnique(uniq);
       setLoaded(true);
