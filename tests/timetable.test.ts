@@ -23,6 +23,19 @@ describe("inWindow", () => {
 });
 
 describe("slotsAt", () => {
+  it("#17: setul care cântă efectiv bate setul de pe Main Stage prins doar de toleranță", () => {
+    const D: SetSlot = { id: "D", artist: "Artist D", stageId: "main", day: 4, start: "2026-07-11T22:05:00+03:00", end: "2026-07-11T23:05:00+03:00", confidence: "high" };
+    const E: SetSlot = { id: "E", artist: "Artist E", stageId: "essence", day: 4, start: "2026-07-11T22:15:00+03:00", end: "2026-07-11T23:15:00+03:00", confidence: "high" };
+    expect(makeTimetable([D, E]).slotsAt(at("2026-07-11T23:10:00+03:00"))[0].id).toBe("E");
+  });
+  it("#17 programul real: 11 iul 23:10 → un set care cânta la 23:10 (nu cel terminat la 23:05)", () => {
+    const real = makeTimetable(SLOTS);
+    const t = at("2026-07-11T23:10:00+03:00");
+    const first = real.slotsAt(t)[0];
+    expect(first.id).not.toBe("d4-main-2205");
+    expect(new Date(first.start).getTime()).toBeLessThanOrEqual(t.getTime());
+    expect(new Date(first.end).getTime()).toBeGreaterThan(t.getTime());
+  });
   it("9 iulie 22:45 → [A, B]", () =>
     expect(tt.slotsAt(at("2026-07-09T22:45:00+03:00")).map((s) => s.id)).toEqual(["A", "B"]));
   it("9 iulie 21:51 → [A] (toleranță 10 min)", () =>

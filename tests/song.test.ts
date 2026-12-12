@@ -18,6 +18,11 @@ describe("songAt", () => {
 });
 
 describe("guessSongAt (programul real)", () => {
+  it("#17: 11 iul 23:10 → artistul care cânta atunci, nu setul de pe Main terminat la 23:05", () => {
+    const g = guessSongAt(new Date("2026-07-11T23:10:00+03:00"));
+    expect(g?.artist).toBeTruthy();
+    expect(g?.artist).not.toBe(slotById("d4-main-2205")?.artist);
+  });
   it("Sheck Wes, 12 iulie 03:50 → prima piesă din setlist", () => {
     const g = guessSongAt(new Date("2026-07-12T03:50:00+03:00"));
     expect(g?.artist).toBe(slotById("d4-main-0350")?.artist);
