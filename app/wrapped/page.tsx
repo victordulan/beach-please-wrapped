@@ -44,6 +44,9 @@ export default function WrappedPage() {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
+  // ?debug: timpii reali pe telefon (selecție → „Am ghicit bine?”, apăsare → primul slide), pentru testul cu 100 de poze
+  const [timing, setTiming] = useState<{ files: number; processMs?: number; generateMs?: number } | null>(null);
+  const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   async function showDemo() {
     // Date fictive (data/demo-wrapped.json). Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
@@ -91,7 +94,9 @@ export default function WrappedPage() {
     setProgress(null);
     setPhase("processing");
     try {
+      const t0 = performance.now();
       const r = await runPipeline(files, realDeps, loadMoshPeaks(), setProgress);
+      setTiming({ files: files.length, processMs: performance.now() - t0 });
       setResult(r);
       setPhase("confirm");
     } catch {
@@ -120,6 +125,7 @@ export default function WrappedPage() {
     setError("");
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
+    const tg = performance.now();
     const matches = applyEdits(result.matches, new Set(d.removed), d.added);
     const peaks = [...loadMoshPeaks(), ...result.videoPeaks].sort((a, b) => b.score - a.score);
     try {
@@ -137,6 +143,7 @@ export default function WrappedPage() {
       setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
       setSlides(out.slides);
       track("wrapped_generated");
+      setTiming((t) => ({ files: t?.files ?? 0, processMs: t?.processMs, generateMs: performance.now() - tg }));
       setPhase("story");
     } catch {
       // rămânem pe „Am ghicit bine?”, cu alegerile păstrate (draft) și eroarea afișată acolo
@@ -145,8 +152,18 @@ export default function WrappedPage() {
     }
   }
 
+  const debugChip =
+    debug && timing ? (
+      <div className="pointer-events-none fixed top-2 left-2 z-50 rounded-full bg-black/80 px-3 py-1 font-mono text-xs text-[#73F94C]">
+        {timing.files} fișiere · procesare {((timing.processMs ?? 0) / 1000).toFixed(1)} s
+        {timing.generateMs !== undefined && ` · generare ${(timing.generateMs / 1000).toFixed(1)} s`}
+      </div>
+    ) : null;
+
   if (phase === "story" && slides.length) {
     return (
+      <>
+      {debugChip}
       <StoryScreen
         slideData={slides}
         festivalName={META.festivalName}
@@ -155,6 +172,7 @@ export default function WrappedPage() {
         extras={extras}
         onClose={() => setPhase("pick")}
       />
+      </>
     );
   }
 
@@ -163,6 +181,8 @@ export default function WrappedPage() {
 
   if (phase === "confirm" && result) {
     return (
+      <>
+      {debugChip}
       <ConfirmScreen
         matches={result.matches}
         inWindowCount={result.inWindowMedia.length}
@@ -177,6 +197,7 @@ export default function WrappedPage() {
           setPhase("pick");
         }}
       />
+      </>
     );
   }
 
