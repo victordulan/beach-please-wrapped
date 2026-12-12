@@ -1,4 +1,4 @@
-// F14 „Premiile gășcii”: premii pentru crew, scrise de AI din cifre anonime. Logică pură (fără rețea), testată.
+// F14 „Premiile găștii”: premii pentru crew, scrise de AI din cifre anonime. Logică pură (fără rețea), testată.
 //
 // Art. 9.5: la AI pleacă DOAR AwardStats: membrii redenumiți M1…Mn și cifre. Fără porecle, fără slotId-uri, fără
 // artiști, fără date calendaristice, fără codul sau numele crew-ului. Poreclele le pune la loc telefonul (applyNames).
@@ -256,7 +256,7 @@ const RULE_TEXT: Record<AwardStatKey, [string, string]> = {
   sets: ["A bifat lineup-ul", "Cele mai multe concerte din gașcă."],
   lateSets: ["Tura de noapte", "Cele mai multe concerte după miezul nopții."],
   days: ["N-a lipsit la apel", "Cele mai multe zile la festival."],
-  crewSet: ["Până la ultima piesă", "Cel mai mult timp la setul gășcii."],
+  crewSet: ["Până la ultima piesă", "Cel mai mult timp la setul găștii."],
   minutes: ["Locuiește la scenă", "Cele mai multe minute la concerte."],
 };
 
@@ -327,7 +327,7 @@ function valueOf(stats: AwardStats, a: Award): { value: string; valueLabel: stri
     case "days":
       return { value: String(n), valueLabel: n === 1 ? "zi" : "zile" };
     case "crewSet":
-      return { value: fmtDuration(n), valueLabel: "la setul gășcii" };
+      return { value: fmtDuration(n), valueLabel: "la setul găștii" };
     case "minutes":
       return { value: fmtDuration(n), valueLabel: "la concerte" };
   }

@@ -1,4 +1,4 @@
-// F14 „Premiile gășcii”: logica pură. Date fictive (data/crew-demo.json + Wrapped-ul demo), fără nume de artiști în test.
+// F14 „Premiile găștii”: logica pură. Date fictive (data/crew-demo.json + Wrapped-ul demo), fără nume de artiști în test.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import demoCrew from "@/data/crew-demo.json";
 import { type CrewMember, crewHighlights, sharedWith } from "@/lib/crew";

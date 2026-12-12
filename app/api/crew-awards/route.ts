@@ -1,4 +1,4 @@
-// POST /api/crew-awards (F14 „Premiile gășcii”): cifre anonime ale unui crew (M1…Mn) → 4–6 premii scrise de AI.
+// POST /api/crew-awards (F14 „Premiile găștii”): cifre anonime ale unui crew (M1…Mn) → 4–6 premii scrise de AI.
 // Nu loghează și nu salvează nimic din cerere (Art. 9.5). Aceeași structură și aceleași gărzi ca /api/analyze:
 //   1. plasă pe IP (~60/min) → 429;
 //   2. body citit cu plafon (25 KB), înainte de parsare → 413;
