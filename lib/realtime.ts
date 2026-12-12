@@ -32,6 +32,7 @@ import {
   type Subscription,
   subscribeWithRetry,
 } from "@/lib/realtimeLink";
+import { observeScore } from "@/lib/songHeat";
 import { supabase } from "@/lib/supabase";
 import type { MoshBroadcast, NowPlaying } from "@/lib/types";
 
@@ -246,6 +247,7 @@ function crewGroupId(code: string): Promise<string | null> {
 
 export function publishScore(p: MoshBroadcast): Promise<boolean> {
   wireGlobal();
+  observeScore(p.score); // F4 Song Heat (lib/songHeat.ts): sincron, nu aruncă, nu întârzie scorul
   if (!p.crew) return scoreSender.push(p);
   const { code, name } = p.crew;
   return crewGroupId(code).then((id) =>

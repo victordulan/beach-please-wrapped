@@ -156,10 +156,10 @@ const src = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url),
 const DEVICE_NOT_TO_CLAUDE = "La Claude nu ajunge id-ul aleator al telefonului";
 
 describe("DATA_MAP / dataMap", () => {
-  it("16 rânduri complete în ambele stări, `what` unic (cheia din /privacy), fără numele festivalului (Art. 9.1)", () => {
+  it("18 rânduri complete în ambele stări, `what` unic (cheia din /privacy), fără numele festivalului (Art. 9.1)", () => {
     for (const on of [false, true]) {
       const rows = dataMap(on);
-      expect(rows).toHaveLength(16);
+      expect(rows).toHaveLength(18);
       for (const r of rows) for (const v of Object.values(r)) expect(typeof v === "string" && v.trim().length > 0).toBe(true);
       expect(new Set(rows.map((r) => r.what)).size).toBe(rows.length);
       expect(JSON.stringify(rows)).not.toContain(FESTIVAL_BRAND.name);
