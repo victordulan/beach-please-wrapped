@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Qr from "@/components/Qr";
-import { Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { HEAT } from "@/lib/brand";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
@@ -181,56 +181,62 @@ export default function MoshPage() {
 
   // scala de căldură AFTR (rece → maxim), aceeași ca pe /stage și în story
   const heat = HEAT[Math.min(HEAT.length - 1, Math.floor((score / 100) * HEAT.length))];
-  const displayNum = { fontFamily: "var(--font-display)", fontStretch: "62%", fontVariationSettings: '"wdth" 62' } as const;
+  const displayNum = displayFont(62);
+  // scorul e singurul lucru care se schimbă pe ecran: tranziție scurtă, cu easing-ul comun
+  const scoreEase = "var(--dur-press) var(--ease)";
 
   if (phase === "pit") {
     return (
-      <Screen className="flex flex-col items-center justify-between px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <Screen className="flex flex-col items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {/* lumina din margini crește cu scorul (doar opacitate/umbră, fără mișcare de fundal) */}
         <div
           aria-hidden
           className="pointer-events-none fixed inset-0"
-          style={{ boxShadow: `inset 0 0 ${24 + score * 2.2}px ${heat}`, transition: "box-shadow 150ms linear" }}
+          style={{ boxShadow: `inset 0 0 ${24 + score * 2.2}px ${heat}`, transition: `box-shadow ${scoreEase}` }}
         />
         <div className="flex w-full items-center justify-between">
-          <Eyebrow>Mosh Mode</Eyebrow>
+          <Eyebrow accent>Mosh Mode</Eyebrow>
           {realtimeAvailable() ? (
-            <span className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
-              <span className="h-2 w-2 rounded-full bg-[#73F94C]" /> live pe ecranul mare
+            <span className="edge inline-flex h-8 items-center gap-2 rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/80 uppercase">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-[#73F94C]" /> live pe ecranul mare
             </span>
           ) : (
-            <span className="rounded-full bg-[#D12696]/30 px-3 py-1 text-xs font-semibold">fără ecranul mare</span>
+            <span className="edge inline-flex h-8 items-center gap-2 rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/65 uppercase">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-[#FD7FD2]" /> fără ecranul mare
+            </span>
           )}
         </div>
-        <div className="text-center">
+        <div className="w-full text-center">
           <div
             aria-live="off"
-            className="text-[44vw] leading-[0.8] font-black tabular-nums"
-            style={{ ...displayNum, color: heat, textShadow: score >= 85 ? `0 0 40px ${heat}` : "none", transition: "color 150ms linear" }}
+            className="text-[44vw] leading-[0.8] font-black tracking-[-0.02em] tabular-nums"
+            style={{ ...displayNum, color: heat, textShadow: score >= 85 ? `0 0 40px ${heat}` : "none", transition: `color ${scoreEase}` }}
           >
             {score}
           </div>
-          <p className="mt-3 text-lg text-white/70 tabular-nums">vârf {g.toFixed(1).replace(".", ",")} g</p>
+          <p className="mt-4 text-[17px] text-white/65 tabular-nums">vârf {g.toFixed(1).replace(".", ",")} g</p>
           {song && (
-            <p className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[15px]">
-              <span aria-hidden>♪</span>
+            <p className="edge mx-auto mt-8 flex max-w-full items-center gap-2 rounded-[20px] bg-white/[0.06] px-4 py-3 text-left text-[15px]">
+              <span aria-hidden className="text-[#FD7FD2]">
+                ♪
+              </span>
               <span className="truncate font-semibold">{song.title}</span>
-              <span className="truncate text-white/60">· {song.artist}</span>
+              <span className="truncate text-white/65">· {song.artist}</span>
             </p>
           )}
         </div>
-        <button onClick={leavePit} className="press material w-full rounded-full border border-white/15 p-5 text-xl font-bold">
+        <SecondaryButton onClick={leavePit} className="material h-16">
           Ies din pit
-        </button>
+        </SecondaryButton>
       </Screen>
     );
   }
 
   return (
-    <Screen className="flex flex-col justify-center gap-6 px-6 py-[max(2rem,env(safe-area-inset-top))]">
+    <Screen className="flex flex-col justify-center gap-6 px-5 py-[max(2rem,env(safe-area-inset-top))]">
       <div className="space-y-3">
-        <Eyebrow>Moshpit Meter</Eyebrow>
-        <Title className="text-6xl">
+        <Eyebrow accent>Moshpit Meter</Eyebrow>
+        <Title>
           Mosh
           <br />
           <span className="text-[#EE43DF]">Mode</span>
@@ -238,54 +244,68 @@ export default function MoshPage() {
       </div>
 
       {phase === "done" && best && (
-        <div className="rise rounded-3xl bg-[#0B1B45] p-5 ring-1 ring-white/10">
+        <div className="rise depth rounded-[20px] bg-[#0B1B45] p-5">
           <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
           <p
-            className="mt-1 text-8xl leading-[0.85] font-black tabular-nums"
+            className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
             style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
           >
             {best.score}
           </p>
-          <p className="mt-2 text-white/70 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
+          <p className="mt-2 text-[15px] text-white/65 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
           {best.song && (
-            <p className="mt-2 text-[15px]">
-              la ♪ <b>{best.song.title}</b> · {best.song.artist}
+            <p className="mt-3 text-[15px] text-white/65">
+              la ♪ <b className="font-semibold text-white">{best.song.title}</b> · {best.song.artist}
             </p>
           )}
-          <p className="mt-3 text-sm text-white/50">Intră automat în Wrapped-ul tău.</p>
+          {best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
         </div>
       )}
 
-      <p className="text-[17px] leading-relaxed text-white/75">
+      <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
         Ține telefonul în mână, cu ecranul aprins, și sari. Scorul tău apare live pe ecranul mare.
       </p>
 
-      <input
-        value={nickname}
-        onChange={(e) => setNickname(e.target.value)}
-        placeholder="Nickname (apare pe ecranul mare)"
-        maxLength={16}
-        autoCorrect="off"
-        enterKeyHint="go"
-        className="rounded-2xl bg-[#0B1B45] px-5 py-4 text-xl outline-none ring-[#EE43DF] placeholder:text-base placeholder:text-white/40 focus:ring-2"
-      />
-      <PrimaryButton onClick={enterPit} className="py-6 text-2xl">
-        {phase === "done" ? "Încă o dată" : "Intru în pit"}
-      </PrimaryButton>
+      <div className="space-y-3">
+        <input
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
+          placeholder="Nickname (apare pe ecranul mare)"
+          aria-label="Nickname"
+          maxLength={16}
+          autoCorrect="off"
+          enterKeyHint="go"
+          className="field"
+        />
+        <PrimaryButton onClick={enterPit}>{phase === "done" ? "Încă o dată" : "Intru în pit"}</PrimaryButton>
+      </div>
 
       {error === "denied" && (
-        <div role="alert" className="rise rounded-3xl bg-[#D12696]/25 p-4 ring-1 ring-[#FD7FD2]/50">
-          <p className="font-bold">N-avem acces la senzorul de mișcare.</p>
-          <p className="mt-1 text-sm text-white/80">
-            Pe iPhone: Setări → Apps → Safari → activează „Motion &amp; Orientation Access”, apoi reîncarcă pagina și apasă
-            din nou.
-          </p>
+        <div role="alert" className="rise edge rounded-[20px] bg-[#0B1B45] p-4">
+          <div className="flex gap-3">
+            <ErrorDot />
+            <div>
+              <p className="text-[17px] font-semibold tracking-[-0.01em]">N-avem acces la senzorul de mișcare.</p>
+              <p className="mt-1 text-[15px] leading-snug text-white/65">
+                Pe iPhone: Setări → Apps → Safari → activează „Motion &amp; Orientation Access”, apoi reîncarcă pagina și
+                apasă din nou.
+              </p>
+              {/* Safari pe desktop ajunge tot aici (are requestPermission, dar nu are senzor) */}
+              <p className="mt-3 mb-3 text-[15px] text-white/65">Sau deschide pe telefon:</p>
+            </div>
+          </div>
+          <Qr path="/mosh" size={180} />
         </div>
       )}
       {error === "no-sensor" && (
-        <div role="alert" className="rise rounded-3xl bg-[#0B1B45] p-4">
-          <p className="font-bold">Dispozitivul ăsta nu are senzor de mișcare.</p>
-          <p className="mb-3 text-sm text-white/60">Deschide pe telefon:</p>
+        <div role="alert" className="rise edge rounded-[20px] bg-[#0B1B45] p-4">
+          <div className="flex gap-3">
+            <ErrorDot />
+            <div>
+              <p className="text-[17px] font-semibold tracking-[-0.01em]">Dispozitivul ăsta nu are senzor de mișcare.</p>
+              <p className="mt-1 mb-3 text-[15px] text-white/65">Deschide pe telefon:</p>
+            </div>
+          </div>
           <Qr path="/mosh" size={180} />
         </div>
       )}
