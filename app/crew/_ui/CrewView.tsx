@@ -284,7 +284,8 @@ function JoinScreen({ data, wrapped, onJoined }: { data: CrewData; wrapped: "rea
           <input type="checkbox" className="sr-only" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <Check on={consent} />
           <span className="text-[15px] leading-snug">
-            Sunt de acord ca membrii crew-ului să vadă datele de mai sus. Crew-ul nu mai e vizibil după 7 zile.
+            Sunt de acord ca membrii crew-ului să vadă datele de mai sus. Crew-ul nu mai e vizibil după 7 zile. La
+            „Premiile găștii”, cifrele mele pleacă la AI fără poreclă.
           </span>
         </label>
         {wrapped === "none" && (

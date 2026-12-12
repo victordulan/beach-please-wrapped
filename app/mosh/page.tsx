@@ -29,7 +29,7 @@ import { lateSong, leaveOutcome, withEndSong } from "@/lib/mosh/leave";
 import { attachMoshSong, bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
 import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
-import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
+import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles, warmShareAssets } from "@/lib/share";
 import { myCrews } from "@/lib/crew";
 import { pruneCrews } from "@/lib/crewApi";
 import type { CrewTag, NowPlaying, Vec3 } from "@/lib/types";
@@ -336,6 +336,7 @@ export default function MoshPage() {
       window.addEventListener("devicemotion", onMotion);
       setPhase("pit");
       startLoops();
+      void warmShareAssets(); // fz1: chunk-ul qrcode al cardului de share, adus cât omul e în pit
     };
     const denied = () => {
       starting.current = false;
