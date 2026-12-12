@@ -141,6 +141,20 @@ describe("validateAwards", () => {
     expect(validateAwards({ awards: [aw("M1", "sets", "Bifat", "A dansat cu M2")] }, S).awards).toHaveLength(1);
   });
 
+  it("pomeniri: doar câștigătorul și perechea lui (fără relații inventate)", () => {
+    // M3 n-are nicio legătură cu M2 în date: textul ar pune o relație falsă lângă porecle adevărate
+    expect(validateAwards({ awards: [aw("M3", "days", "Bifat", "Mereu lângă M2")] }, S).awards).toHaveLength(0);
+    expect(validateAwards({ awards: [aw("M3", "days", "Bifat", "Mereu lângă M1")] }, S).awards).toHaveLength(1);
+    expect(validateAwards({ awards: [aw("M3", "days", "Bifat", "M3 n-a lipsit")] }, S).awards).toHaveLength(1);
+  });
+
+  it("companion: doar perechea care a stat cel mai mult, o singură dată", () => {
+    expect(validateAwards({ awards: [aw("M3", "companion")] }, S).awards).toHaveLength(0);
+    const r = validateAwards({ awards: [aw("M1", "companion"), aw("M2", "companion")] }, S);
+    expect(keys(r.awards)).toEqual(["companion:M1"]);
+    expect(r.dropped).toBe(1);
+  });
+
   it("cuvinte interzise și linkuri → aruncat", () => {
     expect(validateAwards({ awards: [aw("M1", "sets", "Bifat", "A băut o bere")] }, S).awards).toHaveLength(0);
     expect(validateAwards({ awards: [aw("M1", "sets", "Bifat", "A doua zi, mahmur")] }, S).awards).toHaveLength(0);
@@ -200,11 +214,11 @@ describe("mergeAwards", () => {
 
   it("AI fără latestShot → regula fixată intră, AI-ul rămâne în față", () => {
     const { stats, byId } = demo();
-    const ids = stats.members.map((m) => m.id);
-    // 5 premii valide, fără latestShot: companion pentru toți cei 5 (fiecare are un companion)
-    const raw = ids.map((id) => ({ title: "Duo", member: id, statKey: "companion", reason: "Împreună." }));
+    // 5 premii valide de la AI, fără latestShot: regulile DEMO42 (6) fără cea fixată
+    const raw = deterministicAwards(stats).filter((a) => a.statKey !== "latestShot");
     const aiAwards = validateAwards({ awards: raw }, stats).awards;
     expect(aiAwards).toHaveLength(5);
+    expect(keys(aiAwards)).not.toContain(`latestShot:${idOf(byId, "Ioana")}`);
     const r = mergeAwards(aiAwards, deterministicAwards(stats));
     expect(keys(r)).toContain(`latestShot:${idOf(byId, "Ioana")}`);
     expect(r.length).toBeLessThanOrEqual(MAX_AWARDS);

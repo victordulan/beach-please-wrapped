@@ -230,13 +230,17 @@ export function validateAwards(raw: unknown, stats: AwardStats): { awards: Award
     const statKey = a.statKey;
     if (!sent.has(member) || !isStatKey(statKey)) continue;
     if (statValue(stats, member, statKey) === null) continue;
-    if (statKey !== "companion" && !leadersOf.get(statKey)!.has(member)) continue;
+    if (!leadersOf.get(statKey)!.has(member)) continue;
+    // o singură pereche „Duo” (M1 cu M4 și M4 cu M1 sunt același premiu)
+    if (statKey === "companion" && awards.some((x) => x.statKey === "companion")) continue;
     const title = cut(clean(a.title), TITLE_MAX);
     const reason = cut(clean(a.reason), REASON_MAX);
     if (!title) continue;
     const text = `${title} ${reason}`;
     if (/http|@/i.test(text)) continue;
-    if ([...text.matchAll(MENTION)].some((m) => !sent.has(`M${Number(m[1])}`) || m[0] !== `M${Number(m[1])}`)) continue;
+    // doar câștigătorul și perechea lui din date: altfel AI-ul ar lega porecle adevărate prin relații inventate
+    const known = new Set([member, stats.members.find((m) => m.id === member)?.companion?.id]);
+    if ([...text.matchAll(MENTION)].some((m) => !known.has(`M${Number(m[1])}`) || m[0] !== `M${Number(m[1])}`)) continue;
     if (numberTokens(text).some((t) => !allowed.has(t))) continue;
     if (BANNED.test(text)) continue;
     const k = `${member}|${statKey}`;
