@@ -14,9 +14,9 @@ import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remo
 import { alpha, BRAND as B, dName, MIX, TYPE } from "@/lib/brand";
 import { EASE, fadeAt, springAt } from "@/lib/motion";
 import { fmtInt, unitRo } from "@/lib/ro";
-import { AiLabel, Beat, Count, Exit, fitName, Handoff, Hero, heroNumSize, Line, SunDisc } from "../kit";
+import { AiText, Beat, Count, Exit, fitName, Handoff, Hero, heroNumSize, Line, SunDisc } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
-import type { SceneProps } from "./shared";
+import { festivalOnly, type SceneProps } from "./shared";
 
 const W = 1080;
 const CONTENT_W = W - 2 * PAD; // 936
@@ -211,7 +211,7 @@ export function IntroScene({ slide, c, x }: SceneProps) {
   const photos = photosOf(slide.big, x.photos);
   const hasHero = photos > 0; // fără cifră (date lipsă), titlul rămâne pe scenă: fără Magic Move și fără ieșire
   // „{festival} {ediție}”, fără ediția dublată când numele se termină deja în ea („Demo Fest 2026”), ca linia de brand
-  const fest = (x.festival ?? "").trim();
+  const fest = festivalOnly(x.festival); // fără „· exemplu · date simulate”: demo-ul e marcat de chrome
   const edition = (x.edition ?? "").trim();
   const brand = fest && edition && fest.endsWith(edition) ? fest : [fest, edition].filter(Boolean).join(" ");
   const nick = nicknameOf(x.nickname);
@@ -317,10 +317,9 @@ export function IntroScene({ slide, c, x }: SceneProps) {
             {ai ? (
               <>
                 <Beat at={F.lead}>
-                  <p style={{ ...TYPE.body, fontSize: 48, color: alpha(ink, 0.85) }}>{ai}</p>
-                </Beat>
-                <Beat at={F.ai} y={12} style={{ marginTop: 2 }}>
-                  <AiLabel color={ink} />
+                  <p style={{ ...TYPE.body, fontSize: 48, color: alpha(ink, 0.85) }}>
+                    <AiText text={ai} color={ink} />
+                  </p>
                 </Beat>
               </>
             ) : (

@@ -90,15 +90,38 @@ export const ACT_OF: Record<string, 1 | 2 | 3 | 4> = {
 };
 
 /**
+ * Cadrul la care persona așteaptă tap-ul: grila, spotul pe insigna ta, „Tu ești…” și „Atinge ca să afli”. Dezvăluirea
+ * curge strict după el; în player, scena nu trece de el până la tap (x.personaHold, Persona.tsx).
+ */
+export const PERSONA_HOLD = 84;
+
+/**
  * Opririle (spec §7): la cadrul `at` al cardului (-1 = ultimul cadru), până la tap sau după `autoMs` (null = doar tap).
- * Noaptea se oprește doar când are ghicitoarea (holdOf / holdFrame cu extras).
+ * Noaptea se oprește doar când are ghicitoarea (holdOf / holdFrame cu extras). Persona: 8 s, ca omul să apuce să atingă
+ * (dezvăluirea e a lui, nu a timer-ului).
  */
 export const HOLDS: Record<string, { at: number; autoMs: number | null }> = {
   quiz: { at: QUIZ_HOLD, autoMs: 8000 },
   night: { at: 40, autoMs: 8000 },
-  persona: { at: 84, autoMs: 4000 },
+  persona: { at: PERSONA_HOLD, autoMs: 8000 },
   summary: { at: -1, autoMs: null },
 };
+
+/** Cel mai mare pas între două cadre consecutive pe care îl luăm drept ritm de redare (peste = seek / tab revenit). */
+export const HOLD_LOOKAHEAD_MAX = 6;
+
+/**
+ * Se armează oprirea acum? Pe un telefon lent, Player-ul sare cadre (82 → 85), iar `frameupdate` vine după ce cadrul
+ * s-a pictat: fără predicție, dezvăluirea de după oprire apare o clipă, apoi player-ul sare înapoi și așteaptă tap-ul.
+ * Regula: oprirea pornește când cadrul următor (cadrul + pasul observat de la `prev`) ar trece de `at`. Pasul 1 = exact
+ * ca înainte (frame ≥ at); pașii care nu sunt ritm (≤ 0, > HOLD_LOOKAHEAD_MAX, fără istoric) contează ca 1.
+ */
+export function shouldArmHold(frame: number, at: number, prev: number | null): boolean {
+  if (!Number.isFinite(frame) || !Number.isFinite(at)) return false;
+  if (frame >= at) return true;
+  const step = prev == null || !Number.isFinite(prev) ? 1 : frame - prev;
+  return frame + (step >= 1 && step <= HOLD_LOOKAHEAD_MAX ? step : 1) > at;
+}
 
 /** Doar cheile proprii: „constructor”, „toString” sau „__proto__” nu sunt carduri. */
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
@@ -157,7 +180,7 @@ export const CARD_FRAMES: Record<string, number> = {
 };
 
 /** Accentul butonului principal (spec §7 „Peak emphasis”), o dată pe vizită: cadrul cardului la care pulsează. */
-export const EMPHASIS: Record<string, number> = { top5: 100, mosh: 110, persona: 84 + 66, summary: 120 };
+export const EMPHASIS: Record<string, number> = { top5: 100, mosh: 110, persona: PERSONA_HOLD + 66, summary: 120 };
 
 /** Bugetul poveștii (spec §5): cel mult 14 carduri; peste, se taie în ordinea asta. Restul nu se taie niciodată. */
 export const MAX_CARDS = 14;

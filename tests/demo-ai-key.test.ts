@@ -14,7 +14,8 @@ const ai: WrappedAI = {
 
 describe("demoRun", () => {
   it("aceeași cheie AI cu sau fără vârf live, oricare ar fi scorul (Mosh pe telefonul de pitch nu răcește demo-ul)", () => {
-    const keys = [demoRun(undefined), demoRun(peak(12)), demoRun(peak(88))].map((r) => r.aiKey);
+    // fără vârf live, scorul e aleatoriu (punctul 6): în bucket-ul mare (≥ 85) cheia e tot cea veche
+    const keys = [demoRun(undefined, () => 0.999), demoRun(peak(12)), demoRun(peak(88))].map((r) => r.aiKey);
     expect(new Set(keys).size).toBe(1);
     expect(keys[0]).toBe(DEMO_AI_KEY);
   });

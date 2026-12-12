@@ -183,6 +183,13 @@ describe("quiz pe slide-ul seturilor (Wrapped la nivel Spotify, #22)", () => {
   it("egalitate la minute → fără quiz (nu există un răspuns corect clar)", () => {
     expect(quizOf([set("Alfa", 30, 1), set("Beta", 30, 2)])).toBeUndefined();
   });
+
+  it("egalitate pe locul 3 → aceeași variantă ca top 5 din story (poze, apoi numele), nu ordinea seturilor", () => {
+    // storyExtras.byArtist: minute desc, poze desc, nume (ro). Altfel chip-ul „La quiz ai zis X” din Top5 numea alt artist.
+    const q = quizOf([set("Alfa", 90, 1), set("Beta", 60, 2), set("Zulu", 52, 3), set("Delta", 52, 4)]);
+    expect(q?.options).toContain("Delta");
+    expect(q?.options).not.toContain("Zulu");
+  });
 });
 
 describe("rezumatul de pe outro (cardul final de share, #22)", () => {

@@ -56,7 +56,8 @@ function rankArtists(sets: WrappedStats["sets"], key: (a: ArtistTotal) => number
     by.set(m.artist, a);
   }
   const cmp = (x: number[], y: number[]) => x.reduce((r, v, k) => r || y[k] - v, 0);
-  return [...by.values()].sort((a, b) => cmp(key(a), key(b)));
+  // egalitate → mai multe poze, apoi numele (ro), ca storyExtras.byArtist: quiz-ul și top 5 din story aleg același artist
+  return [...by.values()].sort((a, b) => cmp(key(a), key(b)) || b.photos - a.photos || a.artist.localeCompare(b.artist, "ro"));
 }
 
 /** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */

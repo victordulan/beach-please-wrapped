@@ -89,6 +89,10 @@ export type StoryExtras = {
   };
   /** Răspunsul la ghicitoarea nopții (index; -1 = a trecut singur; null/lipsă = încă nu). Îl pune RemotionStory. */
   nightAnswer?: number | null;
+  /** Doar în player (RemotionStory): true = ghicitoarea nopții așteaptă răspunsul la oprire (scena nu trece de f40). */
+  nightHold?: boolean;
+  /** Doar în player (RemotionStory): true = persona așteaptă tap-ul la PERSONA_HOLD (scena nu trece de oprire). */
+  personaHold?: boolean;
   /** Cardul mosh: varianta, eyebrow-ul cu ora reală, scorul, piesa (doar titluri permise) și dacă e simulat. */
   mosh?: {
     variant: "festival" | "clip" | "today" | "other" | "empty";
@@ -108,6 +112,14 @@ export type StoryExtras = {
 
 export type SceneProps = { slide: SlideData; c: SlideColors; x: StoryExtras; duration: number };
 
+
+/**
+ * Doar numele festivalului, fără nota din spate („{festival} · exemplu · date simulate” în demo și în modul bilet).
+ * Demo-ul rămâne marcat de chrome („Demo · date fictive”), de linia de brand și de rezumat; în propozițiile
+ * cardurilor nota nu mai lungește rândul (eyebrow-ul intro-ului se tăia în elipsă, outro-ul spunea „Ne vedem la … ·
+ * exemplu · date simulate.”).
+ */
+export const festivalOnly = (festival?: string) => (festival ?? "").split(" · ")[0].trim();
 
 export const nums = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
 export const isNum = (s: string) => /^\d+([.,]\d+)?$/.test(s);

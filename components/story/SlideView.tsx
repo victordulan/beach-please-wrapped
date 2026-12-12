@@ -33,11 +33,12 @@ export default function SlideView({ slide }: { slide: SlideData }) {
       )}
       {slide.photos?.length ? <Photos photos={slide.photos} /> : null}
       {slide.sub && <p className="text-2xl font-semibold leading-snug">{slide.sub}</p>}
-      {slide.badge && (
+      {slide.badge && slide.badge !== "text generat cu AI" && (
         <span className="self-start rounded-full bg-black/25 px-3 py-1 text-sm font-semibold">{slide.badge}</span>
       )}
-      {slide.aiNote && slide.badge !== "text generat cu AI" && (
-        <span className="self-start text-xs font-semibold uppercase tracking-wider opacity-70">✦ text generat cu AI</span>
+      {/* marcajul AI (Art. 9.2): mic și discret, dar mereu vizibil când textul e de la AI */}
+      {(slide.aiNote || slide.badge === "text generat cu AI") && (
+        <span className="self-start text-[11px] leading-none font-semibold tracking-[0.04em] opacity-50">✦ text generat cu AI</span>
       )}
     </div>
   );

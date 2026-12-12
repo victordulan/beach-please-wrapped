@@ -6,6 +6,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import RemotionStory, { STORY_CSS, type StoryCard, type StoryControls, type StoryNote } from "@/components/story/RemotionStory";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import SlideView from "@/components/story/SlideView";
+import StoryMusic, { musicBusy, musicCard } from "@/components/story/StoryMusic";
 import StoryPlayer from "@/components/story/StoryPlayer";
 import { deviceId, track } from "@/lib/events";
 import { isInAppBrowser } from "@/lib/inApp";
@@ -34,6 +35,23 @@ const PRIMARY =
   "sx-press sx-focus pointer-events-auto inline-flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--sx-pri-bg)] px-5 text-[17px] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap text-[var(--sx-pri-fg)]";
 const ICON =
   "sx-press sx-focus pointer-events-auto grid size-[52px] shrink-0 place-items-center rounded-full bg-[var(--sx-quiet)] text-[var(--sx-ink-b)] shadow-[inset_0_0_0_1px_var(--sx-hair)]";
+
+/** Cardul curent → muzica (imperativ: fără state, deci fără re-randări ale poveștii). */
+const onCard = (_orig: number, key: string) => musicCard(key);
+/** Foaia de share / salvarea: povestea și muzica stau cât e deschisă. */
+const withMusic =
+  (render: (c: StoryCard, ctl: StoryControls) => ReactNode) =>
+  (c: StoryCard, ctl: StoryControls): ReactNode =>
+    render(c, {
+      pause: () => {
+        musicBusy(true);
+        ctl.pause();
+      },
+      resume: () => {
+        musicBusy(false);
+        ctl.resume();
+      },
+    });
 
 /** Eticheta butonului principal: un rând, se taie cu „…” dacă nu încape (rândul nu-și schimbă niciodată înălțimea). */
 const Label = ({ children }: { children: ReactNode }) => <span className="min-w-0 truncate">{children}</span>;
@@ -243,7 +261,14 @@ export default function StoryScreen({
     );
   };
 
-  if (ex) return <RemotionStory slides={slideData} extras={ex} actions={actions} note={note} onClose={onClose} />;
+  // muzica de fundal (punctul 4, originală, procedurală): cardul vine din onIndexChange, foaia de share din ctl
+  if (ex)
+    return (
+      <>
+        <StoryMusic />
+        <RemotionStory slides={slideData} extras={ex} actions={withMusic(actions)} note={note} onClose={onClose} onIndexChange={onCard} />
+      </>
+    );
 
   // fără extras: player-ul simplu, cu același rând de jos (pe fundal de noapte)
   const footer = (i: number) => (

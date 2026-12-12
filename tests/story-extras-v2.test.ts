@@ -719,7 +719,11 @@ describe("v2 val 2 · mosh", () => {
     expect(isDemoStats(demoRun(undefined).stats)).toBe(true);
     expect(isDemoStats(structuredClone(DEMO.stats))).toBe(true);
     expect(isDemoStats(withSets(DEMO.stats.sets.slice(1)))).toBe(false);
-    expect(isDemoStats(withSets(DEMO.stats.sets.map((s, k) => (k === 3 ? { ...s, firstAt: new Date(T("2026-07-10T20:30:00+03:00")) } : s))))).toBe(false);
+    // demo-ul are minute aleatoare pe set (demoRun): orele se schimbă, sloturile și id-urile fictive rămân → tot demo
+    expect(isDemoStats(withSets(DEMO.stats.sets.map((s, k) => (k === 3 ? { ...s, firstAt: new Date(T("2026-07-10T20:30:00+03:00")) } : s))))).toBe(true);
+    // alte poze (id-uri reale) pe aceleași sloturi: nu e demo
+    expect(isDemoStats(withSets(DEMO.stats.sets.map((s, k) => (k === 3 ? { ...s, mediaIds: ["x"] } : s))))).toBe(false);
+    expect(isDemoStats(withSets(DEMO.stats.sets.map((s, k) => (k === 3 ? { ...s, slotId: DEMO.stats.sets[4].slotId } : s))))).toBe(false);
     expect(isDemoStats(empty)).toBe(false);
     expect(buildStoryExtras(structuredClone(DEMO.stats), "mosh_pit_menace", "Demo Fest").mosh?.simulated).toBe(true);
     // același vârf fictiv, dar pe alte statistici: nu e demo

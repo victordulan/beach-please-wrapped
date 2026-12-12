@@ -12,14 +12,14 @@
 // Cerul e viu (spec §1.0): lumina de la orizont și un nor plutesc încet, noaptea are stele care se rotesc lent;
 // tipul și datele stau pe loc după ce s-au așezat. Fără nume de festival sau artiști aici: totul vine din StoryExtras.
 import { memo, type CSSProperties } from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Freeze, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { alpha, BRAND as B, dNum, MIX, TYPE } from "@/lib/brand";
 import { FESTIVAL } from "@/lib/festival";
 import { hasNightGuess, HOLDS } from "@/lib/quizFlow";
 import { EASE, fadeAt, springAt } from "@/lib/motion";
 import { capRo, dateRo, unitRo, weekdayRo } from "@/lib/ro";
 import type { SlideData } from "@/lib/types";
-import { AiLabel, Beat, Exit, Eyebrow, Hero, heroNumSize, Line } from "../kit";
+import { AiText, Beat, Exit, Eyebrow, Hero, heroNumSize, Line } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
 import type { SceneProps, StoryExtras } from "./shared";
 
@@ -316,7 +316,22 @@ function columnHeight(verdictLines: number, line: string | undefined, ai: boolea
   return h;
 }
 
-export function NightScene({ slide: slide0, x }: SceneProps) {
+/**
+ * Ghicitoarea nopții în player: cât `x.nightHold` e true (fără răspuns încă), tot ce e după oprire se randează ca oprirea
+ * (<Freeze>), ca la persona. Un player care sare cadre pe un telefon lent nu mai pictează scrub-ul înainte de oprire.
+ * Fără câmp (QA, capturi) sau după răspuns: cadrul real (aceeași scenă, același aspect).
+ */
+export function NightScene(props: SceneProps) {
+  const frame = useCurrentFrame();
+  const held = props.slide.key === "night" && props.x.nightHold === true && props.x.nightAnswer == null;
+  return (
+    <Freeze frame={HOLD} active={held && frame > HOLD}>
+      <NightBody {...props} />
+    </Freeze>
+  );
+}
+
+function NightBody({ slide: slide0, x }: SceneProps) {
   const slide = { ...slide0, ...((x as { __qaSlide?: Partial<SlideData> }).__qaSlide ?? {}) }; // QA-TEMP
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -634,15 +649,8 @@ export function NightScene({ slide: slide0, x }: SceneProps) {
           {line && (
             <div style={{ alignSelf: "stretch", marginTop: verdict ? 16 : 0 }}>
               <Line at={T.line} style={LINE}>
-                {line}
+                {ai ? <AiText text={line} color={B.white} /> : line}
               </Line>
-            </div>
-          )}
-          {line && ai && (
-            <div style={{ marginTop: 16 }}>
-              <Beat at={T.line + 4} y={12}>
-                <AiLabel color={B.white} />
-              </Beat>
             </div>
           )}
           {m.badge && (

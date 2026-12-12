@@ -2,15 +2,16 @@
 
 // design-v2 §6.13 „Cel mai tare ai sărit la” (mosh, PEAK 2). Wash night (fundalul viu din kit), card radial: totul e centrat.
 // Beat 1: setup + piesa ca D-NAME + meta. Magic Move: piesa scade la .5 în antet, meta doar translatează.
-// Beat 2: instrumentul din lib/heatGauge (42 de LED-uri pe 240°) se aprinde accelerat; scorul se rotește (odometru) și
+// Beat 2: instrumentul (arc continuu pe 240°, gradient de căldură) se umple 0 → scor; scorul se rotește (odometru) și
 // aterizează cu arcul hero (1.15 → 1), cu UNICUL inel de șoc din poveste. Beat 3: statisticile, vârful în g, „Simulat”.
 // Stratul de conținut din spate (spec §1.0): scântei în culorile HEAT care urcă încet din pit, mai multe la scor mare;
-// textul și datele stau pe loc după ~f141. Gol: inelul stins cu „?” și invitația. Fără shake, flash sau glow.
+// textul și datele stau pe loc după ~f141. Gol: inelul stins cu „?” și invitația. Fără shake sau flash; singura aură e
+// cea a vârfului arcului (pulsează o dată la aterizarea cifrei).
 // Datele: x.mosh (lib/storyExtras); fără el, rezerva din slide.big / slide.sub / x.moshToday / x.moshMeta. Fără nume în cod.
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { alpha, BRAND as B, dName, dNum, HEAT, TYPE } from "@/lib/brand";
-import { ledSegments, litCount, scoreInk } from "@/lib/heatGauge";
+import { scoreInk } from "@/lib/heatGauge";
 import { fadeAt, springAt } from "@/lib/motion";
 import { moshMoreRows } from "@/lib/storyExtras";
 import type { SlideColors } from "@/lib/slideTheme";
@@ -33,8 +34,7 @@ const T = {
   move: 40, // Magic Move: piesa în antet
   metaMove: 42, // meta vine după piesă (follow-through de 2 cadre)
   gauge: 48, // inelul stins intră după ce trece meta
-  ignite: 56, // LED-ul 0; ultimul la f95
-  igniteSpan: 40,
+  ignite: 56, // umplerea arcului pornește; ajunge la scor la f96 (land)
   land: 96, // cifra aterizează
   ring: 98, // inelul de șoc pornește la impact
   ringDur: 18,
@@ -42,8 +42,6 @@ const T = {
   stats: 118, // stagger 3
   kicker: 126, // vârful, apoi „Simulat” la +2 (spec f146, adus mai devreme: totul stă de la f141, 45 de cadre până la cue)
 } as const;
-const LED_FADE = 4;
-const IGNITE_END = T.ignite + T.igniteSpan + LED_FADE;
 const ROLL_DUR = 10; // 320 ms pe coloană
 const ROLL_STAGGER = 2;
 
@@ -81,53 +79,172 @@ const STATS_Y = 1300;
 const STATS_H = Math.round(96 * 0.8 + 14 + 38 * 1.2); // 136
 const CONTENT_END = 1600;
 
-// ── Instrumentul (geometria din lib/heatGauge, în coordonatele canvas-ului) ─────────────────────────────────
-const SEGS = ledSegments(GAUGE);
+// ── Instrumentul: un arc continuu de 240° (golul jos), pistă și umplere pe aceeași geometrie și cu aceleași capete ──
+// Umplerea e un gradient de-a lungul arcului, desenat din felii scurte care se suprapun (fără cusături, fără conic-gradient
+// sau mască, deci merge la fel în player și în PNG). Pornește de la un albastru rece, dar luminos (nu bleumarinul HEAT[0],
+// care dispărea pe night), trece prin violet → magenta → roz și urcă spre lime printr-o punte de piersică (interpolare OKLab,
+// fără griul din mijlocul unui amestec RGB roz–lime). Vârful arcului e un cap rotund, cu miez alb și o aură în culoarea lui.
+const R_MID = (GAUGE.rOut + GAUGE.rIn) / 2; // 385
+const SW = 68; // grosimea arcului
+const SWEEP = 240;
+const A0 = -SWEEP / 2;
 const BOX = { x: GAUGE.cx - GAUGE.rOut, y: GAUGE.cy - GAUGE.rOut, w: 2 * GAUGE.rOut, h: Math.ceil(GAUGE.rOut * 1.5) + 4 };
 const VIEW = `${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`;
-const TRACK_D = SEGS.map((s) => s.d).join("");
 const SVG_STYLE: CSSProperties = { position: "absolute", left: 0, top: 0, width: BOX.w, height: BOX.h, overflow: "visible" };
 const ORIGIN = `${GAUGE.cx - BOX.x}px ${GAUGE.cy - BOX.y}px`;
 
-/** Pista stinsă: cele 42 de segmente într-un singur path static (memo). */
+const f2 = (v: number) => (Math.round(v * 100) / 100).toString();
+/** Punct pe arcul de mijloc; 0° = sus, în sensul acelor de ceas. */
+function pt(deg: number, r = R_MID): { x: number; y: number } {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return { x: GAUGE.cx + r * Math.cos(a), y: GAUGE.cy + r * Math.sin(a) };
+}
+const angleAt = (score: number) => A0 + (Math.max(0, Math.min(100, score)) / 100) * SWEEP;
+function arcD(a0: number, a1: number, r = R_MID): string {
+  const p0 = pt(a0, r);
+  const p1 = pt(a1, r);
+  return `M${f2(p0.x)} ${f2(p0.y)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${f2(p1.x)} ${f2(p1.y)}`;
+}
+const TRACK_D = arcD(A0, A0 + SWEEP);
+
+// Rampa de culoare (OKLab): pozițiile sunt scoruri. Lime plin de la 91; între 86 și 91 (cifra e deja lime) vârful e verde-lime.
+type Lch = [number, number, number];
+function hexToLch(hex: string): Lch {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255)];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B2 = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B2), ((Math.atan2(B2, A) * 180) / Math.PI + 360) % 360];
+}
+function lchToHex([L, C, H]: Lch): string {
+  const h = (H * Math.PI) / 180;
+  const A = C * Math.cos(h);
+  const B2 = C * Math.sin(h);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B2) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B2) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B2) ** 3;
+  const enc = (c: number) => {
+    const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.max(0, c) ** (1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(1, v)) * 255);
+  };
+  const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  return `#${rgb.map((c) => enc(c).toString(16).padStart(2, "0")).join("")}`;
+}
+const RAMP: { at: number; lch: Lch }[] = (
+  [
+    [0, "#4C63F2"], // rece, dar luminos: se vede de la primul grad pe night
+    [24, "#7B45E0"],
+    [42, "#B02FC4"],
+    [55, B.deep],
+    [66, B.magenta],
+    [75, B.pink],
+    [83, "#FFA98C"], // apusul scurt dintre roz și lime: piersică, nu portocaliu saturat
+    [91, B.lime],
+    [100, B.lime],
+  ] as const
+).map(([at, hex]) => ({ at, lch: hexToLch(hex) }));
+/** Culoarea arcului la scorul v (0..100). */
+function rampAt(v: number): string {
+  const x = Math.max(0, Math.min(100, v));
+  let k = 0;
+  while (k < RAMP.length - 2 && x > RAMP[k + 1].at) k++;
+  const a = RAMP[k];
+  const b = RAMP[k + 1];
+  const t = b.at === a.at ? 0 : (x - a.at) / (b.at - a.at);
+  // în OKLab (linie dreaptă între două trepte vecine): fără benzi saturate de nuanțe intermediare; treptele sunt
+  // destul de apropiate (piersica face puntea roz → lime) ca amestecul să nu treacă prin gri
+  const lab = (c: Lch) => [c[0], c[1] * Math.cos((c[2] * Math.PI) / 180), c[1] * Math.sin((c[2] * Math.PI) / 180)];
+  const [la, aa, ba] = lab(a.lch);
+  const [lb, ab, bb] = lab(b.lch);
+  const A = aa + (ab - aa) * t;
+  const B2 = ba + (bb - ba) * t;
+  return lchToHex([la + (lb - la) * t, Math.hypot(A, B2), ((Math.atan2(B2, A) * 180) / Math.PI + 360) % 360]);
+}
+
+// Feliile umplerii: 240 × 1°, fiecare cu 0,6° peste următoarea (vecina o acoperă cu aproape aceeași culoare: fără cusătură;
+// la 2° se vedeau trepte în zona unde culoarea se schimbă repede).
+const SLICES = 240;
+const SLICE_DEG = SWEEP / SLICES;
+const SLICE_OVER = 0.6;
+const SLICE = Array.from({ length: SLICES }, (_, k) => ({
+  a0: A0 + k * SLICE_DEG,
+  from: (k / SLICES) * 100,
+  color: rampAt(((k + 0.5) / SLICES) * 100),
+  d: arcD(A0 + k * SLICE_DEG, A0 + (k + 1) * SLICE_DEG + SLICE_OVER),
+}));
+const START = pt(A0);
+const START_COLOR = rampAt(0);
+/** Perf: feliile întregi ca elemente JSX create o dată (aceleași obiecte la fiecare cadru: React nu le mai compară). */
+const SLICE_EL = SLICE.map((s, k) => <path key={k} d={s.d} fill="none" stroke={s.color} strokeWidth={SW} />);
+
+/** Pista: același arc, cu capete rotunde. Statică (memo). */
 const Track = memo(function Track({ color }: { color: string }) {
   return (
     <svg aria-hidden viewBox={VIEW} style={SVG_STYLE}>
-      <path d={TRACK_D} fill={color} />
+      <path d={TRACK_D} fill="none" stroke={color} strokeWidth={SW} strokeLinecap="round" />
     </svg>
   );
 });
 
-/** Cadrul la care se aprinde LED-ul i din `lit`: f56 + round(40 · (i/lit)^0.65), o secvență care accelerează. */
-const igniteAt = (i: number, lit: number) => T.ignite + Math.round(T.igniteSpan * Math.pow(i / Math.max(1, lit), 0.65));
-const EASE_OUT = { ...clamp, easing: Easing.out(Easing.cubic) };
-
-/** După aprindere: LED-urile aprinse, câte un path pe culoare HEAT (≤ 7 noduri în loc de 42). */
-const LitStill = memo(function LitStill({ lit }: { lit: number }) {
-  const byColor = new Map<string, string>();
-  for (const s of SEGS.slice(0, lit)) byColor.set(s.color, (byColor.get(s.color) ?? "") + s.d);
+/**
+ * Umplerea până la scorul `v` (0..100). Capetele sunt cercuri desenate SUB felii: la început și la vârf se vede doar
+ * jumătatea din afară, deci capătul e rotund ca la pistă, fără un disc de altă culoare peste gradient. Miezul alb al
+ * vârfului stă deasupra. Memo: după ce umplerea ajunge la scor, `v` nu se mai schimbă.
+ */
+const Fill = memo(function Fill({ v }: { v: number }) {
+  if (v <= 0) return null;
+  const end = angleAt(v);
+  const tip = pt(end);
+  const tipColor = rampAt(v);
+  const full = Math.floor((v / 100) * SLICES);
   return (
     <svg aria-hidden viewBox={VIEW} style={SVG_STYLE}>
-      {[...byColor].map(([color, d]) => (
-        <path key={color} d={d} fill={color} />
-      ))}
-    </svg>
-  );
-});
-
-/** LED-urile aprinse, în culorile HEAT. `t` e plafonat după ultima aprindere, deci după f100 nu se mai randează (memo). */
-const Lit = memo(function Lit({ lit, t, fps, reduced }: { lit: number; t: number; fps: number; reduced: boolean }) {
-  if (t >= IGNITE_END && (!reduced || fadeAt(t, fps, T.ignite) >= 1)) return <LitStill lit={lit} />;
-  return (
-    <svg aria-hidden viewBox={VIEW} style={SVG_STYLE}>
-      {SEGS.slice(0, lit).map((s) => {
-        const at = igniteAt(s.i, lit);
-        const o = reduced ? fadeAt(t, fps, T.ignite) : interpolate(t, [at, at + LED_FADE], [0, 1], EASE_OUT);
-        return o > 0 ? <path key={s.i} d={s.d} fill={s.color} opacity={o < 1 ? Number(o.toFixed(3)) : undefined} /> : null;
+      <circle cx={f2(START.x)} cy={f2(START.y)} r={SW / 2} fill={START_COLOR} />
+      <circle cx={f2(tip.x)} cy={f2(tip.y)} r={SW / 2} fill={tipColor} />
+      {SLICE.slice(0, full).map((s, k) => {
+        // ultima felie întreagă nu trece de vârf (altfel suprapunerea ei ar ieși în fața capului rotund)
+        if (k === full - 1 && (v / 100) * SLICES - full < SLICE_OVER / SLICE_DEG) return <path key={k} d={arcD(s.a0, end)} fill="none" stroke={s.color} strokeWidth={SW} />;
+        return SLICE_EL[k];
       })}
+      {full < SLICES && end > SLICE[full].a0 + 0.01 && <path d={arcD(SLICE[full].a0, end)} fill="none" stroke={rampAt(v)} strokeWidth={SW} />}
+      <circle cx={f2(tip.x)} cy={f2(tip.y)} r={SW * 0.16} fill={B.white} opacity={0.92} />
     </svg>
   );
 });
+
+/** Aura vârfului: radial-gradient în culoarea scorului, mai puternică o clipă la aterizarea cifrei. */
+function TipGlow({ v, boost }: { v: number; boost: number }) {
+  if (v <= 0) return null;
+  const tip = pt(angleAt(v));
+  const color = rampAt(v);
+  const size = 300;
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: size,
+        height: size,
+        transform: `translate(${(tip.x - BOX.x - size / 2).toFixed(1)}px, ${(tip.y - BOX.y - size / 2).toFixed(1)}px)`,
+        background: `radial-gradient(circle, ${alpha(color, 0.55)} 0%, ${alpha(color, 0.22)} 32%, ${alpha(color, 0)} 68%)`,
+        opacity: Number(Math.min(1, 0.75 + 0.25 * boost).toFixed(3)),
+        scale: (1 + 0.18 * boost).toFixed(3),
+      }}
+    />
+  );
+}
+
+/** Umplerea: pornește la f56 și ajunge la scor exact când aterizează cifra (f96), lent la plecare, apoi „trântește”. */
+const SWEEP_EASE = Easing.bezier(0.55, 0, 0.2, 1);
+const fillAt = (frame: number, score: number) => score * SWEEP_EASE(interpolate(frame, [T.ignite, T.land], [0, 1], clamp));
+const EASE_OUT = { ...clamp, easing: Easing.out(Easing.cubic) };
 
 // ── Scânteile din spate (stratul de conținut care respiră și în hold, spec §1.0) ─────────────────────────────
 // Căldura scorului urcă din „pit”: scântei în culorile HEAT ies din golul de jos al instrumentului (y 1230) și urcă
@@ -508,11 +625,13 @@ export function MoshScene({ slide, c, x }: SceneProps) {
   const tagY = md.simulated && !tagInline ? y : null;
 
   // Instrumentul intră (opacitate + scale .94 → 1) după ce trece meta; LED-urile se aprind de la f56.
-  const lit = litCount(score);
+  // reduced motion: arcul plin, doar cu fade; altfel umplerea 0 → scor (memo-ul Fill o îngheață după f96)
+  const fillV = reduced ? score : frame < T.ignite ? 0 : frame >= T.land ? score : Number(fillAt(frame, score).toFixed(2));
+  const fillO = reduced ? fadeAt(frame, fps, T.ignite) : 1;
+  const boost = reduced ? 0 : interpolate(frame, [T.land, T.land + 3, T.land + 22], [0, 1, 0], clamp);
   const gIn = reduced ? 1 : springAt(frame, fps, "smooth", T.gauge);
   const gOpacity = reduced ? fadeAt(frame, fps, T.gauge) : Math.min(1, springAt(frame, fps, "smooth", T.gauge, true));
   const gMoving = !reduced && frame >= T.gauge && frame < T.gauge + 16;
-  const t = Math.max(T.ignite - 1, Math.min(frame, IGNITE_END));
 
   // Cifra: tamburul 0 → scor, aterizează de la 1.15 pe arcul hero (singura depășire a cardului).
   const text = String(score);
@@ -581,7 +700,12 @@ export function MoshScene({ slide, c, x }: SceneProps) {
         }}
       >
         <Track color={alpha(ink, 0.1)} />
-        {frame >= T.ignite && <Lit lit={lit} t={t} fps={fps} reduced={reduced} />}
+        {frame >= T.ignite && (
+          <div style={{ position: "absolute", inset: 0, opacity: fillO }}>
+            <TipGlow v={fillV} boost={boost} />
+            <Fill v={fillV} />
+          </div>
+        )}
       </div>
 
       {frame >= T.land && (

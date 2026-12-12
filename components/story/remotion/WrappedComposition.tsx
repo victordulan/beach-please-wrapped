@@ -1,10 +1,10 @@
 "use client";
 
 import { type ComponentType, memo, useMemo } from "react";
-import { AbsoluteFill, interpolate, Series, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate, Sequence, useCurrentFrame } from "remotion";
 import { alpha, FONT_TEXT } from "@/lib/brand";
 import { EASE } from "@/lib/motion";
-import { CUE_FRAMES, framesOf, storyTimeline } from "@/lib/quizFlow";
+import { CUE_FRAMES, storyTimeline } from "@/lib/quizFlow";
 import { type CardTheme, deckTheme, edgeAt, ink2On } from "@/lib/slideTheme";
 import type { SlideData } from "@/lib/types";
 import { clamp, PAD, useReducedMotion } from "./primitives";
@@ -71,7 +71,13 @@ export function brandLineText(x: Pick<StoryExtras, "festival" | "edition">): str
   const name = (x.festival ?? "").trim();
   const edition = (x.edition ?? "").trim();
   if (!name) return "";
-  return `Wrapped · ${name}${edition && !name.endsWith(edition) ? ` ${edition}` : ""}`;
+  // demo: „{festival} · exemplu · date simulate” → „{festival} {ediție} · date simulate”: ediția lângă nume, iar din
+  // notă rămâne ultima parte (marcajul demo), ca linia (Inter 600 36 pe 936 px) să încapă fără „…”
+  const cut = name.indexOf(" · ");
+  const head = cut > 0 ? name.slice(0, cut) : name;
+  const note = cut > 0 ? name.slice(cut + 3).split(" · ").pop() : "";
+  const withEd = `${head}${edition && !head.endsWith(edition) && !name.endsWith(edition) ? ` ${edition}` : ""}`;
+  return `Wrapped · ${withEd}${note ? ` · ${note}` : ""}`;
 }
 
 /**
@@ -142,30 +148,56 @@ const SunCue = memo(function SunCue({ color, frames }: { color: string; frames: 
   );
 });
 
+type Card = { k: number; key: string; C: ComponentType<SceneProps>; slide: SlideData; start: number; frames: number; card: CardTheme };
+
+/** Ultimul card care a început până la `frame` (căutare binară: startul e crescător). */
+function activeAt(list: readonly Card[], frame: number): number {
+  let lo = 0;
+  let hi = list.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (list[mid].start <= frame) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
 /**
- * O singură scenă montată pe cadru: Series, tăieturi la tap, cue de soare la auto-avans, fără tranziții care se suprapun.
+ * Perf (telefon): Series montează câte un <Sequence> pentru FIECARE card (14), iar toate se re-randează la fiecare cadru,
+ * deși doar unul are conținut. Aici montăm doar <Sequence>-ul cardului activ, cu același `from`/durată ca în Series
+ * (aceeași scenă, același cadru local, același DOM): o singură secvență pe cadru în loc de 14. Cheia = cardul, deci la
+ * tăietură scena se montează din nou, exact ca înainte.
+ */
+function ActiveCard({ list, extras, brand }: { list: readonly Card[]; extras: StoryExtras; brand: string }) {
+  const frame = useCurrentFrame();
+  const a = list[activeAt(list, frame)];
+  if (!a) return null;
+  const { C, card } = a;
+  return (
+    <Sequence key={`${a.key}-${a.k}`} name={a.key} from={a.start} durationInFrames={a.frames}>
+      <C slide={a.slide} c={card.c} x={extras} duration={a.frames} />
+      {brand && <BrandLine text={brand} card={card} />}
+      {card.sunCue && <SunCue color={card.sunCue} frames={a.frames} />}
+    </Sequence>
+  );
+}
+
+/**
+ * O singură scenă montată pe cadru: tăieturi la tap, cue de soare la auto-avans, fără tranziții care se suprapun.
  * Peste fiecare scenă: linia de brand (y 1770) și, în ultimele 9 cadre, cue-ul (dacă are). Temele pe card vin din
  * deckTheme (persona.alt = plum după un card care se termină pe night; rezumatul pe aura reală).
+ * memo: Player-ul re-randează compoziția la fiecare cadru cu aceleași props; așa se re-randează doar ce citește cadrul.
  */
-export function WrappedComposition({ slides, extras, brand: showBrand = true }: WrappedProps) {
-  const cards = useMemo(() => deckTheme(slides.map((s) => s.key), extras), [slides, extras]);
+export const WrappedComposition = memo(function WrappedComposition({ slides, extras, brand: showBrand = true }: WrappedProps) {
+  const list = useMemo<Card[]>(() => {
+    const cards = deckTheme(slides.map((s) => s.key), extras);
+    const tl = storyTimeline(slides); // aceleași starturi ca Series (suma duratelor de dinainte)
+    return slides.map((s, k) => ({ k, key: s.key, C: sceneOf(s.key), slide: s, start: tl[k].start, frames: tl[k].frames, card: cards[k] }));
+  }, [slides, extras]);
   const brand = showBrand ? brandLineText(extras) : "";
   return (
     <AbsoluteFill style={{ background: "#001030" }}>
-      <Series>
-        {slides.map((s, k) => {
-          const C = sceneOf(s.key);
-          const frames = framesOf(s.key);
-          const card = cards[k];
-          return (
-            <Series.Sequence key={`${s.key}-${k}`} name={s.key} durationInFrames={frames}>
-              <C slide={s} c={card.c} x={extras} duration={frames} />
-              {brand && <BrandLine text={brand} card={card} />}
-              {card.sunCue && <SunCue color={card.sunCue} frames={frames} />}
-            </Series.Sequence>
-          );
-        })}
-      </Series>
+      <ActiveCard list={list} extras={extras} brand={brand} />
     </AbsoluteFill>
   );
-}
+});

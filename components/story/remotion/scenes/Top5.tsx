@@ -38,7 +38,7 @@ const T = {
 
 // ── Așezarea (px de compoziție) ──────────────────────────────────────────────────────────────────────────────
 const RIGHT = 1080 - PAD; // 1008
-const ROW = { x: 200, y: [860, 1000, 1140, 1280], h: 120, line: 96, rank: 96, name: 80, nameMin: 64, nameW: 600, min: 44, barY: 108, barH: 6 };
+const ROW = { x: 200, y: [860, 1000, 1140, 1280], h: 120, line: 96, rank: 96, name: 80, nameMin: 48, min: 44, barY: 108, barH: 6 };
 const HERO_TOP = 330; // cutia lui „1”
 const NAME_X = 250;
 const COL_W = RIGHT - NAME_X; // 758: și lungimea barei lui #1, deci scara comună a tuturor barelor
@@ -79,7 +79,7 @@ const fits1 = (t: string, size: number) => fitName(t, { maxWidth: COL_W, size, m
  * altfel un rând (140 → 112); ce nu încape nici la 112 se taie cu elipsă.
  */
 function nameLinesOf(name: string): { size: number; lines: string[]; fits: boolean } {
-  const one = [170, 150, 140, 128, 112].find((s) => fits1(name, s));
+  const one = [170, 150, 140, 128, 112, 96, 88].find((s) => fits1(name, s));
   if (one && one >= 150) return { size: one, lines: [name], fits: true };
   const words = name.trim().split(/\s+/);
   const split = (size?: number) => {
@@ -93,13 +93,14 @@ function nameLinesOf(name: string): { size: number; lines: string[]; fits: boole
     }
     return best;
   };
-  for (const size of [140, 128, 112]) {
+  // treptele mici (96, 88): un nume lung („X & Y”) se micșorează pe două rânduri în loc să se taie în elipsă
+  for (const size of [140, 128, 112, 96, 88]) {
     if (one && one >= size) break; // un rând la fel de mare e mai curat decât două
     const lines = split(size);
     if (lines) return { size, lines, fits: true };
   }
   if (one) return { size: one, lines: [name], fits: true };
-  return { size: 112, lines: split() ?? [name], fits: false };
+  return { size: 88, lines: split() ?? [name], fits: false };
 }
 
 /**
@@ -215,6 +216,13 @@ const RankRow = memo(function RankRow({ rank, name, size, label, final, ratio, i
   );
 });
 
+// Lățimea minutelor (Inter 700 44, em măsurați în Chrome; necunoscute .62): numele ia tot restul rândului.
+const MIN_EM: Record<string, number> = { " ": 0.26, h: 0.6, m: 0.9, i: 0.26, n: 0.6 };
+const minW = (t: string) => [...t].reduce((s, ch) => s + (MIN_EM[ch] ?? 0.62), 0) * ROW.min;
+/** Lățimea numelui pe rând: coloana dintre rang și minute, minus golul de 24 px din NAME_ROW. */
+const ROW_STEPS = [80, 72, 64, 56, 48] as const;
+const rowNameW = (final: string) => RIGHT - ROW.x - 24 - Math.ceil(minW(final));
+
 const rowBox = (y: number): CSSProperties => ({ position: "absolute", left: PAD, top: y, width: RIGHT - PAD, height: ROW.h });
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4; // după ce arcul s-a așezat, props identice → memo nu mai randează
 
@@ -225,7 +233,13 @@ export function Top5Scene({ c, x }: SceneProps) {
 
   const data = useMemo(() => {
     const top = (x.top5 ?? []).filter((r) => r && r.name);
-    const rows = top.slice(1, 5).map((r) => ({ ...r, final: durShort(r.minutes), size: fitName(r.name, { maxWidth: ROW.nameW, size: ROW.name, minSize: ROW.nameMin, lines: 1 }).size }));
+    const rows = top.slice(1, 5).map((r) => {
+      const final = durShort(r.minutes);
+      const maxWidth = rowNameW(final);
+      // D-NAME 80 → 48 (sub treptele kit-ului, care se opresc la 64): un nume de 23 de litere încape fără elipsă
+      const size = ROW_STEPS.find((z) => fitName(r.name, { maxWidth, size: z, minSize: z, lines: 1 }).fits) ?? ROW.nameMin;
+      return { ...r, final, size };
+    });
     const max = Math.max(1, ...top.map((r) => r.minutes || 0));
     const chip = quizChipOf(x, top);
     return { first: top[0], rows, max, hero: top[0] ? lockupOf(top[0].name, !!chip) : null, chip };

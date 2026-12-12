@@ -15,7 +15,7 @@ import {
 import { AftrMark } from "@/components/brand/Logo";
 import { alpha, BRAND as B, FONT_TEXT } from "@/lib/brand";
 import { loadNickname } from "@/lib/crewApi";
-import { barGaps, cardAria, EMPHASIS, expandStory, fitStory, hasNightGuess, holdOf } from "@/lib/quizFlow";
+import { barGaps, cardAria, EMPHASIS, expandStory, fitStory, hasNightGuess, holdOf, shouldArmHold } from "@/lib/quizFlow";
 import { chromeOf, deckTheme, type Edge, lookIndexAt } from "@/lib/slideTheme";
 import type { SlideData } from "@/lib/types";
 import { GUESS_OPT, QUIZ_OPT, type StoryExtras } from "./remotion/scenes";
@@ -180,11 +180,17 @@ export default function RemotionStory({
   const [hold, setHold] = useState<string | null>(null); // cheia cardului oprit: quiz / night / persona / summary
   const [revealed, setRevealed] = useState(false); // persona: după tap (sau după 4 s)
   const [hint, setHint] = useState(false); // „Atinge ca să continui” pe rezumat, după 3 s
-  // linia de brand (y 1770) iese pe jumătate de sub rândul de jos doar pe ecranele late (laptop): acolo n-o desenăm
-  const [brand, setBrand] = useState(true);
+  // Linia de brand (y 1770) nu se desenează unde ar intra sub rândul de jos (telefoanele scurte, Safari cu bare, laptop):
+  // acolo s-ar suprapune cu butoanele și cu textul lor. Cât ții apăsat (chrome-ul ascuns, captură curată) revine.
+  const [brandFits, setBrandFits] = useState(true);
+  const [bare, setBare] = useState(false);
+  const brand = brandFits || bare;
   const inputProps = useMemo(
-    () => ({ slides: flow.slides, extras: { ...base, quizAnswer: answers.quiz, nightAnswer: answers.night }, brand }),
-    [flow, base, answers, brand],
+    // personaHold: cât persona n-a fost dezvăluită, scena nu trece de cadrul opririi (Persona.tsx), oricâte cadre sare
+    // player-ul pe un telefon lent: insigna nu apare niciodată înainte de tap (sau de auto-continuare)
+    // nightHold: la fel pentru ghicitoarea nopții, cât n-a venit răspunsul (Night.tsx, <Freeze> la oprire)
+    () => ({ slides: flow.slides, extras: { ...base, quizAnswer: answers.quiz, nightAnswer: answers.night, nightHold: guess && answers.night === null, personaHold: !revealed }, brand }),
+    [flow, base, answers, revealed, brand, guess],
   );
 
   // starea de rulare, în afara randării (listener-ul de cadre, tap-urile, timerele)
@@ -198,6 +204,7 @@ export default function RemotionStory({
     quiz: null as number | null,
     night: null as number | null,
     nightPick: null as null | { correct: boolean; buzzed: boolean },
+    prev: null as number | null, // cadrul de la frameupdate-ul anterior: pasul de redare (opririle se armează înainte)
     emphasized: false,
     autoTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     hintTimer: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -240,19 +247,29 @@ export default function RemotionStory({
 
   // Capsula de deasupra rândului (toast, indicii): 16 px peste rând; dacă ar intra peste linia de brand (vizibilă pe
   // telefoanele înalte, între cardul canvas și rând), urcă deasupra ei, cu 12 px aer. Scris direct, fără re-randare.
+  // Înălțimea reală a capsulei (indiciul de prima rulare are 2 rânduri): ResizeObserver, ca un toast mai înalt să urce și el.
   useLayoutEffect(() => {
     const row = rowRef.current;
     const slot = slotRef.current;
     if (!row || !slot) return;
-    const rowTop = row.getBoundingClientRect().top - (stageRef.current?.getBoundingClientRect().top ?? 0);
-    const brandTop = fit.top + BRAND_Y * fit.s;
-    const brandBottom = fit.top + (BRAND_Y + BRAND_H) * fit.s;
-    let edge = rowTop - 16; // marginea de jos a capsulei (px de sus)
-    if (brandTop < rowTop && brandBottom > edge - 40) edge = Math.min(edge, brandTop - 12);
-    slot.style.bottom = `${Math.max(0, vp.h - edge).toFixed(1)}px`;
-    // sub rând (telefoane scurte) linia stă ascunsă și apare la „ține apăsat”; doar când ar ieși de sub el, o scoatem
-    const rowBottom = rowTop + row.getBoundingClientRect().height;
-    setBrand(!(brandTop < rowBottom && brandBottom > rowBottom + 1));
+    const place = () => {
+      const rowTop = row.getBoundingClientRect().top - (stageRef.current?.getBoundingClientRect().top ?? 0);
+      const brandTop = fit.top + BRAND_Y * fit.s;
+      const brandBottom = fit.top + (BRAND_Y + BRAND_H) * fit.s;
+      const rowBottom = rowTop + row.getBoundingClientRect().height;
+      // linia atinge rândul (cu 8 px aer deasupra lui) → n-o desenăm cât se vede chrome-ul
+      const fits = !(brandTop < rowBottom && brandBottom > rowTop - 8);
+      const capH = Math.max(40, slot.getBoundingClientRect().height);
+      let edge = rowTop - 16; // marginea de jos a capsulei (px de sus)
+      if (fits && brandTop < rowTop && brandBottom > edge - capH) edge = Math.min(edge, brandTop - 12);
+      slot.style.bottom = `${Math.max(0, vp.h - edge).toFixed(1)}px`;
+      setBrandFits(fits);
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(slot);
+    return () => ro.disconnect();
   }, [vp.h, fit.top, fit.s]);
 
   // Cifrele uriașe sunt în Archivo: pornim abia când fonturile sunt încărcate, altfel primul cadru „sare”.
@@ -449,6 +466,8 @@ export default function RemotionStory({
     (frame: number) => {
       const r = rt.current;
       if (!tl.length) return;
+      const prev = r.prev;
+      r.prev = frame;
       const i = indexAt(tl, frame);
       const t = tl[i];
       const local = frame - t.start;
@@ -460,6 +479,7 @@ export default function RemotionStory({
         r.nightPick = null;
         paint(i, frame, true);
         setIdx(i);
+        r.released.delete(i); // o intrare nouă pe card = o vizită nouă: oprirea lui se rearmează (ca la go())
         setRevealed(false);
         if (first) r.look = lookIndexAt(cards[i], local); // primul card are deja culorile (useLayoutEffect)
       } else paint(i, frame, false);
@@ -491,7 +511,8 @@ export default function RemotionStory({
       if (t.key === "quiz" && (r.quiz !== null || !flow.slides[i]?.quiz)) return;
       if (t.key === "night" && r.night !== null) return;
       const at = t.start + (h.at < 0 ? t.frames - 1 : Math.min(h.at, t.frames - 1));
-      if (frame < at) return;
+      // pe telefoanele lente Player-ul sare cadre: ne oprim deja când următorul cadru ar trece de oprire
+      if (!shouldArmHold(frame, at, prev)) return;
       openHold({ i, key: t.key, at, autoMs: h.autoMs });
     },
     [tl, cards, flow, base, paint, applyEdge, emphasize, openHold],
@@ -652,6 +673,7 @@ export default function RemotionStory({
 
   // ── apăsarea: tap = navigare, ținut > 200 ms = pauză + chrome ascuns, tras în jos > 120 px = închide ──
   const clean = (on: boolean) => {
+    setBare(on); // linia de brand ascunsă sub rând revine în captura curată (fără re-randare când încape oricum)
     const el = chromeRef.current;
     if (!el) return;
     el.style.transition = `opacity ${on ? 160 : 200}ms ${OUT}`;
@@ -813,6 +835,8 @@ export default function RemotionStory({
               doubleClickToFullscreen={false}
               spaceKeyToPlayOrPause={false}
               acknowledgeRemotionLicense
+              // perf: povestea n-are <Audio> Remotion (muzica e Web Audio, StoryMusic): fără cele 5 <audio> partajate
+              numberOfSharedAudioTags={0}
               style={{ width: "100%", height: "100%" }}
             />
           ) : (

@@ -82,6 +82,8 @@ Securitatea tabelelor (limite pe IP și pe telefon, `track_event`): `supabase/ha
 
 **Remotion** are licență proprie: e gratuit pentru persoane fizice și firme de până la 3 angajați. Peste, e nevoie de „Company License”. Pentru hackathon e ok. Un client ca Beach, Please! ar avea nevoie de licența de companie, sau de player-ul simplu din aplicație (`StoryPlayer`, fără Remotion), care face același story fără animații.
 
+**Muzica de fundal din story** (cardurile cu artiști și seturi: quiz, seturi, top 5, punctual, primul/ultimul set, mosh, rezumat) e **originală și generată în browser** cu Web Audio API (oscilatoare + zgomot alb, 120 BPM, 4 variații scrise de noi): fără sample-uri, fără fișiere descărcate, fără melodiile artiștilor (Art. 9.1), fără AI. Codul: `lib/storyAudio.ts` (ce se cântă, testat) și `components/story/StoryMusic.tsx` (sinteza, butonul de sunet din rândul de sus, ținut minte în `localStorage`). Volum -14 dB, fade de 500 ms la schimbarea cardului; tace cât ții apăsat, la share, cu tab-ul ascuns; pe iPhone respectă butonul de silențios.
+
 ## Seturi de date
 
 | Date | Fișier | Sursă |

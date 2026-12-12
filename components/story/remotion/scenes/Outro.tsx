@@ -13,9 +13,9 @@ import { memo } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { alpha, BRAND as B, dNum, MIX, TYPE } from "@/lib/brand";
 import { EASE, fadeAt, springAt } from "@/lib/motion";
-import { AiLabel, Beat, Exit, heroNumSize, Line, SunDisc } from "../kit";
+import { AiText, Beat, Exit, heroNumSize, Line, SunDisc } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
-import type { SceneProps } from "./shared";
+import { festivalOnly, type SceneProps } from "./shared";
 
 const W = 1080;
 const CONTENT_W = W - 2 * PAD; // 936
@@ -243,7 +243,7 @@ export function OutroScene({ slide, c, x }: SceneProps) {
   const reduced = useReducedMotion();
   const ink = c.ink;
 
-  const festival = (x.festival ?? "").trim();
+  const festival = festivalOnly(x.festival); // „Ne vedem la {festival}.”, fără nota de demo din spate
   const from = (x.edition ?? "").trim();
   const to = nextOf(x.nextEdition, slide.big);
   const yearSize = to ? Math.min(400, heroNumSize(from.length > to.length ? from : to)) : 400;
@@ -302,10 +302,9 @@ export function OutroScene({ slide, c, x }: SceneProps) {
         {ai ? (
           <>
             <Beat at={F.presale}>
-              <p style={{ ...TYPE.body, fontSize: 48, color: alpha(ink, 0.85) }}>{ai}</p>
-            </Beat>
-            <Beat at={F.ai} y={12} style={{ marginTop: -2 }}>
-              <AiLabel color={ink} />
+              <p style={{ ...TYPE.body, fontSize: 48, color: alpha(ink, 0.85) }}>
+                <AiText text={ai} color={ink} />
+              </p>
             </Beat>
           </>
         ) : (

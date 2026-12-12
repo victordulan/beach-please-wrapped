@@ -393,8 +393,19 @@ const NAME_W: Record<string, number> = {
 const nameWidthEm = (t: string) => [...t.toLocaleUpperCase("ro-RO")].reduce((s, ch) => s + (NAME_W[ch] ?? 0.6) - 0.01, 0);
 const NAME_STEPS = [170, 150, 128, 112, 96, 88, 80, 72, 64]; // spec §2.2: 170 → 150 → 128 → 112, apoi treptele mici
 
+// Perf: scenele cheamă fitName la FIECARE cadru, cu aceleași argumente (funcție pură): rezultatul se ține minte.
+const FIT_CACHE = new Map<string, { size: number; fits: boolean }>();
 /** Cea mai mare mărime D-NAME (din `size` în jos, până la `minSize`) la care `text` încape în `lines` rânduri echilibrate de `maxWidth`. */
 export function fitName(text: string, { maxWidth = CONTENT_W, size = 170, minSize = 112, lines = 2 }: { maxWidth?: number; size?: number; minSize?: number; lines?: 1 | 2 } = {}): { size: number; fits: boolean } {
+  const key = `${maxWidth}|${size}|${minSize}|${lines}|${text}`;
+  const hit = FIT_CACHE.get(key);
+  if (hit) return { ...hit };
+  const r = fitNameRaw(text, maxWidth, size, minSize, lines);
+  if (FIT_CACHE.size > 2000) FIT_CACHE.clear();
+  FIT_CACHE.set(key, r);
+  return { ...r };
+}
+function fitNameRaw(text: string, maxWidth: number, size: number, minSize: number, lines: 1 | 2): { size: number; fits: boolean } {
   const words = text.trim().split(/\s+/);
   const ww = words.map(nameWidthEm);
   const space = NAME_W[" "] - 0.01;
@@ -573,16 +584,64 @@ export function Tag({ kind, children, color = B.white }: { kind: keyof typeof TA
   );
 }
 
+/** Marcajul AI: Inter 700 26 (≈ 9–10 px pe telefon), majuscule spațiate, cerneala la 56%. Rândul are AI_LABEL_H px. */
+export const AI_LABEL_SIZE = 26;
+export const AI_LABEL_H = Math.round(AI_LABEL_SIZE * 1.2);
+
 /**
- * Marcajul AI (Art. 9.2), discret la cererea lui Victor (spec §1.0): steluța + „AI”, mic, la 72%, la 16 px sub textul
- * scris de AI. Cititorul de ecran aude textul întreg („Text generat cu AI”).
+ * Marcajul AI (Art. 9.2), discret la cererea lui Victor: steluța + „AI”, mic, cu cerneala textului la 56%, ca o
+ * semnătură. `inline`: stă la capătul propoziției scrise de AI (legat de ultimul cuvânt cu un spațiu nedespărțitor,
+ * deci nu rămâne singur pe rând); altfel e un rând mic sub text. Cititorul de ecran aude „Text generat cu AI”.
  */
-export function AiLabel({ color = B.white }: { color?: string }) {
-  return (
-    <span role="note" aria-label="Text generat cu AI" style={{ ...TYPE.floor, fontSize: 34, display: "inline-flex", alignItems: "center", gap: 10, color, opacity: 0.72, whiteSpace: "nowrap" }}>
-      <AiSpark size={24} color={color} />
+export function AiLabel({ color = B.white, inline = false }: { color?: string; inline?: boolean }) {
+  const mark = (
+    <span
+      role="note"
+      aria-label="Text generat cu AI"
+      style={{
+        fontFamily: TYPE.floor.fontFamily,
+        fontWeight: 700,
+        fontSize: AI_LABEL_SIZE,
+        lineHeight: 1.2,
+        letterSpacing: "0.06em",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        color,
+        opacity: 0.56,
+        whiteSpace: "nowrap",
+        verticalAlign: inline ? "0.12em" : undefined,
+      }}
+    >
+      <AiSpark size={16} color={color} />
       <span aria-hidden>AI</span>
     </span>
+  );
+  return inline ? (
+    <>
+      {"  "}
+      {mark}
+    </>
+  ) : (
+    mark
+  );
+}
+
+/**
+ * Textul scris de AI cu marcajul la capăt: ultimul cuvânt și marcajul stau împreună (nowrap), deci marcajul nu
+ * rămâne niciodată singur pe un rând (Chrome rupe după un spațiu nedespărțitor înaintea unui inline-flex).
+ */
+export function AiText({ text, color = B.white }: { text: string; color?: string }) {
+  const t = text.trim();
+  const cut = t.search(/\S+$/);
+  return (
+    <>
+      {t.slice(0, cut)}
+      <span style={{ whiteSpace: "nowrap" }}>
+        {t.slice(cut)}
+        <AiLabel color={color} inline />
+      </span>
+    </>
   );
 }
 

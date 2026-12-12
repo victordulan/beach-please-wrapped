@@ -8,7 +8,7 @@
 // acoperă mereu masca, exact ca object-fit: cover pe dreptunghiul de moment. Raza măștii e compensată pe fiecare axă, ca
 // în zbor colțurile să rămână cercuri de 28 px (nu elipse). Grila stă la y 356 (spec: 330): marginea de sus a pozelor
 // cade la 48 px sub eyebrow, ca vârful optic al eroilor de pe celelalte carduri. La 5 poze, a 6-a celulă e placa night800
-// „Ultima poză” cu ora reală (x.lastShot). Kicker: eyebrow-ul, legenda (textul AI cu <AiLabel/>, altfel
+// „Ultima poză” cu ora reală (x.lastShot). Kicker: eyebrow-ul, legenda (textul AI cu <AiText/>, altfel
 // „Câteva cadre din festivalul tău.”) și, doar dacă L1 le trimite (x.photoTimes), orele pozelor.
 // Fundalul viu (spec §1.0): wash-ul deep cu trei pete întunecate (plum, plum-deep, night) care plutesc încet. Doar
 // întunecă fundalul, deci textul alb rămâne ≥ 4,7:1 (petele deschise și razele implicite ale Field-ului îl coborau la
@@ -18,7 +18,7 @@ import { memo, type SyntheticEvent, useCallback, useEffect, useMemo, useState } 
 import { AbsoluteFill, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { alpha, BRAND as B, dNum, MIX, TYPE } from "@/lib/brand";
 import { fadeAt, springAt } from "@/lib/motion";
-import { AiLabel, Beat, Eyebrow, Field, Line } from "../kit";
+import { AiText, Beat, Eyebrow, Field, Line } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
 import type { SceneProps } from "./shared";
 
@@ -31,7 +31,6 @@ const CUTS_END = 90; // tăieturile se termină, începe FLIP-ul
 const PUSH = 1.04; // push-in-ul fiecărei poze (liniar)
 const EYEBROW_AT = 100; // poza care se strânge a eliberat deja zona de sus
 const CAPTION_AT = 103; // ... și pe cea a legendei (m ≈ .99)
-const AI_AT = 107;
 const TIMES_AT = 110;
 const LANDED = 102; // ultima poză a aterizat (m ≈ .99): de aici își începe Ken Burns-ul
 const RM_FADE = 6; // reduced motion: tăieturile devin fade-uri de 6 cadre
@@ -43,7 +42,9 @@ const RADIUS = 28;
 const CAPTION_GAP = 32; // grila → legenda (1424 → 1456)
 const CAPTION_SIZE = 48;
 const CAPTION_LH = 60; // 48 / 1.25
-const AI_H = 16 + 41; // AiLabel: 16 px sub text, Inter 34 / 1.2
+// Marcajul AI stă la capătul legendei (<AiText/>), lipit de ultimul cuvânt: îl măsurăm ca ~125 px în plus pe
+// ultimul cuvânt (2 spații nedespărțitoare + steluța + „AI”), ca numărul de rânduri să-l includă.
+const AI_TAIL = "AIAA";
 const FLOOR_Y = 1600; // conținutul se termină aici
 const DEFAULT_CAPTION = "Câteva cadre din festivalul tău.";
 const ASSUMED_ASPECT = 3 / 4; // până se încarcă poza (fotografiile de telefon sunt de obicei portret 3:4)
@@ -359,8 +360,8 @@ export function MomentsScene({ slide, c, x, duration }: SceneProps) {
   const tile = (n === 3 || n === 5) && !!lastShot;
 
   // Grila lasă loc legendei (1–3 rânduri) și etichetei AI, ca totul să se termine până la y 1600.
-  const capLines = Math.min(3, linesOf(caption, CAPTION_SIZE, GRID.w));
-  const capBlock = CAPTION_GAP + capLines * CAPTION_LH + (ai ? AI_H : 0);
+  const capLines = Math.min(3, linesOf(ai ? caption + AI_TAIL : caption, CAPTION_SIZE, GRID.w));
+  const capBlock = CAPTION_GAP + capLines * CAPTION_LH;
   const bottom = Math.min(GRID.bottom, FLOOR_Y - capBlock);
   // fără nicio poză (URL-uri indisponibile): fără grilă, nu șase celule goale
   const cells = useMemo(() => (n > 0 ? gridRects(n + (tile ? 1 : 0), bottom) : []), [n, tile, bottom]);
@@ -424,13 +425,8 @@ export function MomentsScene({ slide, c, x, duration }: SceneProps) {
       </Eyebrow>
       <div style={{ position: "absolute", left: PAD, top: capTop, width: GRID.w }}>
         <Line at={CAPTION_AT} style={{ ...TYPE.body, fontSize: CAPTION_SIZE, color: c.ink, textWrap: "pretty" }}>
-          {caption}
+          {ai ? <AiText text={caption} color={c.ink} /> : caption}
         </Line>
-        {ai && (
-          <Beat at={AI_AT} y={12} style={{ marginTop: 16 }}>
-            <AiLabel color={c.ink} />
-          </Beat>
-        )}
       </div>
 
       {n > 0 && (

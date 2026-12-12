@@ -20,10 +20,13 @@ import {
   holdFrame,
   holdOf,
   HOLDS,
+  HOLD_LOOKAHEAD_MAX,
   MAX_CARDS,
   ORDER,
+  PERSONA_HOLD,
   QUIZ_FRAMES,
   QUIZ_HOLD,
+  shouldArmHold,
   storyTimeline,
 } from "@/lib/quizFlow";
 import type { SlideData } from "@/lib/types";
@@ -330,12 +333,32 @@ describe("design-v2: bugetul de carduri (MAX_CARDS = 14, spec §5)", () => {
 });
 
 describe("design-v2: opririle (HOLDS, holdFrame; spec §7)", () => {
-  it("tabelul din spec: quiz 40 / 8 s, night 40 / 8 s (doar cu ghicitoare), persona 84 / 4 s, summary pe ultimul cadru, doar tap", () => {
+  it("tabelul: quiz 40 / 8 s, night 40 / 8 s (doar cu ghicitoare), persona 84 / 8 s (timp să atingi), summary pe ultimul cadru, doar tap", () => {
     expect(HOLDS.quiz).toEqual({ at: QUIZ_HOLD, autoMs: 8000 });
     expect(QUIZ_HOLD).toBe(40);
     expect(HOLDS.night).toEqual({ at: 40, autoMs: 8000 });
-    expect(HOLDS.persona).toEqual({ at: 84, autoMs: 4000 });
+    expect(HOLDS.persona).toEqual({ at: 84, autoMs: 8000 });
+    expect(PERSONA_HOLD).toBe(HOLDS.persona.at);
     expect(HOLDS.summary).toEqual({ at: -1, autoMs: null });
+  });
+  it("shouldArmHold: oprirea se armează înainte ca un telefon lent să sară peste ea (pasul observat între cadre)", () => {
+    // fără istoric sau în ritmul normal (1 cadru): exact ca înainte, oprirea pornește la `at`
+    expect(shouldArmHold(84, 84, null)).toBe(true);
+    expect(shouldArmHold(83, 84, null)).toBe(false);
+    expect(shouldArmHold(83, 84, 82)).toBe(false);
+    expect(shouldArmHold(90, 84, 70)).toBe(true); // deja trecut: se oprește oricum
+    // telefonul sare câte 3 cadre: 82 → 85 ar picta dezvăluirea, deci ne oprim la 82
+    expect(shouldArmHold(82, 84, 79)).toBe(true);
+    expect(shouldArmHold(81, 84, 79)).toBe(false); // pas 2: următorul cadru e 83, încă înainte de oprire
+    expect(shouldArmHold(83, 84, 81)).toBe(true); // pas 2: următorul ar fi 85
+  });
+  it("shouldArmHold: salturile care nu sunt ritm de redare (seek, tab adormit, înapoi) nu armează devreme", () => {
+    expect(shouldArmHold(83, 84, 83)).toBe(false); // același cadru
+    expect(shouldArmHold(83, 84, 90)).toBe(false); // înapoi (seek)
+    expect(shouldArmHold(60, 84, 10)).toBe(false); // salt mare (seek pe bare, tab revenit): pasul nu e ritm
+    expect(shouldArmHold(84 - HOLD_LOOKAHEAD_MAX, 84, 84 - 2 * HOLD_LOOKAHEAD_MAX)).toBe(false); // pas maxim: aterizează exact pe at
+    expect(shouldArmHold(84 - HOLD_LOOKAHEAD_MAX + 1, 84, 84 - 2 * HOLD_LOOKAHEAD_MAX + 1)).toBe(true);
+    expect(shouldArmHold(Number.NaN, 84, 80)).toBe(false);
   });
   it("quiz-ul are 135 de cadre și se oprește la QUIZ_HOLD", () => {
     expect(QUIZ_FRAMES).toBe(135);

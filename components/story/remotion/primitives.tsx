@@ -164,9 +164,10 @@ export function Footer({ ink, mark, festival, ai = false }: { ink: string; mark:
   return (
     <>
     {ai && (
-      <div style={{ position: "absolute", left: PAD, top: 1560, display: "inline-flex", alignItems: "center", gap: 10, height: 44, padding: "0 18px", borderRadius: 22, border: `2px solid ${ink}`, opacity: 0.75 * p }}>
-        <AiSpark size={18} color={ink} />
-        <span aria-label="Text generat cu AI" style={{ fontFamily: FONT_TEXT, fontSize: 22, fontWeight: 700, color: ink }}>AI</span>
+      // marcajul AI (Art. 9.2), discret: steluța + „AI”, fără chenar, cerneala la 56%, deasupra logo-ului
+      <div role="note" aria-label="Text generat cu AI" style={{ position: "absolute", left: PAD, top: 1580, display: "inline-flex", alignItems: "center", gap: 6, opacity: 0.56 * p }}>
+        <AiSpark size={16} color={ink} />
+        <span aria-hidden style={{ fontFamily: FONT_TEXT, fontSize: 24, fontWeight: 700, letterSpacing: "0.06em", lineHeight: 1.2, color: ink }}>AI</span>
       </div>
     )}
     <div style={{ position: "absolute", left: PAD, right: PAD, top: 1628, display: "flex", alignItems: "center", justifyContent: "space-between", opacity: p }}>
@@ -192,13 +193,33 @@ export function Bg({ css, children }: { css: string; children?: ReactNode }) {
 
 /** prefers-reduced-motion (în Player, pe telefon); la randarea fără fereastră: false. Abonare, nu setState în efect (#26). */
 const RM_QUERY = "(prefers-reduced-motion: reduce)";
-const rmSubscribe = (cb: () => void) => {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const m = window.matchMedia(RM_QUERY);
-  m.addEventListener?.("change", cb);
-  return () => m.removeEventListener?.("change", cb);
+// Perf: zeci de componente citesc preferința la FIECARE cadru. Un singur MediaQueryList pe pagină (matchMedia() nou
+// la fiecare citire costa), valoarea ținută în memorie și un singur listener „change” care anunță abonații.
+let rmList: MediaQueryList | null = null;
+let rmValue = false;
+let rmLive = false; // fără addEventListener pe MediaQueryList (Safari vechi): citim .matches direct, ca înainte
+const rmSubs = new Set<() => void>();
+const rmChange = () => {
+  rmValue = !!rmList?.matches;
+  for (const cb of [...rmSubs]) cb();
 };
-const rmSnapshot = () => (typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(RM_QUERY).matches);
+const rmInit = (): boolean => {
+  if (rmList) return true;
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  rmList = window.matchMedia(RM_QUERY);
+  rmValue = rmList.matches;
+  if (rmList.addEventListener) rmList.addEventListener("change", rmChange);
+  else rmLive = true;
+  return true;
+};
+const rmSubscribe = (cb: () => void) => {
+  if (!rmInit()) return () => {};
+  rmSubs.add(cb);
+  return () => {
+    rmSubs.delete(cb);
+  };
+};
+const rmSnapshot = () => (rmInit() ? (rmLive ? !!rmList?.matches : rmValue) : false);
 export function useReducedMotion() {
   return useSyncExternalStore(rmSubscribe, rmSnapshot, () => false);
 }

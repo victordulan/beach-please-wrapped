@@ -16,7 +16,7 @@ import { openFilePicker } from "@/lib/picker";
 import { keepScreenOn } from "@/lib/wakeLock";
 import { crewFromSearch } from "@/lib/wrappedParams";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO, DEMO_FESTIVAL_LABEL, demoRun, demoSlideAI } from "@/lib/demo";
+import { DEMO, DEMO_FESTIVAL_LABEL, demoAIBuckets, demoRun, demoSlideAI } from "@/lib/demo";
 import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
@@ -98,8 +98,10 @@ export default function WrappedPage() {
   }
 
   async function buildDemo() {
-    // Date fictive (data/demo-wrapped.json). Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
-    const run = demoRun(loadMoshPeaks().sort((a, b) => b.score - a.score)[0]);
+    // Date fictive (data/demo-wrapped.json), cu minute pe set și scor de mosh aleatorii la fiecare rulare (puncte 5–6).
+    // Victor, 12 dec: în demo scorul e MEREU aleatoriu (35–95), și pe un telefon care are deja un vârf din Mosh Mode;
+    // altfel telefonul de repetiție arăta mereu același scor. Vârful real intră doar în Wrapped-ul din poze.
+    const run = demoRun(undefined);
     const st = run.stats;
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
@@ -108,14 +110,17 @@ export default function WrappedPage() {
     // Textul AI al demo-ului (date fictive, anonime): ținut 36 h pe telefon; prima dată îl așteptăm până la 9 s
     // (un telefon „rece” răspunde în 4–5 s), altfel merge persona locală (lib/demoAI.ts). W3: cerut mereu pentru
     // statisticile fictive, sub o cheie fără scorul live: o probă în Mosh Mode nu mai răcește demo-ul.
-    const ai = await demoAI(run.aiKey, () =>
-      fetchWrappedAI(toAnalyzeStats(run.aiStats, personaFromStats(run.aiStats, NO_FACES), NO_FACES)),
-    );
+    const aiFor = (aiStats: typeof run.aiStats) => () =>
+      fetchWrappedAI(toAnalyzeStats(aiStats, personaFromStats(aiStats, NO_FACES), NO_FACES));
+    const ai = await demoAI(run.aiKey, aiFor(run.aiStats));
+    // Celălalt bucket de scor (≥ 85 / sub 85) se încălzește în fundal: următorul demo pornește direct cu textul AI.
+    // Din cache nu mai pleacă nimic; altfel o singură cerere, ținută 36 h (lib/demoAI.ts).
+    for (const b of demoAIBuckets()) if (b.key !== run.aiKey) void demoAI(b.key, aiFor(b.aiStats), { waitMs: 0 });
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO_FESTIVAL_LABEL)); // eticheta în pastila fiecărui slide
     setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
     crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
-      buildSlides(st, ai?.persona ?? local, demoSlideAI(ai, run.liveMosh), {
+      buildSlides(st, ai?.persona ?? local, demoSlideAI(ai, run.liveMosh, run.scoreSwap), {
         festivalName: DEMO.festivalName,
         nextEdition: DEMO.nextEdition,
         badges: DEMO.badges,

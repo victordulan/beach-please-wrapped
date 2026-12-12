@@ -3,17 +3,19 @@
 // design-v2 §6.16 „Există 8 tipuri de festivalieri.” (persona, PEAK 3, deschidere TITLE, aliniere centrată: card radial).
 // Scena: propoziția, grila celor 8 insigne stinse (.16), „Tu ești…”, apoi un follow-spot care sare peste 3 momeli
 // (alese determinist din persona, salturi tot mai scurte) și se oprește pe insigna ta (f44–84). Oprire la f84: tap pe tot
-// cardul sau 4 s. Dezvăluirea: grila se demontează (id-urile de gradient din PersonaBadge nu se ciocnesc), insigna ta se
-// aprinde și se ridică din celulă, zboară în centru pe arcul celebrate (singurul din poveste) și se întoarce o dată ca o
+// cardul sau 8 s. În player, scena nu trece de f84 până la tap (x.personaHold + <Freeze>), oricâte cadre ar sări un
+// telefon lent: insigna nu se vede niciodată înainte de tap. Dezvăluirea: grila se demontează (id-urile de gradient din
+// PersonaBadge nu se ciocnesc), insigna ta se aprinde și se ridică din celulă, zboară în centru pe arcul celebrate (singurul din poveste) și se întoarce o dată ca o
 // monedă (rotateY 360 → 0, arcul flip): fața, spatele cu semnul AFTR, iar fața; fără schimb brusc al insignei în grilă.
 // Aura se aprinde și discul bloom crește; apoi numele, rândul (+ eticheta AI) și chip-urile cu motivele adevărate
 // (x.personaFacts). §1.0: fundalul trăiește: lumini de scenă înainte, apoi aura respiră și trimite inele lente din insignă
 // (continuă și pe rezumat). Numele vine din PERSONAS (fără emoji), nimic scris de mână.
 import { memo, type CSSProperties } from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Freeze, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { AftrMark } from "@/components/brand/Logo";
 import PersonaBadge from "@/components/brand/PersonaBadge";
 import { PERSONA_IDS, PERSONAS } from "@/lib/ai/personas";
+import { PERSONA_HOLD } from "@/lib/quizFlow";
 import { aura, auraBloomCss, auraCss } from "@/lib/aura";
 import { alpha, BRAND as B, TYPE } from "@/lib/brand";
 import { EASE, fadeAt, springAt } from "@/lib/motion";
@@ -41,7 +43,7 @@ export function personaCell(i: number): { cx: number; cy: number } {
 }
 
 // ── Timeline (cadre la 30 fps; HOLD = HOLDS.persona.at din lib/quizFlow) ──
-const HOLD = 84; // player-ul îngheață aici până la tap (sau 4 s); f84 arată încă grila, dezvăluirea curge din f85
+const HOLD = PERSONA_HOLD; // 84: player-ul îngheață aici până la tap (sau 8 s); f84 arată încă grila, dezvăluirea curge din f85
 const R = HOLD; // +0 al dezvăluirii: toate arcurile pornesc de aici (la +0 valorile lor = starea de dinainte)
 const GRID_IN = 12; // insignele se aprind la .16, câte una la 2 cadre (f12–40)
 const YOU_AT = 40; // „Tu ești…”
@@ -265,7 +267,64 @@ function columnPlan(name: string, line: string, ai: boolean, facts: string[]) {
   return { nameSize, chips, maxLines };
 }
 
-export function PersonaScene({ slide, c, x, duration }: SceneProps) {
+/** Câmpul pus de RemotionStory (player-ul live): true = încă nu s-a dezvăluit, scena așteaptă tap-ul la HOLD. */
+type LiveExtras = SceneProps["x"];
+
+/**
+ * Persona în player: cât `x.personaHold` e true (fără tap încă), tot ce e după HOLD se randează ca HOLD (<Freeze>): grila,
+ * spotul pe insigna ta, „Tu ești…” și „Atinge ca să afli”. Așa, un player care sare cadre (telefon lent) sau o oprire
+ * armată cu întârziere nu mai pot picta dezvăluirea înainte de tap. Fără câmp (QA, capturi): cadrul real.
+ */
+export function PersonaScene(props: SceneProps) {
+  const frame = useCurrentFrame();
+  const held = (props.x as LiveExtras).personaHold === true;
+  return (
+    <Freeze frame={HOLD} active={held && frame > HOLD}>
+      <PersonaBody {...props} live={held} />
+    </Freeze>
+  );
+}
+
+/** Pulsul indiciului: un inel care pleacă din punctul de tap (doar CSS: merge și cât player-ul stă oprit la HOLD). */
+const TAP_CSS = `@keyframes pz-tap{0%{transform:scale(.7);opacity:.7}70%,100%{transform:scale(2.3);opacity:0}}
+.pz-tap{animation:pz-tap 1.6s cubic-bezier(.2,.7,.3,1) infinite}
+@media (prefers-reduced-motion: reduce){.pz-tap{animation:none;opacity:0}}`;
+
+/** „Atinge ca să afli”: capsulă cu un punct de tap (inelul pulsează doar în player-ul live, cât așteaptă). */
+function TapHint({ ink, live }: { ink: string; live: boolean }) {
+  const dot = 40;
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 20,
+        height: 96,
+        padding: "0 44px 0 32px",
+        borderRadius: 48,
+        background: alpha(ink, 0.1),
+        boxShadow: `inset 0 0 0 2px ${alpha(ink, 0.18)}`,
+        color: ink,
+        fontFamily: TYPE.body.fontFamily,
+        fontSize: 42,
+        fontWeight: 600,
+        lineHeight: 1,
+        letterSpacing: "-0.01em",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span aria-hidden style={{ position: "relative", width: dot, height: dot, flex: "none" }}>
+        {live && <style>{TAP_CSS}</style>}
+        {live && <span className="pz-tap" style={{ position: "absolute", inset: 0, borderRadius: "50%", boxShadow: `inset 0 0 0 3px ${ink}`, willChange: "transform, opacity" }} />}
+        <span style={{ position: "absolute", inset: 0, borderRadius: "50%", boxShadow: `inset 0 0 0 3px ${alpha(ink, 0.55)}` }} />
+        <span style={{ position: "absolute", inset: 11, borderRadius: "50%", background: ink }} />
+      </span>
+      Atinge ca să afli
+    </span>
+  );
+}
+
+function PersonaBody({ slide, c, x, duration, live }: SceneProps & { live: boolean }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const still = useReducedMotion();
@@ -403,11 +462,11 @@ export function PersonaScene({ slide, c, x, duration }: SceneProps) {
               </Line>
             </Exit>
           </div>
-          <div style={{ position: "absolute", left: PAD, top: 1220, width: CONTENT_W, textAlign: "center" }}>
+          <div style={{ position: "absolute", left: PAD, top: 1248, width: CONTENT_W, display: "flex", justifyContent: "center" }}>
             <Exit at={R}>
-              <Line at={HINT_AT} style={{ ...TYPE.body, fontSize: 44, lineHeight: 1.2, color: alpha(ink, 0.72) }}>
-                Atinge ca să afli.
-              </Line>
+              <Beat at={HINT_AT} y={16}>
+                <TapHint ink={ink} live={live} />
+              </Beat>
             </Exit>
           </div>
         </>

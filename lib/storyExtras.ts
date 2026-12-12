@@ -464,17 +464,17 @@ function personaFactsOf(s: WrappedStats, persona: PersonaId): StoryExtras["perso
   return out.length ? out : undefined;
 }
 
+// Doar slotul și id-urile fictive „demo-…”: demoRun regenerează minutele pe set (firstAt/lastAt se schimbă la fiecare rulare).
 const sameSet = (a: SetMatch, b: SetMatch) =>
   a.slotId === b.slotId &&
-  ms(a.firstAt) === ms(b.firstAt) &&
-  ms(a.lastAt) === ms(b.lastAt) &&
+  Array.isArray(a.mediaIds) &&
   a.mediaIds.length === b.mediaIds.length &&
   a.mediaIds.every((id, k) => id === b.mediaIds[k]);
 
 /**
  * Statisticile Wrapped-ului demo (date fictive, data/demo-wrapped.json). /qa/story trece DEMO.stats, /wrapped?demo
- * trece demoRun(…).stats (aceleași seturi, poate alt vârf). O copie (structuredClone, JSON reînviat) se recunoaște
- * după seturi: aceleași sloturi, aceleași momente, aceleași id-uri fictive „demo-…”. Un set schimbat = nu e demo.
+ * trece demoRun(…).stats (aceleași seturi, minute aleatoare, alt vârf). O copie (structuredClone, JSON reînviat) se
+ * recunoaște după seturi: aceleași sloturi, aceleași id-uri fictive „demo-…”. Alt slot sau alte poze = nu e demo.
  */
 export function isDemoStats(s: WrappedStats): boolean {
   const d = DEMO.stats.sets;

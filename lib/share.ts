@@ -3,6 +3,9 @@ import { memoRetry, withTimeout } from "@/lib/async";
 import { slideTheme } from "@/lib/slideTheme";
 import type { SlideData, WrappedSummary } from "@/lib/types";
 
+/** Badge-ul pus de L1 pe slide-ul persona când textul e de la AI (lib/slides.ts). */
+const AI_BADGE = "text generat cu AI";
+
 export const STORY_W = 1080;
 export const STORY_H = 1920;
 const PAD = 96;
@@ -120,7 +123,9 @@ export async function drawSlide(
     y += gap;
   }
 
-  if (slide.badge) {
+  // marcajul AI (Art. 9.2): mic și discret (24 px, 50%), nu o pastilă; rămâne mereu pe PNG când textul e de la AI
+  const aiMark = !!slide.aiNote || slide.badge === AI_BADGE;
+  if (slide.badge && slide.badge !== AI_BADGE) {
     ctx.font = `700 40px ${FONT}`;
     const w = ctx.measureText(slide.badge).width + 56;
     ctx.fillStyle = "rgba(0,0,0,0.25)";
@@ -132,10 +137,10 @@ export async function drawSlide(
     y += 72 + 24;
   }
 
-  if (slide.aiNote && slide.badge !== "text generat cu AI") {
-    ctx.globalAlpha = 0.7;
-    ctx.font = `700 30px ${FONT}`;
-    ctx.fillText("✦ TEXT GENERAT CU AI", PAD, y);
+  if (aiMark) {
+    ctx.globalAlpha = 0.5;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText("✦ text generat cu AI", PAD, y);
     ctx.globalAlpha = 1;
   }
 

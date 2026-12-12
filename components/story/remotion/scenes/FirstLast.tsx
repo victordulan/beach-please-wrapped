@@ -6,6 +6,7 @@
 // aprind când trece, nodul final apare când ajunge, iar ultimul set urcă pe arcul hero (singura depășire a cardului).
 // Kicker: „Între ele, încă N seturi.” Mișcarea se termină pe la f80; apoi stă pe loc până la cue (ultimele 9 cadre).
 // Numele vin din x.firstLast și x.mine (data/), niciodată din componentă.
+import { useMemo } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { alpha, BRAND as B, TYPE } from "@/lib/brand";
 import { FESTIVAL, OFFSET_MS } from "@/lib/festival";
@@ -94,8 +95,37 @@ export function FirstLastScene({ c, x }: SceneProps) {
   const ink2 = alpha(ink, 0.72);
   const startInk = B.pink;
   const endInk = c.accent; // magenta pe night (5,8)
+  // Perf: tot ce nu depinde de cadru se calculează o dată pe card, nu la fiecare cadru (aceleași valori).
+  const geo = useMemo(() => {
+    if (!f) return null;
+    const p0 = clamp01(f.first.x);
+    const p1 = Math.max(p0, clamp01(f.last.x));
+    const x0 = xAt(p0);
+    const x1 = xAt(p1);
+    const len = x1 - x0;
+    // Linia: TIME (timp care trece), f18 → f50; vârful ei aprinde zilele și seturile pe care le traversează.
+    const tipAt = (fr: number) => x0 + len * interpolate(fr, [AT.lineFrom, AT.lineTo], [0, 1], { ...clamp, easing: EASE.time });
+    const passFrame = (px: number) => {
+      for (let fr = AT.lineFrom; fr <= AT.lineTo; fr++) if (tipAt(fr) >= px - 0.5) return fr;
+      return AT.lineTo;
+    };
+    // aceeași mărime pentru ambele nume (cotoarele unei cărți): cea mai mică dintre potriviri; rândurile rămân ale fiecăruia
+    const fit0 = nameFit(f.first.artist);
+    const fit1 = nameFit(f.last.artist);
+    const nameSize = Math.min(fit0.size, fit1.size);
+    return {
+      x0,
+      x1,
+      len,
+      tipAt,
+      stations: stationsOf(x.mine, p0, p1).map(xAt).map((sx) => ({ sx, pass: passFrame(sx) })),
+      days: DAYS.map((d) => ({ segFrom: xAt(d.from), segTo: xAt(d.to), pass: passFrame(xAt(d.from)) })),
+      s0: { size: nameSize, lines: fit0.lines },
+      s1: { size: nameSize, lines: fit1.lines },
+    };
+  }, [f, x.mine]);
 
-  if (!f) {
+  if (!f || !geo) {
     return (
       <AbsoluteFill style={{ overflow: "hidden" }}>
         <Field css={c.css} />
@@ -104,19 +134,8 @@ export function FirstLastScene({ c, x }: SceneProps) {
     );
   }
 
-  const p0 = clamp01(f.first.x);
-  const p1 = Math.max(p0, clamp01(f.last.x));
-  const x0 = xAt(p0);
-  const x1 = xAt(p1);
-  const len = x1 - x0;
-
-  // Linia: TIME (timp care trece), f18 → f50; vârful ei aprinde zilele și seturile pe care le traversează.
-  const tipAt = (fr: number) => x0 + len * interpolate(fr, [AT.lineFrom, AT.lineTo], [0, 1], { ...clamp, easing: EASE.time });
+  const { x0, x1, len, tipAt } = geo;
   const lp = reduced ? 1 : interpolate(frame, [AT.lineFrom, AT.lineTo], [0, 1], { ...clamp, easing: EASE.time });
-  const passFrame = (px: number) => {
-    for (let fr = AT.lineFrom; fr <= AT.lineTo; fr++) if (tipAt(fr) >= px - 0.5) return fr;
-    return AT.lineTo;
-  };
   const lit = (at: number) => (reduced ? fadeAt(frame, fps, AT.lineFrom) : interpolate(frame, [at, at + 5], [0, 1], clamp));
 
   const axisP = reduced ? 1 : springAt(frame, fps, "smooth", AT.axis, true);
@@ -124,13 +143,7 @@ export function FirstLastScene({ c, x }: SceneProps) {
   const pop = (at: number) => (reduced ? 1 : springAt(frame, fps, "snappy", at, true));
   const popO = (at: number) => (reduced ? fadeAt(frame, fps, at) : 1);
 
-  const stations = stationsOf(x.mine, p0, p1).map(xAt);
-  // aceeași mărime pentru ambele nume (cotoarele unei cărți): cea mai mică dintre potriviri; rândurile rămân ale fiecăruia
-  const fit0 = nameFit(f.first.artist);
-  const fit1 = nameFit(f.last.artist);
-  const nameSize = Math.min(fit0.size, fit1.size);
-  const s0 = { size: nameSize, lines: fit0.lines };
-  const s1 = { size: nameSize, lines: fit1.lines };
+  const { s0, s1 } = geo;
   const axisTip = PAD + AXIS_W * Math.min(1, axisP); // semnele seturilor apar când ajunge axa la ele
   const n = Math.max(0, Math.round(f.between));
   const hi = n === 1 ? "un set" : `${n} ${unitRo(n, "set", "seturi")}`;
@@ -202,10 +215,9 @@ export function FirstLastScene({ c, x }: SceneProps) {
         style={{ position: "absolute", left: PAD, top: AXIS_Y - 1, width: AXIS_W, height: 2, borderRadius: 1, background: alpha(ink, 0.24), transformOrigin: "0 50%", scale: `${axisP.toFixed(4)} 1`, opacity: axisO }}
       />
       {DAYS.map((d, k) => {
-        const segFrom = xAt(d.from);
-        const segTo = xAt(d.to);
+        const { segFrom, segTo, pass } = geo.days[k];
         const inRange = segTo > x0 && segFrom <= x1;
-        const on = !inRange ? 0 : segFrom <= x0 ? (reduced ? 1 : pop(AT.startNode)) : lit(passFrame(segFrom));
+        const on = !inRange ? 0 : segFrom <= x0 ? (reduced ? 1 : pop(AT.startNode)) : lit(pass);
         return (
           <div key={k}>
             {k > 0 && (
@@ -237,8 +249,8 @@ export function FirstLastScene({ c, x }: SceneProps) {
       </div>
 
       {/* Seturile dintre ele: semne fine pe axă, aprinse când trece linia */}
-      {stations.map((sx, k) => {
-        const on = lit(passFrame(sx));
+      {geo.stations.map(({ sx, pass }, k) => {
+        const on = lit(pass);
         return (
           <div key={k} aria-hidden style={{ position: "absolute", left: sx - TICK_W / 2, top: AXIS_Y - TICK_H / 2, width: TICK_W, height: TICK_H, borderRadius: TICK_W / 2, opacity: axisO * clamp01((axisTip - sx) / 40) }}>
             <div style={{ position: "absolute", inset: 0, borderRadius: TICK_W / 2, background: alpha(ink, 0.32), opacity: 1 - on }} />
