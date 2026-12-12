@@ -22,6 +22,20 @@ const timesIn = (t: string) =>
 
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m` : `${min} min`);
 
+/**
+ * Quiz-ul de pe slide-ul seturilor: „La ce concert ai stat cel mai mult?”. Variantele = primii 3 artiști ai omului
+ * după minute (același artist în mai multe zile se adună), în ordine alfabetică, ca poziția să nu dea răspunsul.
+ * Fără quiz sub 2 artiști sau la egalitate pe primul loc.
+ */
+function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
+  const mins = new Map<string, number>();
+  for (const m of sets) mins.set(m.artist, (mins.get(m.artist) ?? 0) + m.minutes);
+  const top = [...mins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (top.length < 2 || top[0][1] === top[1][1]) return {};
+  const options = top.map(([a]) => a).sort((a, b) => a.localeCompare(b, "ro"));
+  return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0][0]) } };
+}
+
 export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText, o: SlideOptions): SlideData[] {
   const cap = ai?.captions ?? null;
   const aiMark = (text: string | undefined | null) => (text ? { aiNote: true as const } : {});
@@ -59,6 +73,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
           .filter(Boolean)
           .join(" "),
       ...aiMark(cap?.sets),
+      ...setsQuiz(s.sets),
     });
   }
 

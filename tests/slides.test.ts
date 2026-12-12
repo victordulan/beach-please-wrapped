@@ -139,3 +139,48 @@ describe("QA: fapte înaintea textului AI", () => {
     expect(s?.sub ?? "").not.toContain("pozat");
   });
 });
+
+describe("quiz pe slide-ul seturilor (Wrapped la nivel Spotify, #22)", () => {
+  const set = (artist: string, minutes: number, k: number) => ({
+    slotId: `s${k}`,
+    artist,
+    stageId: "main",
+    day: 1,
+    mediaIds: ["m"],
+    firstAt: new Date(2026, 6, 9, 20 + k),
+    lastAt: new Date(2026, 6, 9, 20 + k, minutes),
+    minutes,
+  });
+  const quizOf = (sets: ReturnType<typeof set>[]) =>
+    buildSlides({ ...empty, sets, photoCount: 5 }, "front_row_warrior", null, opts).find((s) => s.key === "sets")?.quiz;
+
+  it("3 variante din seturile tale; răspunsul = setul cu cele mai multe minute", () => {
+    const q = quizOf([set("Zeta", 20, 1), set("Alfa", 75, 2), set("Mid", 40, 3), set("Mic", 5, 4)]);
+    expect(q?.options).toHaveLength(3);
+    expect(q?.options).not.toContain("Mic"); // doar primele 3 după minute
+    expect(q?.options[q.answer]).toBe("Alfa");
+    expect(q?.question).toMatch(/cel mai mult/);
+  });
+
+  it("același artist în două zile → minutele se adună, apare o singură dată", () => {
+    const q = quizOf([set("Alfa", 30, 1), set("Beta", 50, 2), { ...set("Alfa", 30, 3), slotId: "s9", day: 2 }]);
+    expect(q?.options.filter((o) => o === "Alfa")).toHaveLength(1);
+    expect(q?.options[q.answer]).toBe("Alfa");
+  });
+
+  it("ordinea variantelor nu dă răspunsul (nu e mereu prima)", () => {
+    const answers = [
+      quizOf([set("Alfa", 90, 1), set("Beta", 50, 2), set("Gama", 40, 3)]),
+      quizOf([set("Gama", 90, 1), set("Alfa", 50, 2), set("Beta", 40, 3)]),
+    ].map((q) => q?.answer);
+    expect(new Set(answers).size).toBe(2);
+  });
+
+  it("un singur artist → fără quiz", () => {
+    expect(quizOf([set("Alfa", 30, 1)])).toBeUndefined();
+  });
+
+  it("egalitate la minute → fără quiz (nu există un răspuns corect clar)", () => {
+    expect(quizOf([set("Alfa", 30, 1), set("Beta", 30, 2)])).toBeUndefined();
+  });
+});
