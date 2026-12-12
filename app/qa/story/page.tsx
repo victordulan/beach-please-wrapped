@@ -7,6 +7,9 @@
 //   /qa/story?sheet&frames=12,45,140         toate cardurile, în ordinea din story (expandStory), la cadrele date
 //   &persona=sunset_chaser                   alt tip de festivalier (aura, badge, texte)
 //   &demo=0                                  fără marcajul „Demo · date fictive” (x.demo)
+//   &night=1                                 ghicitoarea nopții după tap pe varianta 2 (x.nightAnswer; -1 = a trecut singur)
+//   &nick=Vlad                               porecla (x.nickname)
+//   &x={"mosh":{"variant":"empty",...}}      JSON (URL-encoded) peste StoryExtras, pentru cazuri-limită
 import { Thumbnail } from "@remotion/player";
 import { useEffect, useState } from "react";
 import { FPS, STORY_H, STORY_W, timeline, WrappedComposition } from "@/components/story/remotion/WrappedComposition";
@@ -21,7 +24,7 @@ import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
 
-function useDemoStory(persona?: string | null, demo = true) {
+function useDemoStory(persona?: string | null, demo = true, over?: Partial<StoryExtras>) {
   const st = DEMO.stats;
   const p = (persona as PersonaId | null) ?? personaFromStats(st, NO_FACES);
   const slides = buildSlides(st, p, null, {
@@ -31,17 +34,17 @@ function useDemoStory(persona?: string | null, demo = true) {
     wristband: lookupWristband(DEMO_WRISTBAND_CODE),
   });
   // datele demo sunt fictive: x.demo aprinde „Demo · date fictive”, ca în story-ul demo din aplicație
-  const extras: StoryExtras = { ...buildStoryExtras(st, p, DEMO.festivalName), demo };
+  const extras: StoryExtras = { ...buildStoryExtras(st, p, DEMO.festivalName), demo, ...over };
   // aceeași ordine ca în story: quiz, rezumat și cardurile v2 care au date (orig = -1 pentru cele noi)
   return { slides: expandStory(slides, extras).slides, extras };
 }
 
-function Still({ slide, extras, frame, answer, width }: { slide: SlideData; extras: StoryExtras; frame: number; answer: number | null; width: number }) {
+function Still({ slide, extras, frame, answer, night, width }: { slide: SlideData; extras: StoryExtras; frame: number; answer: number | null; night?: number | null; width: number }) {
   const frames = Math.max(frame + 1, timeline([slide])[0]?.frames ?? 1);
   return (
     <Thumbnail
       component={WrappedComposition}
-      inputProps={{ slides: [slide], extras: { ...extras, quizAnswer: answer } }}
+      inputProps={{ slides: [slide], extras: { ...extras, quizAnswer: answer, nightAnswer: night ?? null } }}
       compositionWidth={STORY_W}
       compositionHeight={STORY_H}
       durationInFrames={frames}
@@ -50,6 +53,22 @@ function Still({ slide, extras, frame, answer, width }: { slide: SlideData; extr
       style={{ width, height: (width * STORY_H) / STORY_W, display: "block" }}
     />
   );
+}
+
+/** &nick= și &x={JSON} peste StoryExtras (cazuri-limită în QA). JSON stricat = ignorat. */
+function parseOver(q: URLSearchParams | null): Partial<StoryExtras> | undefined {
+  if (!q) return undefined;
+  let over: Partial<StoryExtras> = {};
+  const raw = q.get("x");
+  if (raw) {
+    try {
+      over = JSON.parse(raw) as Partial<StoryExtras>;
+    } catch {
+      over = {};
+    }
+  }
+  const nick = q.get("nick");
+  return nick ? { ...over, nickname: nick } : over;
 }
 
 export default function QaStory() {
@@ -62,9 +81,11 @@ export default function QaStory() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const story = useDemoStory(q?.get("persona"), q?.get("demo") !== "0");
+  const over = parseOver(q);
+  const story = useDemoStory(q?.get("persona"), q?.get("demo") !== "0", over);
   if (!q) return null;
   const answer = q.has("answer") ? Number(q.get("answer")) : null;
+  const night = q.has("night") ? Number(q.get("night")) : null;
 
   if (q.has("sheet")) {
     const frames = (q.get("frames") ?? "15,60,150").split(",").map(Number).filter((n) => Number.isFinite(n));
@@ -77,7 +98,7 @@ export default function QaStory() {
             <div className="flex flex-wrap gap-3">
               {story.slides.map((s, k) => (
                 <figure key={`${s.key}-${k}`} className="m-0">
-                  <Still slide={s} extras={story.extras} frame={f} answer={answer} width={cell} />
+                  <Still slide={s} extras={story.extras} frame={f} answer={answer} night={night} width={cell} />
                   <figcaption className="mt-1 text-xs text-white/60">
                     {s.key} ({timeline([s])[0].frames} cadre)
                   </figcaption>
@@ -97,7 +118,7 @@ export default function QaStory() {
   const width = Math.min(vw, (window.innerHeight * STORY_W) / STORY_H);
   return (
     <main className="flex min-h-dvh items-center justify-center bg-black">
-      <Still slide={slide} extras={story.extras} frame={frame} answer={answer} width={width} />
+      <Still slide={slide} extras={story.extras} frame={frame} answer={answer} night={night} width={width} />
     </main>
   );
 }

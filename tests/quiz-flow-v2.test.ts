@@ -225,8 +225,8 @@ describe("design-v2: expandStory (cardurile virtuale noi, după ORDER)", () => {
 });
 
 describe("design-v2: opririle (holdFrame)", () => {
-  it("quiz-ul are 150 de cadre și se oprește la QUIZ_HOLD", () => {
-    expect(QUIZ_FRAMES).toBe(150);
+  it("quiz-ul are 135 de cadre și se oprește la QUIZ_HOLD", () => {
+    expect(QUIZ_FRAMES).toBe(135);
     expect(HOLDS.quiz.at).toBe(QUIZ_HOLD);
     expect(QUIZ_HOLD).toBeLessThan(QUIZ_FRAMES);
     expect(CARD_FRAMES.quiz).toBe(QUIZ_FRAMES);
@@ -261,20 +261,20 @@ describe("design-v2: timeline (Series: tăieturi, fără suprapunere)", () => {
   it("duratele din spec, pe card", () => {
     expect(CARD_FRAMES).toEqual({
       intro: 150,
-      minutes: 150,
-      quiz: 150,
+      minutes: 165,
+      quiz: 135,
       sets: 165,
       top5: 210,
       ontime: 150,
       firstlast: 135,
       golden: 135,
-      night: 180,
+      night: 195,
       clock: 165,
       mosh: 195,
       wristband: 150,
       moments: 165,
       persona: 225,
-      summary: 180,
+      summary: 150,
       outro: 150,
     });
     for (const k of ORDER) expect(framesOf(k), k).toBe(CARD_FRAMES[k]);
@@ -289,7 +289,7 @@ describe("design-v2: timeline (Series: tăieturi, fără suprapunere)", () => {
     for (let i = 1; i < tl.length; i++) expect(tl[i].start).toBe(tl[i - 1].start + tl[i - 1].frames);
     for (const t of tl) expect(t.frames).toBe(framesOf(t.key));
     const total = tl[tl.length - 1].start + tl[tl.length - 1].frames;
-    expect(total).toBe(2490); // 83 s la 30 fps
+    expect(total).toBe(2475); // 82,5 s la 30 fps
   });
   it("lista goală → timeline gol", () => {
     expect(storyTimeline([])).toEqual([]);

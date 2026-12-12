@@ -37,7 +37,13 @@ export type StoryExtras = {
   /** Top 5 artiști după minute (desc; egalitate → mai multe poze, apoi nume). label = „1h 10m” / „55 min”. Poarta: ≥ 3 artiști. */
   top5?: { name: string; minutes: number; label: string }[];
   /** „De la primul minut”: seturi cu oră confirmată (confidence high) și poză, prima poză în ±10 min de la start. Poarta: eligible ≥ 4 și hits/eligible ≥ .5. */
-  ontime?: { hits: number; eligible: number; best?: { artist: string; at: string; delta: number } };
+  ontime?: {
+    hits: number;
+    eligible: number;
+    best?: { artist: string; at: string; delta: number };
+    /** design-v2 valul 2: delta (minute, cu semn) a fiecărui set eligibil, în ordine cronologică (punctele de pe axă) */
+    rows?: { delta: number }[];
+  };
   /** Primul și ultimul set. x = poziția pe fereastra festivalului (0..1). Poarta: ≥ 2 seturi, în zile diferite. */
   firstLast?: {
     first: { artist: string; when: string; at: string; x: number; lineup?: boolean };
@@ -55,6 +61,49 @@ export type StoryExtras = {
   nextEdition?: string;
   /** Wrapped-ul demo (date fictive): chip „Demo · date fictive”. Setat de StoryScreen, nu de buildStoryExtras. */
   demo?: boolean;
+
+  // ── design-v2, valul 2 (contractul scenelor rămase). Le calculează buildStoryExtras, în afară de nickname și
+  // nightAnswer (le pune RemotionStory). Toate sunt opționale: o scenă fără câmpul ei arată varianta fără el. ──
+  /** Porecla din Mosh Mode (loadNickname), pusă de RemotionStory. „” și „Anonim” = fără poreclă (câmpul lipsește). */
+  nickname?: string;
+  /** Poze și clipuri făcute la concerte (Σ sets[].mediaIds): „178 dintre ele, la concerte.” pe intro. */
+  atConcerts?: number;
+  /** Seturile omului pe program (slotId din SLOTS), în ordinea primei poze: constelația de pe cardul seturilor. */
+  mine?: string[];
+  /** Cea mai lungă zi (cardul nopții): scrub-ul de timp și ghicitoarea „La ce oră ai făcut ultima poză?”. */
+  night?: {
+    /** „Vineri, 10 iulie” */
+    dateLabel: string;
+    /** „11,5” (fmtDec) și valoarea numerică (pentru „oră”/„ore”) */
+    hours: string;
+    hoursNum: number;
+    /** capetele zilei, HH:MM, și momentele lor (ms); lipsesc când nu știm sigur că sunt din aceeași zi */
+    from?: string;
+    to?: string;
+    fromMs?: number;
+    toMs?: number;
+    /** seturile zilei ca fracții 0..1 din [fromMs, toMs] */
+    blocks: { a: number; b: number }[];
+    /** ghicitoarea: 3 ore reale (HH:MM), `answer` = indexul orei `to`. Doar cu ≥ 2 variante false. */
+    guess?: { options: string[]; answer: number };
+  };
+  /** Răspunsul la ghicitoarea nopții (index; -1 = a trecut singur; null/lipsă = încă nu). Îl pune RemotionStory. */
+  nightAnswer?: number | null;
+  /** Cardul mosh: varianta, eyebrow-ul cu ora reală, scorul, piesa (doar titluri permise) și dacă e simulat. */
+  mosh?: {
+    variant: "festival" | "clip" | "today" | "other" | "empty";
+    /** „Vineri noaptea · 01:22”, „Măsurat azi, la 14:32, în Mosh Mode”… (gol pe empty) */
+    eyebrow: string;
+    score?: number;
+    /** title lipsește când e blocat sau necunoscut; exact = melodia de pe ecranul mare (nu estimată din program) */
+    song?: { title?: string; artist: string; exact: boolean };
+    /** „4,8” (g), doar la vârful live */
+    peakG?: string;
+    /** demo + vârf de festival: eticheta „Simulat” */
+    simulated: boolean;
+  };
+  /** Chip-urile de pe persona: doar reguli adevărate, regula persona-ului întâi (own). Max 3. */
+  personaFacts?: { label: string; own: boolean }[];
 };
 
 export type SceneProps = { slide: SlideData; c: SlideColors; x: StoryExtras; duration: number };

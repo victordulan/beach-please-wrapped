@@ -6,7 +6,7 @@ import type { StoryExtras } from "@/components/story/remotion/scenes";
 /** Cadrul (din scena quiz) la care player-ul se oprește și așteaptă tap-ul: variantele au intrat toate. */
 export const QUIZ_HOLD = 40;
 /** Durata scenei quiz: oprirea + dezvăluirea (design-v2: barele se umplu cu minutele reale, apoi verdictul). */
-export const QUIZ_FRAMES = 150;
+export const QUIZ_FRAMES = 135;
 
 type Quiz = NonNullable<SlideData["quiz"]>;
 const valid = (q: SlideData["quiz"]): q is Quiz =>
@@ -105,20 +105,20 @@ export function actsOf(cards: readonly { key: string }[]): (1 | 2 | 3 | 4)[] {
  */
 export const CARD_FRAMES: Record<string, number> = {
   intro: 150,
-  minutes: 150,
+  minutes: 165,
   quiz: QUIZ_FRAMES,
   sets: 165,
   top5: 210,
   ontime: 150,
   firstlast: 135,
   golden: 135,
-  night: 180,
+  night: 195,
   clock: 165,
   mosh: 195,
   wristband: 150,
   moments: 165,
   persona: 225,
-  summary: 180,
+  summary: 150,
   outro: 150,
 };
 
