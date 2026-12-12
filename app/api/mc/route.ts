@@ -15,7 +15,7 @@ import { clientIp, readBodyCapped } from "@/lib/ai/guards";
 import { MAX_MC_BODY, MCRequest } from "@/lib/ai/mcSchema";
 import { createRateLimiter } from "@/lib/ai/rateLimit";
 import { FESTIVAL_BRAND } from "@/lib/festival";
-import { AI_KINDS, MOODS, validateTemplate } from "@/lib/stageMC";
+import { AI_KINDS, MOODS, tidyTemplate, validateTemplate } from "@/lib/stageMC";
 import { SLOTS } from "@/lib/timetable";
 
 export const maxDuration = 20;
@@ -132,7 +132,7 @@ async function mc(req: Request): Promise<Response> {
 
     const asked = new Set<string>(kinds);
     const lines = loose.data.lines
-      .map((l) => ({ ...l, tpl: l.tpl.trim() }))
+      .map((l) => ({ ...l, tpl: tidyTemplate(l.tpl) }))
       .filter((l) => asked.has(l.kind) && validateTemplate(l.tpl, l.kind, NAMES).ok)
       .slice(0, 10);
     if (!lines.length) return fail("no_lines");

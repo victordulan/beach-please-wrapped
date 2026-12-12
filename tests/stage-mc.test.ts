@@ -27,6 +27,7 @@ import {
   shouldSpeak,
   toSnapshot,
   trendOf,
+  tidyTemplate,
   validateTemplate,
 } from "@/lib/stageMC";
 import { FESTIVAL_BRAND } from "@/lib/festival";
@@ -105,12 +106,23 @@ describe("validateTemplate", () => {
   });
 });
 
+describe("tidyTemplate", () => {
+  it("fără semnul exclamării și fără spații în plus", () => {
+    expect(tidyTemplate("  Sala arde la {avg}!  ")).toBe("Sala arde la {avg}.");
+    expect(tidyTemplate("Hai!! Toată lumea sus!")).toBe("Hai. Toată lumea sus.");
+    expect(tidyTemplate("Record!, {record}")).toBe("Record, {record}");
+  });
+});
+
 describe("FALLBACK_LINES (scrise de oameni)", () => {
   it("cel puțin 3 pe fiecare tip și toate trec de filtru", () => {
     const kinds: MCKind[] = ["hype", "record", "leader", "overtake", "close", "song", "cta", "care"];
     for (const k of kinds) {
       expect(FALLBACK_LINES[k].length).toBeGreaterThanOrEqual(3);
-      for (const l of FALLBACK_LINES[k]) expect(validateTemplate(l, k, [FESTIVAL_BRAND.name]), `${k}: ${l}`).toEqual({ ok: true });
+      for (const l of FALLBACK_LINES[k]) {
+        expect(validateTemplate(l, k, [FESTIVAL_BRAND.name]), `${k}: ${l}`).toEqual({ ok: true });
+        expect(l).not.toContain("!");
+      }
     }
   });
 });
@@ -252,6 +264,11 @@ describe("deck (replicile AI pregătite dinainte)", () => {
   it("în auto, replica AI nu e marcată „aprobată”", () => {
     const deck = addAILines([], [ai("hype", "Sala arde la {avg}.")], "auto", 1);
     expect(pickLine(deck, "hype", V, [], "auto", 2)!.spoken).toMatchObject({ source: "ai", approved: false });
+  });
+
+  it("trecut pe regie: replicile primite în auto așteaptă aprobarea (nu ies pe ecran)", () => {
+    const deck = addAILines([], [ai("hype", "Sala arde la {avg}.")], "auto", 1);
+    expect(pickLine(deck, "hype", V, [], "regie", 2)!.spoken.source).toBe("local");
   });
 
   it("respinsele nu se folosesc niciodată", () => {

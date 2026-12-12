@@ -208,6 +208,15 @@ export function fillTemplate(tpl: string, v: FillValues): string | null {
   return failed ? null : out;
 }
 
+/** Regula de ton a echipei: fără „!”. „Hai!!” → „Hai.”, „Record!,” → „Record,”. */
+export function tidyTemplate(tpl: string): string {
+  return tpl
+    .replace(/!+(?=\s*[,.;:?])/g, "")
+    .replace(/!+/g, ".")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export type Invalid = "length" | "digits" | "placeholder" | "link" | "topic" | "vulgar" | "name";
 
 export function normalizeText(s: string): string {
@@ -338,11 +347,12 @@ export function pickLine(
   if (kind !== "care") {
     for (const d of [...deck].sort((a, b) => a.at - b.at)) {
       if (d.kind !== kind || d.status !== "ok" || recentTpls.includes(d.tpl)) continue;
+      if (mode === "regie" && !d.approved) continue; // în regie, pe ecran ajung doar replicile aprobate de om
       const text = fillTemplate(d.tpl, v);
       if (text === null) continue;
       return {
         deck: deck.map((x) => (x.id === d.id ? { ...x, status: "used" } : x)),
-        spoken: { text, tpl: d.tpl, kind, source: "ai", approved: mode === "regie" && d.approved === true, at: now },
+        spoken: { text, tpl: d.tpl, kind, source: "ai", approved: mode === "regie", at: now },
       };
     }
   }

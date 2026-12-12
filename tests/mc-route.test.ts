@@ -131,6 +131,11 @@ describe("POST /api/mc", () => {
     expect(j.dropped).toBe(3);
   });
 
+  it("replicile vin fără „!” (regula de ton)", async () => {
+    create.mockResolvedValue(reply({ lines: [{ kind: "hype", tpl: "Sala arde la {avg}!", mood: "hype" }] }));
+    expect((await (await post(BODY)).json()).lines[0].tpl).toBe("Sala arde la {avg}.");
+  });
+
   it("nicio replică bună → 422 no_lines; refuz → 422; JSON stricat sau tăiat → 502", async () => {
     create.mockResolvedValue(reply({ lines: [{ kind: "hype", tpl: "Avem 47 de oameni", mood: "hype" }] }));
     await expectJsonError(await post(BODY), 422, "no_lines");
