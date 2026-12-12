@@ -2,6 +2,7 @@
 import type { SignalSummary } from "@/lib/ai/personas";
 import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, WrappedStats } from "@/lib/types";
+import { ledgerAI } from "@/lib/ledger";
 
 export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalSummary): AnalyzeRequest["stats"] {
   // în ordinea în care le-ai văzut (QA: ordinea ieșea inversă), fiecare artist o dată
@@ -36,6 +37,7 @@ async function safeDeviceId(): Promise<string> {
 // Orice răspuns care nu e 2xx cu texte valide (400/403/413/429/5xx, body HTML de la platformă, rețea) → null.
 async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
   try {
+    ledgerAI(body); // F11: lista locală «Ce a plecat», mascată; nu aruncă
     const r = await fetch("/api/analyze", {
       method: "POST",
       headers: { "content-type": "application/json" },

@@ -1,5 +1,6 @@
 // Evenimente anonime (Task 8): ref = id aleator de dispozitiv, fără date personale.
 // Dacă Supabase sau tabelul lipsesc, nu se întâmplă nimic: tracking-ul nu strică niciodată UX-ul.
+import { ledgerEvent } from "@/lib/ledger";
 import { supabase } from "@/lib/supabase";
 
 export type EventType =
@@ -60,6 +61,7 @@ export function qaExitHref(pathname: string, search: string): string {
 
 export function track(type: EventType, ref: string = deviceId()): void {
   if (!supabase || isQA()) return;
+  ledgerEvent(type, ref); // F11: lista locală «Ce a plecat», mascată; nu aruncă
   void supabase
     .from("events")
     .insert({ type, ref: ref.slice(0, 32) })

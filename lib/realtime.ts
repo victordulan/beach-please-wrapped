@@ -12,6 +12,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { cleanCrewTag } from "@/lib/crewBattle";
+import { ledgerBroadcast } from "@/lib/ledger";
 import { cleanNickname } from "@/lib/nickname";
 import {
   type ChannelLike,
@@ -77,6 +78,7 @@ function local(topic: string): BroadcastChannel | null {
 
 async function rawSend(topic: string, event: string, payload: unknown): Promise<boolean> {
   try {
+    ledgerBroadcast(topic, payload, sb !== null); // F11: lista locală «Ce a plecat», mascată; nu aruncă
     if (!sb) {
       local(topic)?.postMessage({ event, payload });
       return true;
