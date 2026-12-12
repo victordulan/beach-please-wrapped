@@ -38,6 +38,11 @@ Schema Supabase (tabelul `events` + view-ul `event_counts`, cu RLS): `supabase/s
 - **Claude Opus 5.5** prin API (`/api/analyze`, effort `low`, ieșire structurată validată cu zod, fallback pe server la refuz). Alege tipul de festivalier și scrie textele din story. Dacă API-ul nu răspunde în 9 s, aplicația folosește textele locale și persona calculată pe telefon.
   - **Implicit pleacă doar statistici anonime** (număr de poze, ore, seturi, scorul mosh): nicio poză, niciun nume de persoană (Art. 9.5).
   - **Pozele pleacă doar dacă** `NEXT_PUBLIC_AI_IMAGES=on` (după acordul organizatorilor) **și** utilizatorul bifează. Atunci pleacă maxim 24, micșorate la 512 px, cu fețele pixelate pe telefon înainte de trimitere. Dacă o față nu poate fi blurată, nu pleacă nicio poză.
+  - **Gărzi pe `/api/analyze`** (endpoint public care plătește apeluri la Claude):
+    - rate limit cu fereastră glisantă: ~10 cereri/min per telefon (`deviceId` aleator) + plasă de ~60/min per IP, ca sala și juriul de pe același Wi-Fi să nu se blocheze; în memorie, deci best-effort pe serverless (`lib/ai/rateLimit.ts`);
+    - body-ul e citit cu plafon înainte de parsare: 25 KB doar text, 4 MB cu poze → 413;
+    - serverul refuză pozele fără `NEXT_PUBLIC_AI_IMAGES=on`, peste 24 sau care nu sunt base64 JPEG sub ~200 KB;
+    - orice eroare (400/403/413/429/5xx, timeout) iese ca JSON scurt `{ error, message }`, fără stack, iar clientul cade pe textele locale, fără ecran de eroare.
 - **MediaPipe Face Detector** (Google, model BlazeFace short range): rulează **pe telefon**, nu pe server. Numără fețele (selfie / grup) și le blurează înainte de orice trimitere.
 - **Conținutul generat cu AI e marcat** (Art. 9.2): fiecare slide cu text scris de AI are eticheta „✦ text generat cu AI”, pe ecran și în imaginea salvată.
 
