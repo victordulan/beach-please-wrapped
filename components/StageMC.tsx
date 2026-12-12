@@ -246,7 +246,7 @@ export default function StageMC(props: StageMCProps) {
         data-testid="stage-mc"
         data-mode={mode}
         aria-live="polite"
-        className={`flex min-h-[min(9vh,6vw)] min-w-0 items-center justify-center gap-[1vw] transition-opacity duration-300 ${visible && current ? "opacity-100" : "opacity-0"} ${className}`}
+        className={`flex min-h-[min(7vh,5vw)] min-w-0 items-center justify-center gap-[1vw] transition-opacity duration-300 ${visible && current ? "opacity-100" : "opacity-0"} ${className}`}
       >
         {current?.source === "ai" && (
           <span
