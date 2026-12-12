@@ -1,6 +1,13 @@
 // D7 + CR3: ce încălzim pe /wrapped și când.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { faceWarmer, saveDataOn, whenIdle } from "@/lib/wrapped/warm";
+import { faceWarmer, saveDataOn, warmShare, whenIdle } from "@/lib/wrapped/warm";
+
+// fz1: chunk-ul `qrcode` (QR-ul din PNG-urile de share), numărat aici în loc să-l descărcăm
+const qr = vi.hoisted(() => ({ imports: 0 }));
+vi.mock("qrcode", () => {
+  qr.imports++;
+  return { default: { toDataURL: async () => "data:," } };
+});
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -63,6 +70,13 @@ describe("faceWarmer (CR3: wasm-ul de 3,9 MB doar la intenție)", () => {
       throw new Error("wasm");
     }, () => ({}));
     expect(() => warm()).not.toThrow();
+  });
+});
+
+describe("warmShare (fz1: QR-ul PNG-urilor de share, gata înainte de story)", () => {
+  it("aduce lib/share și pornește importul `qrcode`; nu respinge", async () => {
+    await expect(warmShare()).resolves.toBeUndefined();
+    expect(qr.imports).toBe(1);
   });
 });
 
