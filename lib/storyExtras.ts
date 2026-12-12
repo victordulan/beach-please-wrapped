@@ -14,10 +14,14 @@ const hours = (d: Date) => {
 const festSort = (h: number) => (h < 12 ? h + 24 : h);
 const short = (label: string) => label.replace(/^0(\d)/, "$1");
 
+/** Orele seturilor în ordinea reală (după momentul de început), nu după ora din zi: altfel se amestecă zilele. */
+export function setTimesOf(sets: { firstAt: Date | string }[], max = 14): string[] {
+  const ts = [...new Set(sets.map((x) => new Date(x.firstAt).getTime()))].sort((a, b) => a - b);
+  return ts.slice(0, max).map((t) => hm(new Date(t)));
+}
+
 export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: string): StoryExtras {
-  const setTimes = [...new Set(s.sets.map((x) => hm(new Date(x.firstAt))))]
-    .sort((a, b) => festSort(Number(a.slice(0, 2)) + Number(a.slice(3)) / 60) - festSort(Number(b.slice(0, 2)) + Number(b.slice(3)) / 60))
-    .slice(0, 14);
+  const setTimes = setTimesOf(s.sets);
 
   let day: StoryExtras["day"];
   if (s.longestDay && (s.longestDay.lastAt || s.latestShot)) {
