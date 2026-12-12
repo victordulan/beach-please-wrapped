@@ -8,9 +8,19 @@ const W = 64;
 const H = 36;
 const STEP_S = 0.3;
 const MAX_S = 60;
-const CLIP_TIMEOUT_MS = 15000;
+const FRAMES_BUDGET_MS = 6000; // după atât ne oprim și calculăm din cadrele citite deja
+const AUDIO_BUDGET_MS = 3000;
+const CLIP_TIMEOUT_MS = 12000; // plasă de siguranță pe tot clipul
 
-export type VideoMoshDetail = { score: number; motion: number; loudnessDb: number | null; frames: number; via: "mediabunny" | "video" };
+export type VideoMoshDetail = {
+  score: number;
+  motion: number;
+  loudnessDb: number | null;
+  frames: number;
+  via: "mediabunny" | "video";
+  durationS: number | null;
+  partial: boolean;
+};
 
 function grayOf(src: CanvasImageSource): Uint8ClampedArray {
   const c = document.createElement("canvas");
@@ -32,66 +42,96 @@ const timestamps = (dur: number) => {
   return t;
 };
 
-async function viaMediabunny(file: File): Promise<{ frames: Uint8ClampedArray[]; loudnessDb: number | null }> {
+type Raw = { frames: Uint8ClampedArray[]; loudnessDb: number | null; durationS: number | null; partial: boolean };
+
+async function viaMediabunny(file: File): Promise<Raw> {
   const { Input, BlobSource, ALL_FORMATS, CanvasSink, AudioBufferSink } = await import("mediabunny");
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
     const video = await input.getPrimaryVideoTrack();
     if (!video || !(await video.canDecode())) throw new Error("no_video_decode");
-    const dur = await input.computeDuration();
+    const durationS = await input.computeDuration().catch(() => null);
+
+    // Citire în ordine (decodare secvențială, rapidă) și păstrăm un cadru la ~0,3 s.
+    // Fără salturi: pe iPhone, salturile în clipuri lungi HEVC depășeau 15 s.
     const sink = new CanvasSink(video, { width: W, height: H, fit: "fill" });
     const frames: Uint8ClampedArray[] = [];
-    for await (const wc of sink.canvasesAtTimestamps(timestamps(dur))) if (wc) frames.push(grayOf(wc.canvas));
+    const t0 = performance.now();
+    let next = 0;
+    let partial = false;
+    for await (const wc of sink.canvases(0, MAX_S)) {
+      if (wc.timestamp + 1e-3 >= next) {
+        frames.push(grayOf(wc.canvas));
+        next = wc.timestamp + STEP_S;
+      }
+      if (performance.now() - t0 > FRAMES_BUDGET_MS) {
+        partial = true;
+        break;
+      }
+    }
 
     let loudnessDb: number | null = null;
     try {
       const audio = await input.getPrimaryAudioTrack();
       if (audio && (await audio.canDecode())) {
-        const parts: Float32Array[] = [];
+        // RMS cumulat, fără să ținem tot semnalul în memorie
+        let sum = 0;
         let n = 0;
+        const a0 = performance.now();
         for await (const b of new AudioBufferSink(audio).buffers(0, MAX_S)) {
           const ch = b.buffer.getChannelData(0);
-          parts.push(ch.slice());
+          for (let j = 0; j < ch.length; j++) sum += ch[j] * ch[j];
           n += ch.length;
+          if (performance.now() - a0 > AUDIO_BUDGET_MS) break;
         }
-        const all = new Float32Array(n);
-        let o = 0;
-        for (const p of parts) {
-          all.set(p, o);
-          o += p.length;
-        }
-        loudnessDb = n ? loudnessFromSamples(all) : null;
+        loudnessDb = n ? loudnessFromSamples(new Float32Array([Math.sqrt(sum / n)])) : null;
       }
     } catch {
       loudnessDb = null; // iOS vechi: fără audio, scorul rămâne din mișcare
     }
-    return { frames, loudnessDb };
+    return { frames, loudnessDb, durationS, partial };
   } finally {
     input.dispose();
   }
 }
 
-async function viaVideoElement(file: File): Promise<Uint8ClampedArray[]> {
+const once = (el: HTMLVideoElement, ev: string, ms: number) =>
+  new Promise<boolean>((ok) => {
+    const t = setTimeout(() => ok(false), ms);
+    el.addEventListener(
+      ev,
+      () => {
+        clearTimeout(t);
+        ok(true);
+      },
+      { once: true },
+    );
+  });
+
+async function viaVideoElement(file: File): Promise<Raw> {
   const url = URL.createObjectURL(file);
   const v = document.createElement("video");
   v.muted = true;
   v.playsInline = true;
-  v.preload = "auto";
+  v.preload = "metadata";
   v.src = url;
   try {
-    await new Promise<void>((ok, bad) => {
-      v.onloadeddata = () => ok();
-      v.onerror = () => bad(new Error("video_load"));
-    });
+    // iPhone nu trimite mereu `loadeddata` fără gest; `loadedmetadata` vine.
+    if (!(await once(v, "loadedmetadata", 4000))) throw new Error("video_load");
+    const durationS = Number.isFinite(v.duration) ? v.duration : null;
     const frames: Uint8ClampedArray[] = [];
-    for (const t of timestamps(v.duration || 0)) {
-      await new Promise<void>((ok) => {
-        v.onseeked = () => ok();
-        v.currentTime = t;
-      });
+    const t0 = performance.now();
+    let partial = false;
+    for (const t of timestamps(durationS ?? 0)) {
+      v.currentTime = t;
+      if (!(await once(v, "seeked", 1500))) continue;
       frames.push(grayOf(v));
+      if (performance.now() - t0 > FRAMES_BUDGET_MS) {
+        partial = true;
+        break;
+      }
     }
-    return frames;
+    return { frames, loudnessDb: null, durationS, partial };
   } finally {
     v.removeAttribute("src");
     v.load();
@@ -102,22 +142,22 @@ async function viaVideoElement(file: File): Promise<Uint8ClampedArray[]> {
 const withTimeout = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout")), ms))]);
 
+const detail = (r: Raw, via: VideoMoshDetail["via"]): VideoMoshDetail | null => {
+  if (r.frames.length < 2) return null;
+  const motion = motionFromFrames(r.frames);
+  const score = r.loudnessDb === null ? motionOnlyScore(motion) : videoMoshScore(motion, r.loudnessDb);
+  return { score, motion, loudnessDb: r.loudnessDb, frames: r.frames.length, via, durationS: r.durationS, partial: r.partial };
+};
+
 export async function analyzeVideoDetail(file: File): Promise<VideoMoshDetail | null> {
   try {
-    const r = await withTimeout(viaMediabunny(file), CLIP_TIMEOUT_MS);
-    if (r.frames.length >= 2) {
-      const motion = motionFromFrames(r.frames);
-      const score = r.loudnessDb === null ? motionOnlyScore(motion) : videoMoshScore(motion, r.loudnessDb);
-      return { score, motion, loudnessDb: r.loudnessDb, frames: r.frames.length, via: "mediabunny" };
-    }
+    const d = detail(await withTimeout(viaMediabunny(file), CLIP_TIMEOUT_MS), "mediabunny");
+    if (d) return d;
   } catch {
     // cădem pe <video>
   }
   try {
-    const frames = await withTimeout(viaVideoElement(file), CLIP_TIMEOUT_MS);
-    if (frames.length < 2) return null;
-    const motion = motionFromFrames(frames);
-    return { score: motionOnlyScore(motion), motion, loudnessDb: null, frames: frames.length, via: "video" };
+    return detail(await withTimeout(viaVideoElement(file), CLIP_TIMEOUT_MS), "video");
   } catch {
     return null;
   }

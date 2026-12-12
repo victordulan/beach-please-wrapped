@@ -27,8 +27,8 @@ export default function VideoProbe() {
   const report = rows
     .map((r) =>
       r.d
-        ? `${r.name}: scor ${r.d.score}, mișcare ${r.d.motion.toFixed(3)}, volum ${r.d.loudnessDb?.toFixed(1) ?? "n/a"} dB, ${r.d.frames} cadre, ${r.d.via}, ${r.ms} ms`
-        : `${r.name}: EȘEC, ${r.ms} ms`,
+        ? `${r.name} (${r.sizeMb} MB, ${r.d.durationS?.toFixed(0) ?? "?"} s): scor ${r.d.score}, mișcare ${r.d.motion.toFixed(3)}, volum ${r.d.loudnessDb?.toFixed(1) ?? "n/a"} dB, ${r.d.frames} cadre${r.d.partial ? " (parțial)" : ""}, ${r.d.via}, ${r.ms} ms`
+        : `${r.name} (${r.sizeMb} MB): EȘEC, ${r.ms} ms`,
     )
     .join("\n");
 
@@ -46,7 +46,8 @@ export default function VideoProbe() {
           {r.d ? (
             <p>
               scor <b className="text-2xl">{r.d.score}</b> · mișcare {r.d.motion.toFixed(3)} · volum{" "}
-              {r.d.loudnessDb?.toFixed(1) ?? "n/a"} dB · {r.d.frames} cadre · {r.d.via} · {r.ms} ms
+              {r.d.loudnessDb?.toFixed(1) ?? "n/a"} dB · {r.d.frames} cadre{r.d.partial ? " (parțial)" : ""} · {r.d.durationS?.toFixed(0) ?? "?"} s · {r.d.via} ·{" "}
+              {r.ms} ms
             </p>
           ) : (
             <p className="text-red-400">n-am putut citi clipul ({r.ms} ms)</p>
