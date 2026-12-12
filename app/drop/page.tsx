@@ -68,11 +68,18 @@ function useClock(key: string | null): number {
  *  Doar cât nu rulează un drop: în timpul drop-ului nu dublăm livrările de scoruri de lângă /stage (limita Supabase Free).
  *  Reabonarea vine la 3 s după rezultat, ca să nu cadă peste rezultatul sălii trimis tuturor telefoanelor. */
 const PIT_RESUME_MS = 3000;
+// Tab-ul /drop în fundal (proiectorul arată /stage) nu ascultă scorurile: altfel fiecare scor se numără de 3 ori, nu de 2.
+const onVisibility = (cb: () => void) => {
+  document.addEventListener("visibilitychange", cb);
+  return () => document.removeEventListener("visibilitychange", cb);
+};
+const tabVisible = () => document.visibilityState === "visible";
 
 function usePitCount(on: boolean): number {
   const [n, setN] = useState(0);
+  const shown = useSyncExternalStore(onVisibility, tabVisible, () => false);
   useEffect(() => {
-    if (!on) return;
+    if (!on || !shown) return;
     const seen = new Map<string, number>();
     let off: (() => void) | null = null;
     const wait = window.setTimeout(() => {
@@ -88,7 +95,7 @@ function usePitCount(on: boolean): number {
       off?.();
       window.clearInterval(id);
     };
-  }, [on]);
+  }, [on, shown]);
   return n;
 }
 

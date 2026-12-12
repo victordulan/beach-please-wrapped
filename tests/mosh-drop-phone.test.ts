@@ -364,6 +364,25 @@ describe("cue-uri care nu pornesc nimic", () => {
     expect(t.v().id).toBe("d1aaaaaa");
     t.stop();
   });
+
+  it("un script care înlănțuie cue-uri (replaces = cel activ) preia ecranul de cel mult 6 ori în 2 minute", () => {
+    const t = setup();
+    t.s.sensor = true;
+    const ids: string[] = [];
+    let prev: string | undefined;
+    for (let i = 0; i < 8; i++) {
+      const id = `x${i}aaaaaaa`;
+      t.sendCue(cue({ id, goInMs: 300, windowMs: 3000, sentAt: Date.now(), ...(prev ? { replaces: prev } : {}) }));
+      ids.push(t.v().id ?? "");
+      prev = id;
+      vi.advanceTimersByTime(1000);
+    }
+    expect(ids).toEqual(["x0aaaaaaa", "x1aaaaaaa", "x2aaaaaaa", "x3aaaaaaa", "x4aaaaaaa", "x5aaaaaaa", "x5aaaaaaa", "x5aaaaaaa"]);
+    vi.advanceTimersByTime(120_000);
+    t.sendCue(cue({ id: "d9aaaaaa", sentAt: Date.now() }));
+    expect(t.v()).toMatchObject({ visible: true, id: "d9aaaaaa" });
+    t.stop();
+  });
 });
 
 describe("ciclul de viață", () => {

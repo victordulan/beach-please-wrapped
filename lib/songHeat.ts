@@ -18,7 +18,7 @@ export const MIN_SONG_MS = 5_000;
 /** Telefonul trimite scorul la 1–5 s (lib/mosh/throttle.ts: la schimbare sau semn de viață); peste atât e o pauză. */
 export const GAP_MS = 6_500;
 export const IDLE_MS = 15_000;
-/** /stage retrimite piesa la 15 s: trei ratate = ecranul mare e închis, piesa nu mai e sigură. */
+/** /stage retrimite piesa la 5 s: nouă ratate = ecranul mare e închis, piesa nu mai e sigură. */
 export const STALE_SONG_MS = 45_000;
 export const JITTER_MS = 2_000;
 export const MAX_QUEUE = 20;

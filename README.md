@@ -268,7 +268,7 @@ Fișiere: logica, testată, e în `lib/mosh/drop.ts`, `lib/mosh/dropPhone.ts` ș
 - Rezultatele trimise exact în secunda în care se reîncarcă `/drop` se pierd. Drop-ul în sine continuă.
 - Tab-ul `/drop` trebuie să stea în față. În fundal, browserul încetinește timerele.
 - Fără Supabase, drop-ul merge doar între taburile aceluiași browser.
-- `/drop` și topicurile `drop` / `drop_res` sunt publice, ca `now_playing` de pe `/stage`. Oricine deschide `/drop` poate porni un drop pe toate telefoanele cu `/mosh` deschis, iar cine ascultă topicul poate trimite un rezultat fals. E acceptabil pentru demo; în producție ar trebui un secret de operator sau canale private.
+- `/drop` și topicurile `drop` / `drop_res` sunt publice, ca `now_playing` de pe `/stage`. Oricine deschide `/drop` poate porni un drop pe toate telefoanele cu `/mosh` deschis, iar cine ascultă topicul poate trimite un rezultat fals. E acceptabil pentru demo; în producție ar trebui un secret de operator sau canale private. Ca un script să nu poată ține `/mosh` acoperit, un telefon acceptă cel mult 6 drop-uri noi în 2 minute.
 - Un telefon sau un laptop cu ceasul dat greșit cu peste ~5 s vede drop-urile de 3 s ca „întârziate” și nu intră în ele. Repetiția se face pe laptopul și telefoanele de la demo, cu ora automată.
 - iPhone-urile rămase pe ecranul de intrare din `/mosh` au nevoie de un tap și de permisiunea senzorului, deci la drop-ul de 3 s intră aproape mereu târziu. Cu jurații pe ecranul de intrare, folosește D (10 s).
 
@@ -281,13 +281,13 @@ Fișiere: logica, testată, e în `lib/mosh/drop.ts`, `lib/mosh/dropPhone.ts` ș
 Total: 4N livrări pe drop, plus N + 3 trimiteri, dacă se numără și ele. Pentru 30 de telefoane: 120 de livrări (cel mult 153 cu trimiterile), întinse pe ~25 s.
 
 Vârfurile, cu 30 de telefoane în pit și `/stage` deschis:
-- Scorurile din pit merg spre `/stage`: 30 pe secundă.
-- Cât timp `/drop` stă pe ecranul de start, scorurile ajung și la el: 60 pe secundă în total.
+- Supabase numără 1 mesaj trimis + 1 pe abonat, ca medie pe un minut. Scorurile spre `/stage`: 30 trimise + 30 livrate, plus „ce cântă acum” (30 livrări la 5 s): ~66/s.
+- Cât timp `/drop` e în față pe ecranul de start, scorurile ajung și la el: ~96/s, adică la limită. În fundal nu mai ascultă.
 - De la apăsarea DROP, `/drop` se dezabonează de la scoruri și se reabonează abia la 3 s după rezultatul sălii.
-- Cea mai grea secundă (cue-ul, retrimiterea sau rezultatul sălii) e 30 + 30 = 60/s. Rezultatele vin cu jitter (~10/s timp de 3 s).
-- Așadar, drop-ul nu ridică niciodată traficul peste nivelul de dinainte.
+- Cea mai grea secundă (cue-ul, retrimiterea sau rezultatul sălii) ajunge la ~96, dar limita e media pe ultimul minut, deci o secundă nu contează. Rezultatele vin cu jitter (~10/s timp de 3 s).
+- Drop-ul în sine nu ridică traficul; `/drop` ținut în față pe start îl ridică cu 50%.
 
-Peste ~45 de telefoane în pit: deschide `/drop` doar când dai drop-ul, nu ține `/battle` deschis în paralel sau treci pe planul Pro.
+Plafonul (telefoane care sar continuu): ~45 cu `/stage` singur, ~31 cu `/drop` în față, ~23 dacă și `/battle` e deschis. Peste atât: `/drop` în față doar când dai drop-ul, fără `/battle` în paralel, sau planul Pro.
 
 ## Song Heat și /label (F4)
 

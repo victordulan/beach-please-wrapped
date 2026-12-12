@@ -169,6 +169,12 @@ function beatAt(d: ActiveDrop, now: number): number | null {
   return c <= 3 ? c : null;
 }
 
+// Topicul `drop` e public (cheia anon e în bundle): un script ar putea înlănțui cue-uri valide și ține /mosh acoperit.
+// Telefonul acceptă cel mult CUE_CAP drop-uri noi în CUE_CAP_MS; retrimiterea aceluiași id nu se numără.
+// 6, nu 4: un operator care dă D la rând (~26 s pe ciclu) face cel mult 5 drop-uri în 2 minute și nu atinge plafonul.
+const CUE_CAP = 6;
+const CUE_CAP_MS = 120_000;
+
 function sameView(a: DropView, b: DropView): boolean {
   for (const k of Object.keys(a) as (keyof DropView)[]) if (!Object.is(a[k], b[k])) return false;
   return true;
@@ -176,6 +182,7 @@ function sameView(a: DropView, b: DropView): boolean {
 
 export function createDropPhone(deps: DropPhoneDeps): DropPhone {
   let mem: DropMemory = EMPTY_DROP_MEMORY;
+  let accepted: number[] = []; // momentele drop-urilor noi acceptate (pentru CUE_CAP)
   let run: Run | null = null;
   let view: DropView = EMPTY_DROP_VIEW;
   let wake: unknown = null;
@@ -432,9 +439,15 @@ export function createDropPhone(deps: DropPhoneDeps): DropPhone {
     safe(() => {
       wall = deps.wallNow();
     });
+    accepted = accepted.filter((t) => now - t < CUE_CAP_MS);
+    if (accepted.length >= CUE_CAP && !mem.seen.includes(c.id)) {
+      sync();
+      return;
+    }
     const res = acceptCue(mem, c, now, wall, qaPhone);
     mem = res.mem;
     if (res.active) {
+      accepted.push(now);
       endRun(); // un drop vechi încă afișat (acceptCue nu lasă suprapuneri); rezultatul lui pleacă oricum
       const r: Run = {
         drop: res.active,
