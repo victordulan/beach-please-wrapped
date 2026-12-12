@@ -145,13 +145,17 @@ describe("DATA_MAP", () => {
     expect(JSON.stringify(DATA_MAP)).not.toContain(FESTIVAL_BRAND.name);
   });
 
-  it("THE DROP (F1): ultimul rând spune cinstit ce pleacă din drop și cine vede porecla", () => {
-    const r = DATA_MAP[DATA_MAP.length - 1];
-    expect(r.what).toContain("drop");
-    expect(r.what).toContain("porecla");
-    expect(r.where).toContain("Supabase Realtime");
-    expect(r.where).toContain("toate telefoanele");
-    expect(r.erase).toContain("Renunț");
+  it("THE DROP (F1): rândul drop-ului spune cinstit ce pleacă, cine vede porecla și că telefonul poate intra singur", () => {
+    // căutat după conținut, nu după poziție: alte ramuri adaugă rânduri tot la final
+    const r = DATA_MAP.find((x) => x.what.startsWith("Rezultatul tău din drop"));
+    expect(r).toBeDefined();
+    expect(r!.what).toContain("porecla");
+    expect(r!.where).toContain("Supabase Realtime");
+    expect(r!.where).toContain("proiector");
+    expect(r!.where).toContain("toate telefoanele");
+    expect(r!.basis).toContain("intri singur");
+    expect(r!.erase).toContain("Renunț");
+    expect(r!.erase).toContain("înainte de zero");
   });
 
   it("acoperă Claude, Supabase și cele 7 zile ale crew-ului", () => {
