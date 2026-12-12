@@ -24,8 +24,8 @@ import {
   startSession,
   tickSession,
 } from "@/lib/mosh/session";
-import { leaveOutcome } from "@/lib/mosh/leave";
-import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
+import { lateSong, leaveOutcome, withEndSong } from "@/lib/mosh/leave";
+import { attachMoshSong, bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
 import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
@@ -82,6 +82,8 @@ export default function MoshPage() {
   const pubCtx = useRef<{ deviceId: string; nickname: string; crew: CrewTag | null } | null>(null);
   const lastMotionT = useRef<number | null>(null); // performance.now() al ultimului eșantion (dt pentru gravitație)
   const songRef = useRef<NowPlaying | null>(null);
+  // D4: vârful salvat fără melodie așteaptă primul now_playing de după ieșire (SONG_GRACE_MS), fără să blocheze nimic
+  const pendingSong = useRef<{ at: Date; leftAt: number; card: Best | null } | null>(null);
   const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
   const gotEvent = useRef(false);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
@@ -145,6 +147,14 @@ export default function MoshPage() {
     return onNowPlaying((p) => {
       songRef.current = p;
       setSong(p);
+      const pend = pendingSong.current;
+      if (!pend) return;
+      pendingSong.current = null; // primul now_playing decide („Oprește” = null anulează)
+      const late = lateSong(p, pend.leftAt, Date.now());
+      if (!late) return;
+      attachMoshSong(pend.at, late);
+      // cardul se redesenează doar dacă arată vârful sesiunii (nu un record mai vechi)
+      setBest((cur) => (cur && cur === pend.card ? withEndSong(cur, late) : cur));
     });
   }, []);
 
@@ -217,6 +227,7 @@ export default function MoshPage() {
     session.current = startSession(Date.now());
     lastSampleAt.current = null;
     lastBuzz.current = null;
+    pendingSong.current = null;
     lastUiAt.current = 0;
     recordBefore.current = bestMoshPeak()?.score ?? 0;
     setGapNote(null);
@@ -390,11 +401,13 @@ export default function MoshPage() {
     stopAll();
     const stats = sessionStats(endSession(session.current, Date.now()));
     // vârful, recordul și ce se salvează: lib/mosh/leave.ts (testat în tests/mosh-leave.test.ts)
-    const out = leaveOutcome(b, stats, bestMoshPeak());
+    // D4: fără melodie la vârf, dar știută acum (jurat intrat târziu) → melodia de final, marcată ca atare
+    const out = leaveOutcome(b, stats, bestMoshPeak(), songRef.current);
     if (out.peak) {
       track("mosh_peak");
       saveMoshPeak(out.peak);
     }
+    pendingSong.current = out.awaitSong && out.peak ? { at: out.peak.at, leftAt: Date.now(), card: out.mine } : null;
     setBest(out.record);
     setResult({ score: out.score, stats, newRecord: out.newRecord });
     bestRef.current = null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leaveOutcome, type SessionBest } from "@/lib/mosh/leave";
+import { lateSong, leaveOutcome, SONG_GRACE_MS, type SessionBest, withEndSong } from "@/lib/mosh/leave";
 import type { SavedMoshPeak } from "@/lib/mosh/sessions";
 import type { MoshSessionStats } from "@/lib/mosh/session";
 
@@ -62,5 +62,75 @@ describe("leaveOutcome: regresie (aceeași logică de vârf/scor/record ca leave
     const o = leaveOutcome(best(95), stats, old(95));
     expect(o.record).toEqual(o.mine);
     expect(o.newRecord).toBe(false);
+  });
+});
+
+describe("D4: jurat intrat târziu, melodia ajunge după vârf (retrimiterea /stage e la câteva secunde)", () => {
+  it("vârf fără melodie, dar la ieșire se știe una: se atașează, marcată „pe final”", () => {
+    const o = leaveOutcome(best(68), stats, null, SONG);
+    expect(o.peak?.song).toEqual({ artist: "Artist A", title: "Piesa A", estimated: true });
+    expect(o.peak?.songAtEnd).toBe(true);
+    expect(o.mine?.song).toEqual({ artist: "Artist A", title: "Piesa A", atEnd: true });
+    expect(o.record).toEqual(o.mine);
+    expect(o.awaitSong).toBe(false);
+    // restul rămâne identic
+    expect(o.score).toBe(68);
+    expect(o.newRecord).toBe(true);
+    expect(o.peak?.score).toBe(68);
+  });
+  it("melodia știută la vârf rămâne, chiar dacă la ieșire cântă alta", () => {
+    const o = leaveOutcome(best(68, SONG), stats, null, { artist: "C", title: "Alta", startedAt: 2 });
+    expect(o.peak?.song).toEqual({ artist: "Artist A", title: "Piesa A", estimated: false });
+    expect(o.peak?.songAtEnd).toBeUndefined();
+    expect(o.mine?.song).toEqual({ artist: "Artist A", title: "Piesa A" });
+    expect(o.awaitSong).toBe(false);
+  });
+  it("nicio melodie (sau oprită cu „Oprește”, deci null): song null și așteptăm puțin una", () => {
+    const o = leaveOutcome(best(68), stats, null, null);
+    expect(o.peak?.song).toBeNull();
+    expect(o.mine?.song).toBeNull();
+    expect(o.awaitSong).toBe(true);
+  });
+  it("melodie cu titlu gol nu se atașează", () => {
+    const o = leaveOutcome(best(68), stats, null, { artist: "", title: "", startedAt: 1 });
+    expect(o.peak?.song).toBeNull();
+    expect(o.awaitSong).toBe(true);
+  });
+  it("sesiune de 0: nu așteptăm melodie (nu s-a salvat nimic)", () => {
+    expect(leaveOutcome(best(0), stats, null, SONG).awaitSong).toBe(false);
+    expect(leaveOutcome(best(0), stats, null, SONG).peak).toBeNull();
+    expect(leaveOutcome(null, stats, null, SONG).awaitSong).toBe(false);
+  });
+  it("recordul vechi mai mare rămâne afișat neatins; doar vârful sesiunii primește melodia", () => {
+    const o = leaveOutcome(best(40), stats, old(95), SONG);
+    expect(o.record).toEqual({ score: 95, peakG: 4.1, song: null });
+    expect(o.peak?.song?.title).toBe("Piesa A");
+  });
+  it("un record vechi salvat cu melodia de final o arată tot ca „pe final”", () => {
+    const prev = { ...old(95, { artist: "B", title: "T", estimated: true }), songAtEnd: true as const };
+    expect(leaveOutcome(best(40), stats, prev).record?.song).toEqual({ artist: "B", title: "T", atEnd: true });
+  });
+});
+
+describe("lateSong: now_playing primit imediat după ieșire", () => {
+  const LEFT = 1_000_000;
+  it("în fereastra de grație: melodia, marcată „pe final”", () => {
+    expect(lateSong(SONG, LEFT, LEFT + 4000)).toEqual({ artist: "Artist A", title: "Piesa A", atEnd: true });
+    expect(lateSong(SONG, LEFT, LEFT + SONG_GRACE_MS)).not.toBeNull();
+  });
+  it("după fereastră: nimic", () => {
+    expect(lateSong(SONG, LEFT, LEFT + SONG_GRACE_MS + 1)).toBeNull();
+  });
+  it("„Oprește” (null sau titlu gol): nimic", () => {
+    expect(lateSong(null, LEFT, LEFT + 1000)).toBeNull();
+    expect(lateSong({ artist: "X", title: "", startedAt: 1 }, LEFT, LEFT + 1000)).toBeNull();
+  });
+  it("withEndSong pune melodia pe card fără să schimbe scorul", () => {
+    const b = { score: 68, peakG: 2.5, song: null };
+    expect(withEndSong(b, { artist: "A", title: "T", atEnd: true })).toEqual({
+      score: 68,
+      peakG: 2.5,
+      song: { artist: "A", title: "T", atEnd: true },
+    });
   });
 });

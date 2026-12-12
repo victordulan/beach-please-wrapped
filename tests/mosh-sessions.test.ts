@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bestMoshPeak, loadMoshPeaks, MOSH_PEAKS_KEY, saveMoshPeak } from "@/lib/mosh/sessions";
+import { attachMoshSong, bestMoshPeak, loadMoshPeaks, MOSH_PEAKS_KEY, saveMoshPeak } from "@/lib/mosh/sessions";
 
 // localStorage de test (mediul Vitest e node)
 function fakeStorage() {
@@ -145,5 +145,30 @@ describe("statisticile sesiunii salvate lângă vârf (aditiv, compatibil cu for
     const [p] = loadMoshPeaks();
     expect(p.score).toBe(80);
     expect("session" in p).toBe(false);
+  });
+});
+
+describe("attachMoshSong (D4): melodia de final ajunsă după ieșirea din pit", () => {
+  const at = new Date(AT);
+  const peak = { score: 68, peakG: 2.5, at, song: null, source: "live" as const };
+  it("se pune pe vârful live salvat fără melodie, marcată estimată și „pe final”", () => {
+    saveMoshPeak({ ...peak, score: 30, at: new Date("2026-07-09T20:00:00Z") });
+    saveMoshPeak(peak);
+    expect(attachMoshSong(at, { artist: "A", title: "T" })).toBe(true);
+    const all = loadMoshPeaks();
+    expect(all[1].song).toEqual({ artist: "A", title: "T", estimated: true });
+    expect(all[1].songAtEnd).toBe(true);
+    expect(all[1].score).toBe(68);
+    expect(all[0].song).toBeNull(); // celălalt vârf neatins
+    expect(bestMoshPeak()?.songAtEnd).toBe(true);
+  });
+  it("nu suprascrie o melodie știută la vârf", () => {
+    saveMoshPeak({ ...peak, song: { artist: "X", title: "Y", estimated: false } });
+    expect(attachMoshSong(at, { artist: "A", title: "T" })).toBe(false);
+    expect(loadMoshPeaks()[0].song?.title).toBe("Y");
+    expect(loadMoshPeaks()[0].songAtEnd).toBeUndefined();
+  });
+  it("niciun vârf potrivit: nimic", () => {
+    expect(attachMoshSong(at, { artist: "A", title: "T" })).toBe(false);
   });
 });
