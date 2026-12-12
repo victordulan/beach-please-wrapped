@@ -13,6 +13,7 @@ O aplicație web pentru telefon:
 | `/mosh` | Moshpit Meter: accelerometrul telefonului → scor 0–100, trimis live pe `/stage`. |
 | `/stage` | Ecranul mare: clasamentul live, melodia care cântă, QR pentru intrare. Tasta O = panoul operatorului. |
 | `/dashboard` | Dashboard-ul organizatorului: reach estimat, presale 2027, harta mosh-ului (date simulate + contoare live). |
+| `/crew` | Crew: prieteni și grupuri fără cont. Cu cine ai stat cel mai mult, seturile comune, highlights. `/crew/DEMO42` = crew demo, fără rețea. |
 | `/probe/*` | Pagini de test pentru telefon: ora din poze/clipuri, fețe, mosh din clipuri. |
 
 ## Rulare
@@ -75,6 +76,7 @@ Schema Supabase (tabelul `events` + view-ul `event_counts`, cu RLS): `supabase/s
 | Wrapped demo | `data/demo-wrapped.json` | **Date fictive.** |
 | Brățara demo (`BP26-DEMO`) | `data/wristband-demo.json` | **Date simulate.** |
 | Dashboard | `data/dashboard-sim.json` | **Date simulate** (cifrele de context: `../research/pitch-cifre.md`, cu surse). Contoarele live vin din `events` (Supabase), fără date personale. |
+| Crew demo (`DEMO42`) | `data/crew-demo.json` | **Date fictive** (porecle inventate, seturi din program). |
 | Badge-uri | `data/badges.json` | Ferestre de timp alese de noi. |
 
 Numele festivalului și ale artiștilor stau doar în `data/` (Art. 9.1). Logo-ul Beach, Please! apare doar cu `NEXT_PUBLIC_USE_BP_LOGO=on`.
@@ -98,3 +100,16 @@ Testele cu AI s-au făcut pe poze generate sau fără oameni.
 **Calibrare Mosh (iPhone, 12 dec):** cu FLOOR 1.5 / CEIL 15, mersul dădea ~5, săriturile ~90, săriturile tari 100 (prea ușor). Valori noi: `MOSH_RMS_FLOOR = 0.5`, `MOSH_RMS_CEIL = 22` m/s² RMS. Estimat: mers ~8, sărituri ~60, 100 doar la mosh foarte tare.
 
 **Android:** de testat.
+
+## Crew (prieteni și grupuri, fără cont)
+
+`/crew`: creezi un crew sau intri cu un cod de 6 caractere (fără 0/O/1/I). `/crew/CODE` arată cu cine ai stat cel mai mult (seturi comune + timp împreună), setul la care a fost tot crew-ul, cel mai tare mosher, cine a stat cel mai târziu. `/crew/DEMO42` merge fără rețea, din `data/crew-demo.json`.
+
+**Cum pornești crew-urile (o dată):** Supabase → proiectul „hackstage-wrapped” → SQL Editor → New query → lipești tot `supabase/crew.sql` → Run. Scriptul e idempotent. Până atunci, aplicația afișează „Crew-urile pornesc în curând” (RPC-ul lipsă = `PGRST202`), iar crew-ul demo merge oricum.
+
+**Confidențialitate (Art. 9.5):**
+- Crew-ul vede doar porecla ta (filtrată) și statisticile din Wrapped: seturile la care ai fost cu minutele, scorul maxim din Mosh Mode, câte zile ai fost, ora ultimei poze și tipul de festivalier. Nicio poză, niciun nume real.
+- Intri doar după ce bifezi acordul pe ecranul de intrare, care spune ce se împarte.
+- Pe server: id-ul telefonului nu se salvează, doar hash-ul lui (sha256). `crew_join` reconstruiește payload-ul câmp cu câmp, deci altceva nu ajunge în tabel. `crew_get` nu întoarce niciun id.
+- Crew-urile expiră după 7 zile și se șterg cu tot cu membri. „Ieși din crew” îți șterge rândul pe loc.
+- Tabelele au RLS fără politici: accesul e doar prin funcțiile `crew_create`, `crew_info`, `crew_join`, `crew_get`, `crew_leave`.
