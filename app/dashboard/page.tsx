@@ -304,7 +304,7 @@ export default function DashboardPage() {
             </Kpi>
             <Kpi
               label="Valoare media (interval)"
-              hint={`CPM ${String(sim.cpmUsdLow).replace(".", ",")}–${String(sim.cpmUsdHigh).replace(".", ",")} $ · sursa: pitch-cifre §6`}
+              hint="CPM: Lebesgue 2026 (RO) / Influee 2025 (Meta global)"
             >
               <span title={sim.sources.cpmRange}>
                 ~{compact(eur(reach.usdLow))}–{compact(eur(reach.usdHigh))} €
@@ -395,10 +395,8 @@ export default function DashboardPage() {
       )}
       {view === "panou" && (
         <footer className="mt-3 text-[11px] text-white/40">
-          Surse: {sim.sources.attendees} · {sim.sources.avgStoryViews} ·{" "}
-          {sim.sources.cpmRange}. Reach și valoarea media sunt estimări
-          (interval), nu cifre exacte.
-        </footer>
+          Surse: {sim.sources.attendees_short} · {sim.sources.avgStoryViews_short} · {sim.sources.cpmRange}. Reach și valoarea media sunt estimări (interval), nu cifre exacte.
+      </footer>
       )}
     </main>
   );
