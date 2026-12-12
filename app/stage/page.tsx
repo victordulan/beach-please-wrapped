@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
 import Qr from "@/components/Qr";
-import { crowdStats, hypeStep, INITIAL_HYPE, nextRecord, type HypeState } from "@/lib/crowd";
+import { crowdStats, hypeStep, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, showcaseOn, showcaseStep, toggleShowcase, type HypeState, type ShowcaseState } from "@/lib/crowd";
 import { eventCounts } from "@/lib/events";
 import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
@@ -68,6 +68,9 @@ export default function StagePage() {
   const [setId, setSetId] = useState("");
   // issue #7: Q = QR pe tot ecranul, S = modul „Sala" (energia întregii săli)
   const [qrFull, setQrFull] = useState(false);
+  // issue #20: vitrina = QR mare + topul, când nu e niciun telefon de 20 s (V = manual)
+  const [vitrina, setVitrina] = useState(false);
+  const showcase = useRef<ShowcaseState>(INITIAL_SHOWCASE);
   const [sala, setSala] = useState(false);
   const [crowd, setCrowd] = useState({ live: 0, avg: 0, max: 0 });
   const [record, setRecord] = useState(0);
@@ -116,6 +119,8 @@ export default function StagePage() {
       }
       setGauge(max);
       setOnline(n);
+      showcase.current = showcaseStep(showcase.current, n, now);
+      setVitrina(showcaseOn(showcase.current));
       const c = crowdStats(recent.current.values(), now);
       setCrowd(c);
       if (c.avg > recordRef.current && c.live > 0) {
@@ -135,10 +140,14 @@ export default function StagePage() {
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "o" || k === "q" || k === "s") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
+      if (k === "o" || k === "q" || k === "s" || k === "v") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
       if (k === "o") setOperator((v) => !v);
       if (k === "q") setQrFull((v) => !v);
       if (k === "s") setSala((v) => !v);
+      if (k === "v") {
+        showcase.current = toggleShowcase(showcase.current, Date.now());
+        setVitrina(showcaseOn(showcase.current));
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -173,9 +182,9 @@ export default function StagePage() {
 
   const mosh = gauge >= 90;
 
-  const top5 = (
+  const topList = (heading: string) => (
     <div>
-      <h2 className="mb-3 text-[clamp(1rem,1.9vw,1.5rem)] font-bold tracking-widest text-[#A9A6C0] uppercase">Top mosh</h2>
+      <h2 className="mb-3 text-[clamp(1rem,1.9vw,1.5rem)] font-bold tracking-widest text-[#A9A6C0] uppercase">{heading}</h2>
       <ol className="space-y-2">
         {leaders.length === 0 && <li className="text-[clamp(1rem,1.9vw,1.5rem)] text-[#6B6584]">Încă nimeni în pit.</li>}
         {leaders.map((l, i) => (
@@ -262,7 +271,7 @@ export default function StagePage() {
         )}
 
         <aside className="flex w-[min(30rem,36vw)] min-w-0 flex-col gap-[clamp(1rem,2.5vw,2rem)]">
-          {top5}
+          {topList("Top mosh")}
           <div className="flex items-center gap-4">
             <Qr path="/mosh" size={180} className="h-auto w-[clamp(96px,14vw,180px)] shrink-0" />
             <p className="text-[clamp(1.1rem,2.3vw,1.875rem)] leading-tight font-bold">
@@ -286,8 +295,35 @@ export default function StagePage() {
         .stage-hype { animation: stageHype 1.8s ease-out forwards; background: #73F94C; }
         @keyframes stageHype { 0% { opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
         .stage-hype p { animation: stageHypeText 1.8s cubic-bezier(.2,.8,.2,1) forwards; }
+        .stage-qr-pulse { animation: stageQrPulse 2.4s ease-in-out infinite; }
+        @keyframes stageQrPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(115,249,76,0.55); } 50% { box-shadow: 0 0 0 2.2vh rgba(115,249,76,0); } }
+        @media (prefers-reduced-motion: reduce) { .stage-qr-pulse { animation: none; } }
         @keyframes stageHypeText { 0% { transform: scale(1.6); } 30% { transform: scale(1); } 100% { transform: scale(1.04); } }
       `}</style>
+
+      {/* V / 20 s fără telefoane: vitrina, magnet pentru cine trece pe lângă masă (issue #20) */}
+      {vitrina && !qrFull && (
+        <div className="absolute inset-0 z-[35] flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]" style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.45) 0%, rgba(238,67,223,0) 45%), #001030" }}>
+          <div className="stage-qr-pulse shrink-0 rounded-[3vh] bg-white p-[2vh]">
+            <Qr path="/mosh" size={1000} className="block h-[min(66vh,46vw)] w-[min(66vh,46vw)] rounded-none" />
+          </div>
+          <div className="flex min-w-0 max-w-[40vw] flex-col gap-[2.5vh]">
+            <p className="leading-[0.9] font-black uppercase" style={{ ...DISPLAY, fontSize: "min(9vh, 6vw)" }}>
+              Scanează.
+              <br />
+              <span className="text-[#EE43DF]">Sari.</span>
+              <br />
+              <span className="text-[#73F94C]">Intră în clasament.</span>
+            </p>
+            {totalPit !== null && totalPit > 0 && (
+              <p className="text-[min(3.4vh,2.4vw)] font-bold text-[#A9A6C0]">
+                <span className="text-white">{totalPit}</span> {totalPit === 1 ? "telefon a intrat" : totalPit % 100 > 0 && totalPit % 100 < 20 ? "telefoane au intrat" : "de telefoane au intrat"} în pit până acum
+              </p>
+            )}
+            {topList("Topul zilei")}
+          </div>
+        </div>
+      )}
 
       {/* Q: QR pe tot ecranul, scanabil din spatele sălii (≥ 60% din înălțime) */}
       {qrFull && (
@@ -304,7 +340,7 @@ export default function StagePage() {
               <span className="text-[#73F94C]">Intră în clasament.</span>
             </p>
             <p className="text-[3.2vh] font-bold text-[#A9A6C0]">{online} în pit acum</p>
-            <div className="origin-top-left scale-90">{top5}</div>
+            <div className="origin-top-left scale-90">{topList("Top mosh")}</div>
           </div>
         </div>
       )}
@@ -315,7 +351,7 @@ export default function StagePage() {
 
       {operator && (
         <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
-          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala</p>
+          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala · V = vitrina</p>
           <select
             value={setId}
             onChange={(e) => setSetId(e.target.value)}
