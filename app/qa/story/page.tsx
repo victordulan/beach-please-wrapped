@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { FPS, STORY_H, STORY_W, timeline, WrappedComposition } from "@/components/story/remotion/WrappedComposition";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { personaFromStats } from "@/lib/ai/personas";
-import { DEMO } from "@/lib/demo";
+import { DEMO, DEMO_FESTIVAL_LABEL } from "@/lib/demo";
 import { expandWithQuiz } from "@/lib/quizFlow";
 import { buildSlides } from "@/lib/slides";
 import { buildStoryExtras } from "@/lib/storyExtras";
@@ -28,7 +28,8 @@ function useDemoStory(persona?: string | null) {
     badges: DEMO.badges,
     wristband: lookupWristband(DEMO_WRISTBAND_CODE),
   });
-  const extras: StoryExtras = buildStoryExtras(st, p, DEMO.festivalName);
+  // c1: aceeași pastilă ca demo-ul văzut de juriu (date fictive → „exemplu · date simulate”)
+  const extras: StoryExtras = buildStoryExtras(st, p, DEMO_FESTIVAL_LABEL);
   return { slides: expandWithQuiz(slides).slides, extras };
 }
 

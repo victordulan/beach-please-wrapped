@@ -78,3 +78,12 @@ describe("app/wrapped/page.tsx duce eticheta demo-ului până la StoryScreen", (
     }
   });
 });
+
+describe("app/qa/story/page.tsx (capturile de QA arată demo-ul ca juriul)", () => {
+  it("extras demo cu DEMO_FESTIVAL_LABEL", () => {
+    const sf = parse("app/qa/story/page.tsx");
+    const calls = callsTo(sf, "buildStoryExtras");
+    expect(calls.length).toBeGreaterThan(0);
+    for (const c of calls) expect(c.arguments[2]?.getText(sf)).toBe("DEMO_FESTIVAL_LABEL");
+  });
+});
