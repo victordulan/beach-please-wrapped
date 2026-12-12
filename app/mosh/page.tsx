@@ -51,6 +51,7 @@ export default function MoshPage() {
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const timers = useRef<number[]>([]);
   const noSensorTimer = useRef<number | null>(null);
+  const starting = useRef(false); // review: dublu-tap pe „Intru în pit” pornea două seturi de intervale
 
   // Cardul de share (PNG 1080×1920) se desenează cât timp e afișat rezultatul, ÎNAINTE de click:
   // share-ul trebuie să plece sincron din click (Safari pierde gestul după un await). Legat de `best`,
@@ -176,11 +177,16 @@ export default function MoshPage() {
 
   function enterPit() {
     // Totul pornește sincron, în handler-ul de click (Safari cere gestul).
+    // requestPermission() se rezolvă asincron chiar dacă e deja „granted”: un dublu-tap rapid chema begin() de două
+    // ori (intervale și trimiteri dublate). Garda se pune aici, sincron, și se scoate la ieșire sau la refuz.
+    if (starting.current) return;
+    starting.current = true;
     setError(null);
     localStorage.setItem("bpw.nickname", nickname.trim());
     const DME = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } })
       .DeviceMotionEvent;
     if (!DME) {
+      starting.current = false;
       setError("no-sensor");
       return;
     }
@@ -191,10 +197,14 @@ export default function MoshPage() {
       setPhase("pit");
       startLoops();
     };
+    const denied = () => {
+      starting.current = false;
+      setError("denied");
+    };
     if (typeof DME.requestPermission === "function") {
       DME.requestPermission()
-        .then((r) => (r === "granted" ? begin() : setError("denied")))
-        .catch(() => setError("denied"));
+        .then((r) => (r === "granted" ? begin() : denied()))
+        .catch(denied);
     } else {
       begin();
     }
@@ -208,6 +218,7 @@ export default function MoshPage() {
     noSensorTimer.current = null;
     wakeLock.current?.release().catch(() => {});
     wakeLock.current = null;
+    starting.current = false;
   }
 
   function leavePit() {
