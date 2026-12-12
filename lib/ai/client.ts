@@ -1,5 +1,6 @@
 // Clientul pentru /api/analyze. La Claude pleacă doar text anonim (statistici), Art. 9.5.
 import type { SignalSummary } from "@/lib/ai/personas";
+import { MAX_IMAGES } from "@/lib/ai/guards";
 import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, WrappedStats } from "@/lib/types";
 import { ledgerAI } from "@/lib/ledger";
@@ -59,7 +60,7 @@ async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
 export async function fetchWrappedAI(stats: AnalyzeRequest["stats"], images?: string[]): Promise<WrappedAI | null> {
   const id = await safeDeviceId();
   if (images?.length) {
-    const r = await call({ mode: "images", stats, images: images.slice(0, 24), deviceId: id });
+    const r = await call({ mode: "images", stats, images: images.slice(0, MAX_IMAGES), deviceId: id });
     if (r) return r;
   }
   return call({ mode: "text", stats, deviceId: id });

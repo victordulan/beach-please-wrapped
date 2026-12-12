@@ -1,6 +1,7 @@
 // Din rezultatul procesării → slide-urile story-ului: persona, textele AI (cu fallback local), colaj, badge-uri.
 import badgesData from "@/data/badges.json";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
+import { MAX_IMAGES } from "@/lib/ai/guards";
 import { personaFromStats } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import { DEMO } from "@/lib/demo";
@@ -13,7 +14,7 @@ import { type Badge, badgesFor, sample, withDayRange } from "@/lib/wrapped/flow"
 const BADGES = badgesData as Badge[];
 const AI_WAIT_TEXT_MS = 9000;
 const AI_WAIT_IMAGES_MS = 15000;
-const MAX_AI_IMAGES = 24;
+const MAX_AI_IMAGES = MAX_IMAGES;
 
 export const META = { festivalName: DEMO.festivalName, nextEdition: DEMO.nextEdition, presaleUrl: DEMO.presaleUrl };
 

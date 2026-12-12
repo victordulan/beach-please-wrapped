@@ -6,6 +6,8 @@ export const MAX_TEXT_BODY = 25 * 1024;
 /** Cu poze: 24 × ~100 KB base64 + statisticile. Sub limita de 4,5 MB a funcțiilor Vercel. */
 export const MAX_IMAGES_BODY = 4 * 1024 * 1024;
 export const MAX_IMAGES = 24;
+/** Latura mare a pozelor pentru AI, micșorate pe telefon (lib/media/downscale.ts). /privacy citește tot de aici. */
+export const AI_IMAGE_SIDE = 512;
 /** O poză de 512 px la calitate 0,7 iese ~40–110 KB în base64; 200 KB e plafonul. */
 export const MAX_IMAGE_B64 = 200_000;
 
