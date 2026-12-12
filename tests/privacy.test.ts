@@ -139,8 +139,8 @@ describe("bpwKeysToClear", () => {
 });
 
 describe("DATA_MAP", () => {
-  it("11 rânduri complete, fără numele festivalului (Art. 9.1)", () => {
-    expect(DATA_MAP).toHaveLength(11);
+  it("13 rânduri complete, fără numele festivalului (Art. 9.1)", () => {
+    expect(DATA_MAP).toHaveLength(13);
     for (const r of DATA_MAP) for (const v of Object.values(r)) expect(typeof v === "string" && v.trim().length > 0).toBe(true);
     expect(JSON.stringify(DATA_MAP)).not.toContain(FESTIVAL_BRAND.name);
   });

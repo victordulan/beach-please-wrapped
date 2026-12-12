@@ -81,6 +81,22 @@ export const DATA_MAP: DataRow[] = [
     basis: "Transparență: vezi ce a plecat.",
     erase: "Închizi tab-ul sau «Șterge datele mele».",
   },
+  {
+    what: "Song Heat: reacția ta pe fiecare piesă, din scorul de mosh (vârf, medie, câte secunde ai stat în pit)",
+    where:
+      "Supabase, tabelul song_heat, cu piesa pusă pe ecranul mare. Telefonul apare doar ca sha256 (cu prefix propriu), fără poreclă sau crew. /label vede doar totaluri pe piesă.",
+    retention: "Cât durează campania, apoi golim tabelul. Limita anti-abuz ține câteva minute doar sha256 al IP-ului.",
+    basis: "Interes legitim: artistul și casa de discuri văd ce piese au mișcat sala, doar ca totaluri.",
+    erase: "«Șterge datele mele» îți dă un id nou. Rândurile vechi rămân doar ca totaluri pe piesă, fără legătură cu tine.",
+  },
+  {
+    what: "Raportul pentru artist de pe /label (laptopul de la proiector)",
+    where:
+      "Claude (Anthropic), prin serverul nostru. Pleacă doar cifre pe piesă (telefoane, medie, vârf, secunde), piesele ca #1, #2…: fără titluri, nume sau id-uri.",
+    retention: "Noi nu le salvăm pe server; furnizorul AI le tratează după politica lui pentru API. Ultimul raport rămâne doar pe laptop.",
+    basis: "Interes legitim: un rezumat pentru artist, din totaluri anonime.",
+    erase: "«Șterge datele mele», pe laptop. Pe server nu rămâne nimic de șters.",
+  },
 ];
 
 /** Telefoanele de QA rămân în afara cifrelor de tracțiune. */
