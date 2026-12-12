@@ -426,6 +426,7 @@ function wire(): Wiring | null {
       } catch {
         return null; // localStorage blocat
       }
+      if (!id || id === "server") return null; // fără localStorage: un id comun ar amesteca telefoanele într-un rând
       return deviceHash(id);
     })());
   void hash(); // calculat de acum: la primul rând e gata

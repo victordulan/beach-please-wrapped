@@ -447,11 +447,19 @@ function fakeSupabase(rpc: (fn: string, args?: Record<string, unknown>) => Promi
 }
 
 describe("publishScore → Song Heat (integrare cu lib/realtime.ts)", () => {
+  const PHONE_ID = "k3j9x2ab";
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     vi.stubGlobal("window", new EventTarget());
     vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+    // ca pe un telefon: id-ul aleator stă în localStorage (lib/events.ts → deviceId)
+    const store = new Map<string, string>([["bpw.deviceId", PHONE_ID]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+    });
   });
 
   const score = (s: number) => ({ deviceId: "dev1", nickname: "Ana", score: s, peakG: 2, at: Date.now() });
@@ -482,6 +490,7 @@ describe("publishScore → Song Heat (integrare cu lib/realtime.ts)", () => {
     expect(String(args?.p_device)).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(args)).not.toContain("dev1");
     expect(JSON.stringify(args)).not.toContain("Ana");
+    expect(JSON.stringify(args)).not.toContain(PHONE_ID); // id-ul real al telefonului nu pleacă, doar hash-ul
 
     expect(sb.subscribed("stage")).toHaveLength(1); // același canal, nicio abonare nouă
     expect(sb.client.channel.mock.calls.filter((c) => c[0] === "stage").length).toBeLessThanOrEqual(2); // ascultare + (eventual) trimitere
@@ -514,5 +523,24 @@ describe("publishScore → Song Heat (integrare cu lib/realtime.ts)", () => {
     await vi.advanceTimersByTimeAsync(IDLE_MS * 2);
     expect(sb.client.rpc).toHaveBeenCalledTimes(1);
     expect(sb.subscribed("mosh").length + sb.client.channel.mock.calls.length).toBeGreaterThan(0);
+  });
+
+  it("fără localStorage (deviceId() dă id-ul comun „server”): niciun rând, ca să nu amestece telefoanele", async () => {
+    vi.stubGlobal("localStorage", undefined);
+    const sb = fakeSupabase(async () => ({ data: true, error: null, status: 200 }));
+    vi.resetModules();
+    vi.doMock("@/lib/supabase", () => ({ supabase: sb.client }));
+    const rt = await import("@/lib/realtime");
+    rt.onNowPlaying(() => {});
+    const stage = sb.subscribed("stage")[0];
+    await rt.publishScore(score(10));
+    stage.deliver("now_playing", A);
+    for (let i = 0; i < 8; i++) {
+      await expect(rt.publishScore(score(60))).resolves.toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    stage.deliver("now_playing", B);
+    await vi.advanceTimersByTimeAsync(IDLE_MS * 2);
+    expect(sb.client.rpc).not.toHaveBeenCalled();
   });
 });
