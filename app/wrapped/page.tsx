@@ -302,23 +302,31 @@ export default function WrappedPage() {
   // secundarele „quiet”, eroarea ca card cu punct, textul mic la white/48.
   return (
     <Screen className="flex flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      <header className="flex items-center justify-between gap-4">
+      <WentryBackdrop />
+      <header className="wentry-in relative flex items-center justify-between gap-4" style={{ animationDelay: "0.05s" }}>
         <Link href="/" aria-label="Înapoi la început" className="press -m-2 rounded-xl p-2">
           <AftrLogo height={30} />
         </Link>
         <p className="text-[13px] font-semibold text-white/48">{META.festivalName}</p>
       </header>
 
-      <div className="space-y-6">
-        <Title poster>Vara ta, în cifre</Title>
-        <InAppBanner otherwise={<TimeMatch />} />
-        <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+      <div className="relative space-y-6">
+        <Title poster>
+          <span className="wentry-word" style={{ animationDelay: "0.12s" }}>Vara</span>{" "}
+          <span className="wentry-word" style={{ animationDelay: "0.22s" }}>ta,</span>{" "}
+          <span className="wentry-word" style={{ animationDelay: "0.34s" }}>în</span>{" "}
+          <span className="wentry-word wentry-word-hot" style={{ animationDelay: "0.44s" }}>cifre</span>
+        </Title>
+        <div className="wentry-in" style={{ animationDelay: "0.5s" }}>
+          <InAppBanner otherwise={<TimeMatch />} />
+        </div>
+        <p className="wentry-in max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65" style={{ animationDelay: "0.7s" }}>
           Alege pozele și clipurile de la festival. Punem ora fiecărei poze lângă programul scenelor și aflăm la ce
           concerte ai fost. <b className="font-semibold text-white">Pozele rămân pe telefon.</b>
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="wentry-in relative space-y-3" style={{ animationDelay: "0.85s" }}>
         {error && (
           <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
             <ErrorDot />
@@ -333,14 +341,17 @@ export default function WrappedPage() {
           className="hidden"
           onChange={(e) => onFiles(e.target.files)}
         />
-        <PrimaryButton
-          onClick={() => {
-            haptic();
-            openPicker();
-          }}
-        >
-          Alege pozele de la festival
-        </PrimaryButton>
+        <div className="wentry-cta-wrap relative isolate">
+          <PrimaryButton
+            className="wentry-cta relative overflow-hidden"
+            onClick={() => {
+              haptic();
+              openPicker();
+            }}
+          >
+            Alege pozele de la festival
+          </PrimaryButton>
+        </div>
         {/* px-4: „Vezi un demo” încape pe un rând și la 360 px (Android), cu 24 px pe laterale se rupea în două */}
         <div className="grid grid-cols-2 gap-2">
           <SecondaryButton className="px-4" onClick={showDemo}>
@@ -356,6 +367,56 @@ export default function WrappedPage() {
         </p>
       </div>
     </Screen>
+  );
+}
+
+// ── Ecranul de start: fundal animat + intrări (doar vizual; transform/opacity, prefers-reduced-motion → static) ──
+
+const WENTRY_CSS = `
+.wentry-bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.wentry-blob{position:absolute;border-radius:50%;will-change:transform}
+.wentry-b1{width:120vw;height:120vw;max-width:620px;max-height:620px;left:-45%;top:-18%;background:radial-gradient(closest-side,rgb(238 67 223 / .5),rgb(58 18 96 / .3) 55%,transparent);animation:wentry-drift1 18s ease-in-out infinite alternate}
+.wentry-b2{width:110vw;height:110vw;max-width:560px;max-height:560px;right:-50%;top:18%;background:radial-gradient(closest-side,rgb(209 38 150 / .42),rgb(58 18 96 / .25) 60%,transparent);animation:wentry-drift2 22s ease-in-out infinite alternate}
+.wentry-b3{width:140vw;height:90vw;max-width:700px;max-height:460px;left:-20%;bottom:-22%;background:radial-gradient(closest-side,rgb(253 127 210 / .30),rgb(238 67 223 / .12) 55%,transparent);animation:wentry-drift3 16s ease-in-out infinite alternate}
+.wentry-b4{width:60vw;height:60vw;max-width:300px;max-height:300px;right:-12%;top:-10%;background:radial-gradient(closest-side,rgb(115 249 76 / .14),transparent);animation:wentry-drift2 26s ease-in-out infinite alternate-reverse}
+.wentry-grain{position:absolute;inset:0;opacity:.5;background:radial-gradient(120% 80% at 50% 0%,transparent 40%,rgb(0 16 48 / .55)),linear-gradient(180deg,rgb(0 16 48 / .0),rgb(0 16 48 / .35) 45%,rgb(0 16 48 / .0) 70%)}
+.wentry-star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;opacity:.15;animation:wentry-twinkle 3.6s ease-in-out infinite}
+@keyframes wentry-drift1{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(22vw,10vh,0) scale(1.18)}}
+@keyframes wentry-drift2{0%{transform:translate3d(0,0,0) scale(1.05)}100%{transform:translate3d(-24vw,-8vh,0) scale(.9)}}
+@keyframes wentry-drift3{0%{transform:translate3d(0,0,0) scale(1) rotate(0deg)}100%{transform:translate3d(10vw,-6vh,0) scale(1.15) rotate(8deg)}}
+@keyframes wentry-twinkle{0%,100%{opacity:.12;transform:scale(.8)}50%{opacity:.9;transform:scale(1.25)}}
+.wentry-in{animation:wentry-rise .8s var(--ease) both}
+@keyframes wentry-rise{from{opacity:0;transform:translateY(18px)}}
+.wentry-word{display:inline-block;animation:wentry-word .9s cubic-bezier(.2,1.2,.35,1) both}
+@keyframes wentry-word{0%{opacity:0;transform:translateY(.45em) rotate(4deg) scale(.92);filter:blur(8px)}60%{filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+.wentry-word-hot{color:#FD7FD2}
+.wentry-cta-wrap::before{content:"";position:absolute;inset:6px 10%;border-radius:999px;background:#73F94C;filter:blur(18px);opacity:.35;z-index:-1;animation:wentry-glow 2.8s ease-in-out 1.6s infinite}
+.wentry-cta::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgb(255 255 255 / .75),transparent);transform:translateX(-120%) skewX(-18deg);animation:wentry-shine 3.4s var(--ease) 1.4s infinite;pointer-events:none}
+@keyframes wentry-glow{0%,100%{opacity:.25;transform:scale(.94)}50%{opacity:.55;transform:scale(1.04)}}
+@keyframes wentry-shine{0%{transform:translateX(-120%) skewX(-18deg)}45%,100%{transform:translateX(330%) skewX(-18deg)}}
+@media (prefers-reduced-motion: reduce){
+  .wentry-blob,.wentry-star,.wentry-in,.wentry-word,.wentry-cta-wrap::before{animation:none}
+  .wentry-cta::after{animation:none;opacity:0}
+}
+`;
+
+const WENTRY_STARS: [number, number, number][] = [
+  [12, 9, 0], [78, 6, 1.1], [64, 15, 2.2], [30, 22, 0.6], [90, 28, 1.8], [8, 40, 2.6], [52, 4, 0.3], [84, 47, 1.4],
+];
+
+function WentryBackdrop() {
+  return (
+    <div aria-hidden className="wentry-bg">
+      <style>{WENTRY_CSS}</style>
+      <span className="wentry-blob wentry-b1" />
+      <span className="wentry-blob wentry-b2" />
+      <span className="wentry-blob wentry-b3" />
+      <span className="wentry-blob wentry-b4" />
+      <span className="wentry-grain" />
+      {WENTRY_STARS.map(([x, y, dl]) => (
+        <span key={`${x}-${y}`} className="wentry-star" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${dl}s` }} />
+      ))}
+    </div>
   );
 }
 
