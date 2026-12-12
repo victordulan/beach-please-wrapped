@@ -38,6 +38,13 @@ export const AnalyzeRequest = z.object({
     suggestedPersona: z.enum(PERSONA_IDS),
   }),
   images: z.array(z.string()).max(24).optional(),
+  // id aleator de telefon (lib/events.ts): cheia pentru rate limit, ca sala de pe un singur Wi-Fi să nu se blocheze
+  // (un id ciudat nu strică cererea: e ignorat, iar limita cade pe IP)
+  deviceId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/)
+    .optional()
+    .catch(undefined),
 });
 
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;

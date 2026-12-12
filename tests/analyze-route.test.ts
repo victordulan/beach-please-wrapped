@@ -1,0 +1,185 @@
+// POST /api/analyze: gărzile (mărime, rate limit, poze) și erorile. Claude e simulat: testul nu face niciun apel plătit.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { parse, APIError, APIConnectionTimeoutError } = vi.hoisted(() => {
+  class APIError extends Error {}
+  class APIConnectionTimeoutError extends APIError {}
+  return { parse: vi.fn(), APIError, APIConnectionTimeoutError };
+});
+
+vi.mock("@anthropic-ai/sdk", () => {
+  class Anthropic {
+    static APIError = APIError;
+    static APIConnectionTimeoutError = APIConnectionTimeoutError;
+    beta = { messages: { parse } };
+  }
+  return { default: Anthropic };
+});
+vi.mock("@anthropic-ai/sdk/helpers/beta/zod", () => ({ betaZodOutputFormat: () => ({}) }));
+
+import { POST } from "@/app/api/analyze/route";
+
+const STATS = {
+  sets: ["A", "B"],
+  topArtist: "A",
+  latestShot: "04:12",
+  goldenHourCount: 2,
+  topMoshScore: 80,
+  daysPresent: 3,
+  selfieShare: null,
+  groupShare: null,
+  suggestedPersona: "night_shift",
+};
+const OUT = {
+  persona: "night_shift",
+  personaLine: "Ultima ta poză e de la ora la care alții se trezesc.",
+  captions: { intro: "a", sets: "b", night: "c", mosh: "d", moments: "e", outro: "f" },
+};
+const jpeg = (chars = 1000) => "/9j/" + "A".repeat(chars - 4);
+
+let ipSeq = 0;
+const freshIp = () => `198.51.100.${++ipSeq}`;
+
+function post(body: unknown, ip = freshIp(), headers: Record<string, string> = {}) {
+  return POST(
+    new Request("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": `${ip}, 10.0.0.1`, ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+}
+const text = (deviceId?: string) => ({ mode: "text", stats: STATS, ...(deviceId ? { deviceId } : {}) });
+
+async function expectJsonError(res: Response, status: number, error: string) {
+  expect(res.status).toBe(status);
+  expect(res.headers.get("content-type")).toContain("application/json");
+  const j = await res.json();
+  expect(j.error).toBe(error);
+  expect(typeof j.message).toBe("string"); // mesaj scurt, în română
+  expect(Object.keys(j).sort()).toEqual(["error", "message"]); // nimic altceva (fără stack)
+  return j;
+}
+
+beforeEach(() => {
+  parse.mockReset();
+  parse.mockResolvedValue({ stop_reason: "end_turn", parsed_output: OUT });
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("POST /api/analyze", () => {
+  it("cererea bună → textele AI", async () => {
+    const res = await post(text("dev-ok"));
+    expect(res.status).toBe(200);
+    expect((await res.json()).persona).toBe("night_shift");
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+
+  describe("mărimea body-ului", () => {
+    it("Content-Length prea mare → 413 fără să citească", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "on");
+      await expectJsonError(await post(text(), freshIp(), { "content-length": String(5 * 1024 * 1024) }), 413, "too_large");
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    it("text-only peste ~25 KB → 413 (chiar și cu pozele pornite)", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "on");
+      const body = { ...text(), images: [jpeg(20_000), jpeg(20_000)] }; // mode text, deci pozele n-au ce căuta aici
+      await expectJsonError(await post(body), 413, "too_large");
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    it("cu pozele oprite, orice peste ~25 KB → 413", async () => {
+      await expectJsonError(await post({ mode: "images", stats: STATS, images: [jpeg(40_000)] }), 413, "too_large");
+    });
+  });
+
+  describe("poze", () => {
+    it("refuzate dacă NEXT_PUBLIC_AI_IMAGES nu e „on”", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "");
+      vi.stubEnv("AI_IMAGES", "on"); // vechiul flag doar de server nu mai deschide nimic
+      await expectJsonError(await post({ mode: "images", stats: STATS, images: [jpeg()] }), 403, "images_disabled");
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    it("peste 24 → 400", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "on");
+      await expectJsonError(await post({ mode: "images", stats: STATS, images: Array(25).fill(jpeg(100)) }), 400, "bad_request");
+    });
+
+    it("altceva decât base64 JPEG (ex. PNG) → 400", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "on");
+      await expectJsonError(await post({ mode: "images", stats: STATS, images: [jpeg(), "iVBORw0KGgo="] }), 400, "bad_image");
+    });
+
+    it("o poză peste ~200 KB → 400", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "on");
+      await expectJsonError(await post({ mode: "images", stats: STATS, images: [jpeg(240_000)] }), 400, "bad_image");
+    });
+
+    it("JPEG-uri valide → pleacă la Claude ca imagini, fără prefixul data:", async () => {
+      vi.stubEnv("NEXT_PUBLIC_AI_IMAGES", "on");
+      const res = await post({ mode: "images", stats: STATS, images: ["data:image/jpeg;base64," + jpeg(), jpeg()] });
+      expect(res.status).toBe(200);
+      const content = parse.mock.calls[0][0].messages[0].content;
+      expect(content.filter((b: { type: string }) => b.type === "image")).toHaveLength(2);
+      expect(content[0].source.data.startsWith("/9j/")).toBe(true);
+    });
+  });
+
+  describe("rate limit", () => {
+    it("~10/min pe deviceId → apoi 429 cu Retry-After; alt telefon din aceeași rețea merge", async () => {
+      const ip = freshIp();
+      for (let i = 0; i < 10; i++) expect((await post(text("phone-a"), ip)).status).toBe(200);
+      const res = await post(text("phone-a"), ip);
+      await expectJsonError(res, 429, "rate_limited");
+      expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+      expect((await post(text("phone-b"), ip)).status).toBe(200);
+    });
+
+    it("plasă pe IP (~60/min): sala întreagă pe un Wi-Fi trece, un flood nu", async () => {
+      const ip = freshIp();
+      for (let i = 0; i < 60; i++) expect((await post(text(`hall-${i}`), ip)).status).toBe(200);
+      await expectJsonError(await post(text("hall-new"), ip), 429, "rate_limited");
+      expect((await post(text("hall-new"), freshIp())).status).toBe(200);
+    });
+
+    it("fără deviceId → limita de telefon se aplică pe IP", async () => {
+      const ip = freshIp();
+      for (let i = 0; i < 10; i++) expect((await post(text(), ip)).status).toBe(200);
+      await expectJsonError(await post(text(), ip), 429, "rate_limited");
+    });
+  });
+
+  describe("erori: mereu JSON scurt, fără stack", () => {
+    it("JSON stricat → 400", async () => {
+      await expectJsonError(await post("{nu e json"), 400, "bad_request");
+    });
+
+    it("schemă greșită → 400", async () => {
+      await expectJsonError(await post({ mode: "text", stats: { ...STATS, daysPresent: 99 } }), 400, "bad_request");
+    });
+
+    it("eroare de la API → 502 upstream", async () => {
+      parse.mockRejectedValue(new APIError("boom at /secret/path.ts:12"));
+      const j = await expectJsonError(await post(text()), 502, "upstream");
+      expect(JSON.stringify(j)).not.toContain("secret");
+    });
+
+    it("timeout → 504", async () => {
+      parse.mockRejectedValue(new APIConnectionTimeoutError("t"));
+      await expectJsonError(await post(text()), 504, "timeout");
+    });
+
+    it("refuz al modelului → eroare JSON, nu 200 cu texte", async () => {
+      parse.mockResolvedValue({ stop_reason: "refusal", parsed_output: null });
+      await expectJsonError(await post(text()), 422, "refusal");
+    });
+
+    it("eroare neașteptată (nu de la API) → JSON, fără mesajul intern", async () => {
+      parse.mockRejectedValue(new Error("internal detail\n    at secretFn (/var/task/x.js:1:1)"));
+      const j = await expectJsonError(await post(text()), 502, "upstream");
+      expect(JSON.stringify(j)).not.toContain("secretFn");
+    });
+  });
+});
