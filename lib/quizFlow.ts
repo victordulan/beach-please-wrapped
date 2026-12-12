@@ -11,13 +11,19 @@ type Quiz = NonNullable<SlideData["quiz"]>;
 const valid = (q: SlideData["quiz"]): q is Quiz =>
   !!q && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length;
 
-/** Inserează slide-ul „quiz” înaintea slide-ului care are quiz. `orig[k]` = indexul slide-ului original (Salvează/Distribuie). */
+/** Inserează slide-ul „quiz” înaintea slide-ului cu quiz și „summary” înaintea outro-ului cu rezumat. `orig[k]` = indexul slide-ului original (Salvează/Distribuie). */
 export function expandWithQuiz(slides: SlideData[]): { slides: SlideData[]; orig: number[] } {
   const out: SlideData[] = [];
   const orig: number[] = [];
   slides.forEach((sl, k) => {
     if (valid(sl.quiz)) {
       out.push({ key: "quiz", title: sl.quiz.question, big: "", quiz: sl.quiz });
+      orig.push(k);
+    }
+    // #22.4: rezumatul (ca la Spotify) intră ca ultim slide înainte de outro; datele vin de la L1 pe outro
+    const sum = sl.summary;
+    if (sum && (sum.persona || sum.topSets.length || sum.stats.length)) {
+      out.push({ key: "summary", title: "Rezumatul tău", big: "", summary: sum });
       orig.push(k);
     }
     out.push(sl);

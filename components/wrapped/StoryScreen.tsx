@@ -117,44 +117,49 @@ export default function StoryScreen({
               </p>
             )}
             {note && <p className="text-center text-sm text-white/90">{note}</p>}
-            {last && (
-              <a
-                href={presaleUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => track("presale_click")}
-                className="block rounded-full bg-[#73F94C] p-4 text-center text-lg font-extrabold text-[#001030]"
-              >
-                Presale {nextEdition}
-              </a>
-            )}
-            {last && (
-              <button
-                onClick={onInvite}
-                className="block w-full rounded-full border-[3px] border-white p-4 text-center text-lg font-extrabold"
-              >
-                Trimite-l gașcii
-              </button>
-            )}
+            {/* #21: un singur buton primar (lime) pe ecran; restul quiet, ca în docs/design-direction.md */}
             <div className="flex gap-2">
               <button
                 disabled={!ready}
                 onClick={() => (last ? onShareAll() : onShare(i))}
-                className="flex-1 rounded-full bg-[#EE43DF] p-4 text-lg font-extrabold text-white disabled:opacity-40"
+                className="press h-[52px] min-w-0 flex-1 rounded-full bg-[#73F94C] px-4 text-[14px] whitespace-nowrap font-extrabold tracking-[0.05em] text-[#001030] uppercase shadow-[inset_0_1px_rgb(255_255_255/.5),inset_0_-1px_rgb(0_0_0/.18),0_10px_24px_-12px_rgb(115_249_76/.55)] disabled:bg-white/15 disabled:text-white/45 disabled:shadow-none"
               >
                 {!ready ? "Pregătesc…" : last ? "Distribuie tot" : "Distribuie"}
               </button>
               <button
                 disabled={!ready}
                 onClick={() => onSave(i)}
-                className="rounded-full bg-white/15 px-5 py-4 font-bold disabled:opacity-40"
+                className="press h-[52px] shrink-0 rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] px-4 text-[14px] font-extrabold tracking-[0.05em] uppercase shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)] disabled:opacity-40"
               >
                 Salvează
               </button>
-              <button onClick={onClose} aria-label="Închide" className="rounded-full bg-white/15 px-5 py-4 font-bold">
+              <button
+                onClick={onClose}
+                aria-label="Închide"
+                className="press h-[52px] w-[52px] shrink-0 rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] font-bold shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)]"
+              >
                 ✕
               </button>
             </div>
+            {last && (
+              <div className="flex gap-2">
+                <a
+                  href={presaleUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => track("presale_click")}
+                  className="press flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] text-[13px] font-extrabold tracking-[0.05em] uppercase shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)]"
+                >
+                  Presale {nextEdition}
+                </a>
+                <button
+                  onClick={onInvite}
+                  className="press flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-b from-white/10 to-white/[0.03] text-[13px] font-extrabold tracking-[0.05em] uppercase shadow-[inset_0_0_0_1px_rgb(255_255_255/.14)]"
+                >
+                  Trimite-l gașcii
+                </button>
+              </div>
+            )}
           </div>
         );
   };

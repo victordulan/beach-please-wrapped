@@ -78,3 +78,18 @@ describe("buildStoryExtras · recap (#18)", () => {
     expect(buildStoryExtras(base, "night_shift", "Demo Fest").recap).toContain("10 poze");
   });
 });
+
+describe("#21 ora în format HH:MM peste tot", () => {
+  it("ultima poză la 05:00 rămâne „05:00”, nu „5:00”", () => {
+    const x = buildStoryExtras({ ...base, latestShot: { at: new Date("2026-07-11T05:00:00+03:00"), label: "05:00" } }, "night_shift", "Demo Fest");
+    expect(x.lastShot).toBe("05:00");
+  });
+  it("și ora din mosh e cu zero în față", () => {
+    const x = buildStoryExtras(
+      { ...base, topMosh: { score: 80, peakG: 3.1, at: new Date("2026-07-11T01:05:00+03:00"), song: null, source: "live" } },
+      "night_shift",
+      "Demo Fest",
+    );
+    expect(x.moshMeta).toMatch(/· 01:05$/);
+  });
+});

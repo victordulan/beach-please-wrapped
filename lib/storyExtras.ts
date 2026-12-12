@@ -12,7 +12,6 @@ const hours = (d: Date) => {
 };
 // ziua de festival începe la 12:00, deci 01:00 vine după 23:00
 const festSort = (h: number) => (h < 12 ? h + 24 : h);
-const short = (label: string) => label.replace(/^0(\d)/, "$1");
 
 /** Orele seturilor în ordinea reală (după momentul de început), nu după ora din zi: altfel se amestecă zilele. */
 export function setTimesOf(sets: { firstAt: Date | string }[], max = 14): string[] {
@@ -40,7 +39,7 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
   return {
     festival,
     persona,
-    lastShot: s.latestShot ? short(s.latestShot.label) : undefined,
+    lastShot: s.latestShot ? s.latestShot.label : undefined, // HH:MM, ca peste tot (#21)
     setTimes: setTimes.length >= 3 ? setTimes : undefined,
     day,
     // din clip nu avem accelerometru (peakG e mereu 0): „din clip · 01:22”, fără partea cu g

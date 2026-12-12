@@ -20,6 +20,7 @@ import {
   OutroScene,
   PersonaScene,
   QuizScene,
+  SummaryScene,
   type SceneProps,
   SetsScene,
   type StoryExtras,
@@ -39,6 +40,7 @@ const SCENES: Record<string, { C: ComponentType<SceneProps>; frames: number }> =
   wristband: { C: WristbandScene, frames: 150 },
   moments: { C: MomentsScene, frames: 165 },
   persona: { C: PersonaScene, frames: 210 },
+  summary: { C: SummaryScene, frames: 180 },
   outro: { C: OutroScene, frames: 180 },
 };
 const FALLBACK = SCENES.night;
@@ -57,6 +59,7 @@ const ENTER: Record<string, Enter> = {
   wristband: { presentation: p(slide({ direction: "from-left" })), timing: soft },
   moments: { presentation: p(flip({ direction: "from-right" })), timing: linearTiming({ durationInFrames: 20 }) },
   persona: { presentation: p(iris({ width: STORY_W, height: STORY_H })), timing: linearTiming({ durationInFrames: 18 }) },
+  summary: { presentation: p(slide({ direction: "from-bottom" })), timing: soft },
   outro: { presentation: p(clockWipe({ width: STORY_W, height: STORY_H })), timing: linearTiming({ durationInFrames: 20 }) }, // trece timpul → anul viitor
 };
 const enterOf = (key: string, k: number) => (k === 0 ? null : (ENTER[key] ?? ENTER.sets));
