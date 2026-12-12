@@ -43,7 +43,15 @@ function coverDraw(ctx: CanvasRenderingContext2D, img: ImageBitmap, x: number, y
   ctx.restore();
 }
 
-export async function drawSlide(ctx: CanvasRenderingContext2D, slide: SlideData, footer = ""): Promise<void> {
+export type StoryExtras = { link?: string; qr?: ImageBitmap | null };
+const QR_SIZE = 200;
+
+export async function drawSlide(
+  ctx: CanvasRenderingContext2D,
+  slide: SlideData,
+  footer = "",
+  extras: StoryExtras = {},
+): Promise<void> {
   const t = slideTheme(slide.key);
   const g = ctx.createLinearGradient(0, 0, STORY_W * 0.6, STORY_H);
   g.addColorStop(0, t.from);
@@ -119,11 +127,38 @@ export async function drawSlide(ctx: CanvasRenderingContext2D, slide: SlideData,
     ctx.fillText(slide.badge, PAD + 28, y + 16);
   }
 
+  // Jos: de unde își face și privitorul Wrapped-ul (link + QR mic în colț).
+  const qr = extras.qr ?? null;
+  const textMaxW = STORY_W - PAD * 2 - (qr ? QR_SIZE + 32 : 0);
+  const bottom = STORY_H - PAD;
+  if (qr) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(STORY_W - PAD - QR_SIZE - 12, bottom - QR_SIZE - 12, QR_SIZE + 24, QR_SIZE + 24, 20);
+    ctx.fill();
+    ctx.drawImage(qr, STORY_W - PAD - QR_SIZE, bottom - QR_SIZE, QR_SIZE, QR_SIZE);
+    ctx.fillStyle = t.ink;
+  }
+  if (extras.link) {
+    ctx.font = `800 40px ${FONT}`;
+    ctx.fillText(`Fă-ți și tu Wrapped-ul:`, PAD, bottom - 92, textMaxW);
+    ctx.fillText(extras.link, PAD, bottom - 44, textMaxW);
+  }
   if (footer) {
     ctx.globalAlpha = 0.75;
-    ctx.font = `700 40px ${FONT}`;
-    ctx.fillText(footer, PAD, STORY_H - PAD - 40);
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText(footer, PAD, bottom - (extras.link ? 150 : 40), textMaxW);
     ctx.globalAlpha = 1;
+  }
+}
+
+async function qrBitmap(url: string): Promise<ImageBitmap | null> {
+  try {
+    const QR = (await import("qrcode")).default;
+    const data = await QR.toDataURL(url, { width: QR_SIZE * 2, margin: 0 });
+    return await createImageBitmap(await (await fetch(data)).blob());
+  } catch {
+    return null;
   }
 }
 
@@ -133,13 +168,16 @@ export async function buildStoryFiles(slides: SlideData[], footer = ""): Promise
   canvas.width = STORY_W;
   canvas.height = STORY_H;
   const ctx = canvas.getContext("2d")!;
+  const link = `${location.host}/wrapped`;
+  const qr = await qrBitmap(`${location.origin}/wrapped`);
   const files: File[] = [];
   for (const s of slides) {
     ctx.clearRect(0, 0, STORY_W, STORY_H);
-    await drawSlide(ctx, s, footer);
+    await drawSlide(ctx, s, footer, { link, qr });
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
     if (blob) files.push(new File([blob], `wrapped-${s.key}.png`, { type: "image/png" }));
   }
+  qr?.close();
   return files;
 }
 
