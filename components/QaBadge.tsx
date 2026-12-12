@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { isQA, qaExitHref, readQA } from "@/lib/events";
+import { isQA, qaExitHref, readQA } from "@/lib/qa";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
