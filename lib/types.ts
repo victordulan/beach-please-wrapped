@@ -110,12 +110,16 @@ export type SlideData = {
 };
 
 // Realtime (Task 1)
+/** Crew-ul pentru care intră omul în pit (bătălia de crew pe /stage). Doar codul grupului și numele lui. */
+export type CrewTag = { code: string; name: string };
+
 export type MoshBroadcast = {
   deviceId: string;
   nickname: string;
   score: number;
   peakG: number;
   at: number;
+  crew?: CrewTag | null;
 };
 
 export type NowPlaying = { artist: string; title: string; startedAt: number };
