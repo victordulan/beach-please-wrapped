@@ -1,16 +1,51 @@
 // POST /api/analyze: statistici anonime (+ opțional poze micșorate, cu fețele blurate) → tip de festivalier + texte.
 // Nu loghează și nu salvează nimic din cerere (Art. 9.5).
+//
+// Endpoint public care plătește apeluri la Claude, deci gărzi înainte de orice apel:
+//   1. plasă pe IP (~60/min: toată sala și juriul pot sta pe același IP de Wi-Fi);
+//   2. body citit cu plafon, înainte de parsare (25 KB doar text, 4 MB cu poze) → 413;
+//   3. schemă + poze (doar cu NEXT_PUBLIC_AI_IMAGES=on, max 24, base64 JPEG < 200 KB);
+//   4. limita pe telefon (~10/min pe deviceId; fără deviceId, pe IP) → 429.
+// Orice eroare iese ca JSON scurt { error, message }, fără stack. Clientul (lib/ai/client.ts) cade atunci pe
+// textele locale, deci omul nu vede niciun ecran de eroare.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { MAX_IMAGES_BODY, MAX_TEXT_BODY, clientIp, imagesProblem, readBodyCapped, stripJpegPrefix } from "@/lib/ai/guards";
 import { PERSONA_IDS, PERSONAS } from "@/lib/ai/personas";
+import { createRateLimiter } from "@/lib/ai/rateLimit";
 import { AnalyzeRequest, PHOTO_TAGS, WrappedAI } from "@/lib/ai/schema";
 
 export const maxDuration = 30;
 
 const MODEL = "claude-opus-5-5";
-const TIMEOUT_MS = 25_000;
-const MAX_IMAGE_B64 = 400_000; // ~300 KB binar
+// Clientul abandonează la 20 s (și așteaptă doar 9 s textul / 15 s pozele): răspundem JSON înainte de asta.
+const TIMEOUT_TEXT_MS = 12_000;
+const TIMEOUT_IMAGES_MS = 18_000;
+
+// Best-effort: memoria nu e comună între instanțele serverless (vezi lib/ai/rateLimit.ts).
+const PER_IP = createRateLimiter({ limit: 60, windowMs: 60_000 });
+const PER_DEVICE = createRateLimiter({ limit: 10, windowMs: 60_000 });
+
+const ERRORS = {
+  bad_request: [400, "Cerere invalidă."],
+  bad_image: [400, "Pozele trebuie să fie JPEG micșorate."],
+  images_disabled: [403, "Analiza pozelor e oprită."],
+  too_large: [413, "Cererea e prea mare."],
+  refusal: [422, "AI-ul n-a scris textele. Folosim varianta locală."],
+  rate_limited: [429, "Prea multe cereri. Mai încearcă peste un minut."],
+  server: [500, "Eroare internă."],
+  upstream: [502, "AI-ul nu răspunde acum. Folosim textele locale."],
+  timeout: [504, "AI-ul a răspuns prea greu. Folosim textele locale."],
+} as const satisfies Record<string, readonly [number, string]>;
+
+function fail(error: keyof typeof ERRORS, headers: Record<string, string> = {}) {
+  const [status, message] = ERRORS[error];
+  return Response.json({ error, message }, { status, headers: { "cache-control": "no-store", ...headers } });
+}
+
+const tooMany = (retryAfterMs: number) =>
+  fail("rate_limited", { "retry-after": String(Math.max(1, Math.ceil(retryAfterMs / 1000))) });
 
 // Schema trimisă modelului: fără limite de lungime (le aplicăm noi după, tăind textul).
 const Loose = z.object({
@@ -50,38 +85,57 @@ Lungimi: personaLine ≤ 90 de caractere; fiecare caption ≤ 80 de caractere.
 Captions: intro (deschiderea), sets (concertele), night (cea mai lungă zi/noapte), mosh (cel mai mare mosh), moments (colajul cu poze), outro (ne vedem la anul).
 Dacă primești poze: photoTags pentru fiecare (index de la 0) și highlightIndexes = 4–6 poze cele mai bune pentru colaj.`;
 
-function bad(error: string, status = 200) {
-  return Response.json({ error }, { status });
+export async function POST(req: Request): Promise<Response> {
+  try {
+    return await analyze(req);
+  } catch {
+    return fail("server"); // plasă finală: nimic neprins nu ajunge la client ca stack sau HTML
+  }
 }
 
-export async function POST(req: Request) {
-  let body: AnalyzeRequest;
+async function analyze(req: Request): Promise<Response> {
+  const ip = clientIp(req.headers);
+  const perIp = PER_IP.hit(ip);
+  if (!perIp.ok) return tooMany(perIp.retryAfterMs);
+
+  const imagesOn = process.env.NEXT_PUBLIC_AI_IMAGES === "on";
+  const raw = await readBodyCapped(req, imagesOn ? MAX_IMAGES_BODY : MAX_TEXT_BODY);
+  if (!raw.ok) return fail(raw.reason === "too_large" ? "too_large" : "bad_request");
+
+  let json: unknown;
   try {
-    const parsed = AnalyzeRequest.safeParse(await req.json());
-    if (!parsed.success) return bad("bad_request", 400);
-    body = parsed.data;
+    json = JSON.parse(raw.text);
   } catch {
-    return bad("bad_request", 400);
+    return fail("bad_request");
   }
+  const parsed = AnalyzeRequest.safeParse(json);
+  if (!parsed.success) return fail("bad_request");
+  const body = parsed.data;
 
   const images = body.mode === "images" ? (body.images ?? []) : [];
+  if (!images.length && raw.bytes > MAX_TEXT_BODY) return fail("too_large");
   if (body.mode === "images") {
-    if (process.env.AI_IMAGES !== "on" && process.env.NEXT_PUBLIC_AI_IMAGES !== "on") return bad("images_disabled");
-    if (!images.length || images.length > 24 || images.some((b) => b.length > MAX_IMAGE_B64)) return bad("bad_request", 400);
+    if (!imagesOn) return fail("images_disabled");
+    const problem = imagesProblem(images);
+    if (problem) return fail(problem === "bad_image" ? "bad_image" : "bad_request");
   }
+
+  // Numărăm pe telefon doar cererile care chiar ajung la Claude.
+  const perDevice = PER_DEVICE.hit(body.deviceId ? `d:${body.deviceId}` : `ip:${ip}`);
+  if (!perDevice.ok) return tooMany(perDevice.retryAfterMs);
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
     ...images.map(
       (data): Anthropic.Beta.BetaImageBlockParam => ({
         type: "image",
-        source: { type: "base64", media_type: "image/jpeg", data: data.replace(/^data:image\/\w+;base64,/, "") },
+        source: { type: "base64", media_type: "image/jpeg", data: stripJpegPrefix(data) },
       }),
     ),
     { type: "text", text: `Statisticile (JSON):\n${JSON.stringify(body.stats)}` },
   ];
 
   try {
-    const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 });
+    const client = new Anthropic({ timeout: images.length ? TIMEOUT_IMAGES_MS : TIMEOUT_TEXT_MS, maxRetries: 0 });
     const res = await client.beta.messages.parse({
       model: MODEL,
       max_tokens: 4000,
@@ -92,9 +146,9 @@ export async function POST(req: Request) {
       messages: [{ role: "user", content }],
     });
 
-    if (res.stop_reason === "refusal") return bad("refusal");
+    if (res.stop_reason === "refusal") return fail("refusal");
     const out = res.parsed_output;
-    if (!out) return bad("upstream");
+    if (!out) return fail("upstream");
 
     const base = {
       persona: out.persona,
@@ -111,10 +165,10 @@ export async function POST(req: Request) {
     // Dacă extra-urile din treapta 2 nu trec validarea (ex. < 4 highlight-uri), păstrăm textele.
     const result = WrappedAI.safeParse(withImages);
     const fallback = result.success ? result : WrappedAI.safeParse(base);
-    return fallback.success ? Response.json(fallback.data) : bad("upstream");
+    return fallback.success ? Response.json(fallback.data, { headers: { "cache-control": "no-store" } }) : fail("upstream");
   } catch (e) {
-    if (e instanceof Anthropic.APIConnectionTimeoutError) return bad("timeout");
-    if (e instanceof Anthropic.APIError) return bad("upstream");
-    return bad("upstream");
+    // Doar tipul erorii, nimic din cerere (Art. 9.5).
+    console.warn("analyze:", e instanceof Anthropic.APIError ? `api ${e.status ?? ""}` : (e as Error)?.name);
+    return fail(e instanceof Anthropic.APIConnectionTimeoutError ? "timeout" : "upstream");
   }
 }

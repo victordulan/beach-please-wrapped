@@ -1,6 +1,7 @@
 // Clientul pentru /api/analyze. La Claude pleacă doar text anonim (statistici), Art. 9.5.
 import type { SignalSummary } from "@/lib/ai/personas";
 import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
+import { deviceId } from "@/lib/events";
 import type { PersonaId, WrappedStats } from "@/lib/types";
 
 export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalSummary): AnalyzeRequest["stats"] {
@@ -23,6 +24,17 @@ export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalS
   };
 }
 
+let fallbackId: string | null = null;
+/** Id-ul telefonului pentru rate limit; dacă localStorage e blocat, un id doar pentru sesiunea asta. */
+function safeDeviceId(): string {
+  try {
+    return deviceId();
+  } catch {
+    return (fallbackId ??= Math.random().toString(36).slice(2, 10));
+  }
+}
+
+// Orice răspuns care nu e 2xx cu texte valide (400/403/413/429/5xx, body HTML de la platformă, rețea) → null.
 async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
   try {
     const r = await fetch("/api/analyze", {
@@ -44,11 +56,12 @@ async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
  * le refuză, cădem pe treapta 1 (doar text).
  */
 export async function fetchWrappedAI(stats: AnalyzeRequest["stats"], images?: string[]): Promise<WrappedAI | null> {
+  const id = safeDeviceId();
   if (images?.length) {
-    const r = await call({ mode: "images", stats, images: images.slice(0, 24) });
+    const r = await call({ mode: "images", stats, images: images.slice(0, 24), deviceId: id });
     if (r) return r;
   }
-  return call({ mode: "text", stats });
+  return call({ mode: "text", stats, deviceId: id });
 }
 
 export const AI_IMAGES_ENABLED = process.env.NEXT_PUBLIC_AI_IMAGES === "on";
