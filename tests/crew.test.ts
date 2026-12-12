@@ -17,6 +17,7 @@ import {
   rankCompanions,
   setsTogether,
   sharedWith,
+  topCompanion,
   topSetLine,
 } from "@/lib/crew";
 import { DEMO } from "@/lib/demo";
@@ -189,6 +190,25 @@ describe("rankCompanions", () => {
   it("fără Wrapped-ul meu sau fără alții → listă goală", () => {
     expect(rankCompanions(null, [member("Ana", payload([["a", 10]]))])).toEqual([]);
     expect(rankCompanions(me, [])).toEqual([]);
+  });
+});
+
+describe("topCompanion (eroul „Cu cine ai stat cel mai mult”)", () => {
+  const me = payload([["a", 60], ["b", 60]]);
+
+  it("primul din clasament, dacă are minute împreună", () => {
+    const ranked = rankCompanions(me, [member("Ana", payload([["a", 40]])), member("Vlad", payload([["b", 10]]))]);
+    expect(topCompanion(ranked)?.member.nickname).toBe("Ana");
+  });
+
+  it("0 minute împreună cu toată lumea → null (nu „0m cu X”)", () => {
+    const ranked = rankCompanions(me, [member("Ana", payload([["z", 40]])), member("Vlad", payload([]))]);
+    expect(ranked.length).toBe(2); // lista membrilor rămâne clasată
+    expect(topCompanion(ranked)).toBeNull();
+  });
+
+  it("listă goală → null", () => {
+    expect(topCompanion([])).toBeNull();
   });
 });
 

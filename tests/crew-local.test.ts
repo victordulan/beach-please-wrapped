@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CREWS_KEY, crewPayloadFromStats } from "@/lib/crew";
-import { CREW_KEY, CREW_PAYLOAD_KEY, crewAfterWrapped, crewKey, PENDING_CREW_KEY, realPayload } from "@/lib/crewApi";
+import { CREWS_KEY, crewPayloadFromStats, forgetCrew, isMyCrew, isNewCrew, myCrews, rememberCreatedCrew, rememberCrew } from "@/lib/crew";
+import {
+  CREW_KEY,
+  CREW_PAYLOAD_KEY,
+  crewAfterWrapped,
+  crewKey,
+  leaveAndForget,
+  makeCrewApi,
+  PENDING_CREW_KEY,
+  type RpcClient,
+  realPayload,
+} from "@/lib/crewApi";
 import { DEMO } from "@/lib/demo";
 
 /** localStorage în memorie, ca pe telefon. */
@@ -135,5 +145,101 @@ describe("realPayload (ce poate pleca spre un crew real)", () => {
     expect(realPayload()).toBeNull();
     crewAfterWrapped(REAL_STATS, "night_shift", {}, ok);
     expect(realPayload()).toEqual(crewPayloadFromStats(REAL_STATS, "night_shift"));
+  });
+});
+
+describe("crew nou: creatorul nu-l pierde (C2)", () => {
+  it("rememberCreatedCrew → apare în listă, marcat nou, până intră", () => {
+    setup();
+    rememberCreatedCrew("ABC234", "Gașca");
+    expect(myCrews()).toEqual([{ code: "ABC234", name: "Gașca" }]);
+    expect(isMyCrew("ABC234")).toBe(true);
+    expect(isNewCrew("ABC234")).toBe(true);
+    rememberCrew("ABC234", "Gașca"); // a intrat (după acord)
+    expect(isNewCrew("ABC234")).toBe(false);
+    expect(myCrews()).toEqual([{ code: "ABC234", name: "Gașca" }]);
+  });
+
+  it("rememberCrew fără nume păstrează numele deja știut", () => {
+    setup();
+    rememberCreatedCrew("ABC234", "Gașca");
+    rememberCrew("ABC234", null);
+    expect(myCrews()).toEqual([{ code: "ABC234", name: "Gașca" }]);
+  });
+
+  it("un crew creat dar fără acord NU primește payload-ul după Wrapped", async () => {
+    setup();
+    rememberCreatedCrew("ABC234", "Gașca");
+    crewAfterWrapped(REAL_STATS, "night_shift", {}, ok);
+    await tick();
+    expect(ok).not.toHaveBeenCalled();
+    expect(isNewCrew("ABC234")).toBe(true);
+  });
+
+  it("creatorul care a ales „Fă-ți Wrapped-ul” (acord dat) intră și nu mai e marcat nou", async () => {
+    setup({ [PENDING_CREW_KEY]: "ABC234" });
+    rememberCreatedCrew("ABC234", "Gașca");
+    crewAfterWrapped(REAL_STATS, "night_shift", {}, ok);
+    await tick();
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(isNewCrew("ABC234")).toBe(false);
+    expect(myCrews()).toEqual([{ code: "ABC234", name: "Gașca" }]);
+  });
+});
+
+describe("bpw.crews se curăță: expirate, ieșite, necunoscute (C6)", () => {
+  const DAY = 86_400_000;
+
+  it("un crew expirat (expiresAt în trecut) dispare din myCrews; cel valid rămâne", () => {
+    setup();
+    rememberCrew("ABC234", "Vechi", new Date(Date.now() - DAY).toISOString());
+    rememberCrew("XYZ789", "Nou", new Date(Date.now() + DAY).toISOString());
+    rememberCrew("DEF456", "Fără dată");
+    expect(myCrews().map((c) => c.code)).toEqual(["DEF456", "XYZ789"]);
+  });
+
+  it("pruneCrews: crew_info gol → îl uită; eroare de rețea → îl păstrează", async () => {
+    setup();
+    rememberCrew("ABC234", "Șters");
+    rememberCrew("XYZ789", "Există");
+    rememberCrew("DEF456", "Fără net");
+    const client: RpcClient = {
+      rpc(fn, args) {
+        expect(fn).toBe("crew_info");
+        const code = (args as { p_code: string }).p_code;
+        if (code === "ABC234") return Promise.resolve({ data: [], error: null });
+        if (code === "XYZ789") return Promise.resolve({ data: [{ name: "Există", expires_at: null, members: 2 }], error: null });
+        return Promise.resolve({ data: null, error: { message: "Failed to fetch" } });
+      },
+    };
+    const changed = await makeCrewApi(client, () => "dev12345", 30).pruneCrews();
+    expect(changed).toBe(true);
+    expect(myCrews().map((c) => c.code).sort()).toEqual(["DEF456", "XYZ789"]);
+  });
+
+  it("pruneCrews fără Supabase → nu atinge lista", async () => {
+    setup();
+    rememberCrew("ABC234", "A");
+    expect(await makeCrewApi(null, () => "dev12345").pruneCrews()).toBe(false);
+    expect(isMyCrew("ABC234")).toBe(true);
+  });
+
+  it("leaveAndForget: ieșirea reușită scoate crew-ul din listă și din așteptare", async () => {
+    setup({ [PENDING_CREW_KEY]: "ABC234" });
+    rememberCrew("ABC234", "A");
+    rememberCrew("XYZ789", "B");
+    const r = await leaveAndForget("ABC234", async () => ({ status: "ok", data: null }));
+    expect(r.status).toBe("ok");
+    expect(myCrews().map((c) => c.code)).toEqual(["XYZ789"]);
+    expect(ls.getItem(PENDING_CREW_KEY)).toBeNull();
+  });
+
+  it("leaveAndForget: fără net → rămâne în listă", async () => {
+    setup();
+    rememberCrew("ABC234", "A");
+    const r = await leaveAndForget("ABC234", async () => ({ status: "error" }));
+    expect(r.status).toBe("error");
+    expect(isMyCrew("ABC234")).toBe(true);
+    forgetCrew("ABC234");
   });
 });
