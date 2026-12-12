@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expandWithQuiz, QUIZ_HOLD, quizVerdict, shouldHoldQuiz } from "@/lib/quizFlow";
+import { expandWithQuiz, isLastStoryIndex, QUIZ_HOLD, quizVerdict, shouldHoldQuiz, storyFileName } from "@/lib/quizFlow";
 import type { SlideData } from "@/lib/types";
 
 const s = (key: string, extra: Partial<SlideData> = {}): SlideData => ({ key, title: key, big: "", ...extra });
@@ -38,11 +38,23 @@ describe("#22.3 quiz-ul înaintea seturilor", () => {
 
 describe("#22.4 scena de rezumat înaintea outro-ului", () => {
   const summary = { festival: "Demo Fest", persona: "⚡ Mosh Pit Menace", topSets: ["A", "B", "C"], stats: [{ label: "Seturi", value: "14" }] };
-  it("outro cu rezumat → slide „summary” înainte, indexul duce la outro", () => {
+  it("outro cu rezumat → slide „summary” înainte; indexul lui = slides.length (fișierul rezumatului, ultimul din buildStoryFiles)", () => {
     const r = expandWithQuiz([s("sets", { quiz }), s("outro", { summary })]);
     expect(r.slides.map((x) => x.key)).toEqual(["quiz", "sets", "summary", "outro"]);
     expect(r.slides[2].summary).toEqual(summary);
-    expect(r.orig).toEqual([0, 0, 1, 1]);
+    expect(r.orig).toEqual([0, 0, 2, 1]);
+  });
+  it("numele PNG-ului pentru Salvează: slide-urile după cheie, rezumatul la indexul slides.length", () => {
+    const sl = [s("sets"), s("outro", { summary })];
+    expect(storyFileName(sl, 0)).toBe("wrapped-sets.png");
+    expect(storyFileName(sl, 1)).toBe("wrapped-outro.png");
+    expect(storyFileName(sl, 2)).toBe("wrapped-rezumat.png");
+    expect(storyFileName(sl, 3)).toBeNull();
+  });
+  it("„ultimul” (Distribuie tot, Presale) = outro sau rezumatul", () => {
+    expect(isLastStoryIndex(0, 2)).toBe(false);
+    expect(isLastStoryIndex(1, 2)).toBe(true);
+    expect(isLastStoryIndex(2, 2)).toBe(true);
   });
   it("rezumat gol (fără tip, fără seturi și fără cifre) → fără slide", () => {
     const r = expandWithQuiz([s("outro", { summary: { festival: "X", persona: "", topSets: [], stats: [] } })]);

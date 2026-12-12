@@ -10,7 +10,7 @@ import { moshMoreRows } from "@/lib/storyExtras";
 import { BRAND as B, display, FONT_TEXT, HEAT } from "@/lib/brand";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
-import { At, Bg, clamp, CountText, Drop, Flip, Footer, KineticNumber, Letters, PAD, Pop, Rise, useIn, useT } from "./primitives";
+import { At, Bg, clamp, CountText, Drop, Flip, Footer, KineticNumber, Letters, PAD, Pop, Rise, useIn, useReducedMotion, useT } from "./primitives";
 
 /** Date în plus față de SlideData, ca să umplem machetele (ore, cronologie, recap). Fără nume în componente. */
 export type StoryExtras = {
@@ -174,7 +174,8 @@ export function SetsScene({ slide, c, x }: SceneProps) {
 
 function BobDot() {
   const frame = useCurrentFrame();
-  return <circle cx="100" cy={76 + Math.sin(frame / 6) * 4} r="12" fill={B.magenta} />;
+  const still = useReducedMotion();
+  return <circle cx="100" cy={76 + (still ? 0 : Math.sin(frame / 6) * 4)} r="12" fill={B.magenta} />;
 }
 
 /* 3 ─ CEA MAI LUNGĂ ZI: cifra uriașă + bara zilei cu pozele ca puncte. */
@@ -289,10 +290,11 @@ export function MoshScene({ slide, c, x }: SceneProps) {
   const val = score !== null ? Math.max(0, Math.min(100, score * g)) : 10 + 6 * Math.sin(frame / 8);
   const HIT = 46;
   const since = frame - HIT;
-  const shake = score !== null && since >= 0 && since < 18 ? (18 - since) * 2.4 : 0;
+  const still = useReducedMotion();
+  const shake = !still && score !== null && since >= 0 && since < 18 ? (18 - since) * 2.4 : 0;
   const sx = shake * (random(`x${frame}`) - 0.5) * 2;
   const sy = shake * (random(`y${frame}`) - 0.5) * 2;
-  const flash = score !== null ? interpolate(since, [0, 2, 12], [0, 0.55, 0], clamp) : 0;
+  const flash = !still && score !== null ? interpolate(since, [0, 2, 12], [0, 0.55, 0], clamp) : 0;
   const SEG = 90;
   const stops = HEAT.map((_, k) => k / (HEAT.length - 1));
   const lit = Math.round((val / 100) * SEG);
@@ -305,6 +307,7 @@ export function MoshScene({ slide, c, x }: SceneProps) {
           </Rise>
         </At>
         {score !== null &&
+          !still &&
           [0, 7, 14].map((dl) => {
             const t = interpolate(since - dl, [0, 30], [0, 1], clamp);
             return t > 0 && t < 1 ? (
@@ -575,19 +578,27 @@ const RAYS = Array.from({ length: 18 }, (_, k) => {
 
 function Halftone() {
   const frame = useCurrentFrame();
+  const still = useReducedMotion();
+  const d = still ? 0 : (frame % 56) / 2;
+  // se mișcă prin transform pe un strat mai mare, nu prin background-position (repaint pe tot ecranul, #24)
   return (
-    <AbsoluteFill
-      style={{
-        backgroundImage: "radial-gradient(circle, rgba(0,16,48,0.12) 3px, rgba(0,16,48,0) 3.5px)",
-        backgroundSize: "28px 28px",
-        backgroundPosition: `${(frame % 56) / 2}px ${(frame % 56) / 2}px`,
-      }}
-    />
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <div
+        style={{
+          position: "absolute",
+          inset: -28,
+          backgroundImage: "radial-gradient(circle, rgba(0,16,48,0.12) 3px, rgba(0,16,48,0) 3.5px)",
+          backgroundSize: "28px 28px",
+          translate: `${d}px ${d}px`,
+        }}
+      />
+    </AbsoluteFill>
   );
 }
 
 function Rays() {
   const frame = useCurrentFrame();
+  const still = useReducedMotion();
   return (
     <At x={40} y={300}>
       <svg
@@ -595,7 +606,7 @@ function Rays() {
         width={1000}
         height={1000}
         aria-hidden
-        style={{ rotate: `${frame * 0.5}deg`, scale: interpolate(frame, [0, 20], [0.3, 1], { ...clamp, output: "perceptual-scale" }) }}
+        style={still ? undefined : { rotate: `${frame * 0.5}deg`, scale: interpolate(frame, [0, 20], [0.3, 1], { ...clamp, output: "perceptual-scale" }) }}
       >
         {RAYS.map((d) => (
           <path key={d} d={d} fill={B.white} opacity="0.28" />
@@ -607,11 +618,13 @@ function Rays() {
 
 function Bob({ children }: { children: React.ReactNode }) {
   const frame = useCurrentFrame();
+  if (useReducedMotion()) return <div>{children}</div>;
   return <div style={{ translate: `0px ${Math.sin(frame / 12) * 10}px`, rotate: `${Math.sin(frame / 20) * 3}deg` }}>{children}</div>;
 }
 
 function Flash() {
   const frame = useCurrentFrame();
+  if (useReducedMotion()) return null; // fără flash alb pe tot ecranul
   return <AbsoluteFill style={{ background: B.white, opacity: interpolate(frame, [0, 14], [1, 0], clamp), pointerEvents: "none" }} />;
 }
 
@@ -619,11 +632,12 @@ function Flash() {
 function AuraLayer({ css }: { css: string }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const still = useReducedMotion();
   return (
     <AbsoluteFill
       style={{
         background: css,
-        scale: interpolate(frame, [0, 0.96 * fps], [1.15, 1], { ...clamp, easing: Easing.bezier(0.23, 1, 0.32, 1) }),
+        scale: still ? 1 : interpolate(frame, [0, 0.96 * fps], [1.15, 1], { ...clamp, easing: Easing.bezier(0.23, 1, 0.32, 1) }),
       }}
     />
   );
@@ -836,7 +850,10 @@ export function SummaryScene({ slide, c, x }: SceneProps) {
             <div style={{ marginTop: 48 }}>
               <Rise delay={next()} y={30}>{label("Tipul tău")}</Rise>
               <Rise delay={next()} y={60}>
-                <p style={{ ...display(120), color: c.ink, marginTop: 8 }}>{sum.persona.toUpperCase()}</p>
+                {/* maxim 2 rânduri, ca în PNG (drawSummary): un nume lung nu împinge cifrele în footer */}
+                <p style={{ ...display(120), color: c.ink, marginTop: 8, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                  {sum.persona.toUpperCase()}
+                </p>
               </Rise>
             </div>
           )}

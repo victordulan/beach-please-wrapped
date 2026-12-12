@@ -36,7 +36,6 @@ export default function RemotionStory({
   footer?: (i: number) => ReactNode;
 }) {
   const player = useRef<PlayerRef>(null);
-  const frameBox = useRef<HTMLDivElement>(null);
   // #22: quiz-ul e un slide în plus înaintea seturilor; `orig` duce înapoi la slide-ul real (Salvează/Distribuie)
   const flow = useMemo(() => expandWithQuiz(slides), [slides]);
   const tl = useMemo(() => timeline(flow.slides), [flow]);
@@ -91,22 +90,21 @@ export default function RemotionStory({
     }
   }, [frame, idx, tl, quizAnswer]);
 
-  /** Tap pe o variantă a quiz-ului: din coordonatele ecranului în cele ale compoziției (player-ul face „contain”). */
-  const quizHit = (clientX: number, clientY: number, r: DOMRect): number | null => {
-    const q = flow.slides[idx]?.quiz;
-    if (flow.slides[idx]?.key !== "quiz" || !q || quizAnswer !== null) return null;
-    const scale = r.height / STORY_H; // cutia are exact 9:16 (#26)
-    const x = (clientX - r.left) / scale;
-    const y = (clientY - r.top) / scale;
-    if (x < QUIZ_OPT.x || x > QUIZ_OPT.x + QUIZ_OPT.w) return null;
-    const k = Math.floor((y - QUIZ_OPT.y) / (QUIZ_OPT.h + QUIZ_OPT.gap));
-    const inRow = y - QUIZ_OPT.y - k * (QUIZ_OPT.h + QUIZ_OPT.gap) <= QUIZ_OPT.h;
-    return k >= 0 && k < Math.min(q.options.length, 4) && inRow ? k : null;
+  /** Quiz-ul așteaptă răspuns: variantele sunt butoane reale (tap, Tab + Enter), peste scenă. */
+  const quizOpen = flow.slides[idx]?.key === "quiz" && quizAnswer === null ? (flow.slides[idx].quiz ?? null) : null;
+  const answerQuiz = (k: number) => {
+    setQuizAnswer(k);
+    player.current?.pause();
+    player.current?.seekTo(tl[idx].start + QUIZ_HOLD);
+    player.current?.play();
   };
 
   const go = useCallback(
     (n: number) => {
       const k = Math.max(0, Math.min(tl.length - 1, n));
+      // pauză întâi: seekTo() în timpul redării lasă în Player un „reia după seek” care, la finalul poveștii,
+      // apela play() pe ultimul cadru și o lua de la capăt
+      player.current?.pause();
       player.current?.seekTo(tl[k].start);
       setFrame(tl[k].start);
       player.current?.play();
@@ -124,6 +122,7 @@ export default function RemotionStory({
   }, [idx, go]);
 
   const downAt = useRef(0);
+  const pressing = useRef(false);
 
   return (
     <div className="fixed inset-0 flex flex-col text-white" style={{ background: "#001030" }}>
@@ -138,7 +137,7 @@ export default function RemotionStory({
       {/* #26: slide-ul umple toată înălțimea dintre bare și butoane (9:16 după înălțime); pe telefon marginile
           laterale se taie cu câțiva pixeli, în zona de siguranță a compoziției; pe laptop rămâne o coloană centrată */}
       <div className="relative flex min-h-0 flex-1 select-none justify-center overflow-hidden">
-        <div ref={frameBox} className="relative h-full shrink-0" style={{ aspectRatio: `${STORY_W} / ${STORY_H}` }}>
+        <div className="relative h-full shrink-0" style={{ aspectRatio: `${STORY_W} / ${STORY_H}` }}>
           {fontsReady && (
           <Player
             ref={player}
@@ -159,30 +158,53 @@ export default function RemotionStory({
           />
         )}
         </div>
+        {/* Quiz: butoane reale peste variante (tastatură + cititor de ecran), doar cât se așteaptă răspunsul */}
+        {quizOpen && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex justify-center">
+            <div className="relative h-full shrink-0" style={{ aspectRatio: `${STORY_W} / ${STORY_H}` }}>
+              {quizOpen.options.slice(0, 4).map((o, k) => (
+                <button
+                  key={o}
+                  type="button"
+                  autoFocus={k === 0}
+                  aria-label={`Varianta ${k + 1}: ${o}`}
+                  onClick={() => answerQuiz(k)}
+                  className="pointer-events-auto absolute rounded-[3%] outline-none focus-visible:ring-4 focus-visible:ring-[#EE43DF]"
+                  style={{
+                    left: `${(QUIZ_OPT.x / STORY_W) * 100}%`,
+                    width: `${(QUIZ_OPT.w / STORY_W) * 100}%`,
+                    top: `${((QUIZ_OPT.y + k * (QUIZ_OPT.h + QUIZ_OPT.gap)) / STORY_H) * 100}%`,
+                    height: `${(QUIZ_OPT.h / STORY_H) * 100}%`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         {/* stratul de tap peste player */}
         <div
           className="absolute inset-0 z-10"
           onPointerDown={() => {
             downAt.current = performance.now();
+            pressing.current = true;
             player.current?.pause();
           }}
           onPointerUp={(e) => {
+            pressing.current = false;
             const held = performance.now() - downAt.current > 350;
             if (held) {
-              player.current?.play();
-              return;
-            }
-            const hit = frameBox.current ? quizHit(e.clientX, e.clientY, frameBox.current.getBoundingClientRect()) : null;
-            if (hit !== null) {
-              setQuizAnswer(hit);
-              player.current?.seekTo(tl[idx].start + QUIZ_HOLD);
               player.current?.play();
               return;
             }
             const r = e.currentTarget.getBoundingClientRect();
             go((e.clientX - r.left) / r.width < 0.3 ? idx - 1 : idx + 1);
           }}
-          onPointerLeave={() => player.current?.play()}
+          onPointerLeave={() => {
+            // reluăm doar pauza pusă de apăsare; altfel, la finalul poveștii play() ar porni-o de la început
+            if (!pressing.current) return;
+            pressing.current = false;
+            player.current?.play();
+          }}
         />
       </div>
       {footer && (

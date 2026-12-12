@@ -24,7 +24,7 @@ export function expandWithQuiz(slides: SlideData[]): { slides: SlideData[]; orig
     const sum = sl.summary;
     if (sum && (sum.persona || sum.topSets.length || sum.stats.length)) {
       out.push({ key: "summary", title: "Rezumatul tău", big: "", summary: sum });
-      orig.push(k);
+      orig.push(slides.length); // PNG-ul rezumatului e ultimul fișier din buildStoryFiles, după toate slide-urile
     }
     out.push(sl);
     orig.push(k);
@@ -41,3 +41,13 @@ export function quizVerdict(answer: number | null, q: Quiz): { correct: boolean;
   if (answer === null) return { correct: false, line: `Răspunsul: ${right}.` };
   return answer === q.answer ? { correct: true, line: "Ai ghicit!" } : { correct: false, line: `Aproape. Era ${right}.` };
 }
+
+/** Numele PNG-ului pentru indexul din story (Salvează): slide-urile după cheie, iar `slides.length` = rezumatul. */
+export function storyFileName(slides: SlideData[], i: number): string | null {
+  if (i >= 0 && i < slides.length) return `wrapped-${slides[i].key}.png`;
+  if (i === slides.length && slides.some((s) => s.summary)) return "wrapped-rezumat.png";
+  return null;
+}
+
+/** „Ultimul” ecran (Distribuie tot, Presale): outro-ul sau rezumatul de după el. */
+export const isLastStoryIndex = (i: number, count: number) => i >= count - 1;

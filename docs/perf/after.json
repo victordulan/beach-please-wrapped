@@ -1,0 +1,46 @@
+{
+ "summary": {
+  "url": "http://localhost:3124/wrapped?demo&qa",
+  "cpuThrottle": 6,
+  "device": "Moto G Power (emulat), 412×823 @1.75",
+  "quizTapped": true,
+  "frames": 4479,
+  "medianFrameMs": 17,
+  "p95FrameMs": 17,
+  "p99FrameMs": 17,
+  "medianFps": 59,
+  "p95Fps": 59,
+  "jankyFramesOver50ms": 6,
+  "longTasks": 6,
+  "longTasksOver100ms": 3,
+  "longestTaskMs": 191,
+  "jankAt": "0.0s:67ms 0.1s:133ms 0.8s:83ms 0.9s:83ms 1.0s:200ms 6.5s:83ms",
+  "longTasksOver100msAfterLoad": []
+ },
+ "long": [
+  {
+   "at": 123,
+   "ms": 149
+  },
+  {
+   "at": 439,
+   "ms": 56
+  },
+  {
+   "at": 815,
+   "ms": 109
+  },
+  {
+   "at": 931,
+   "ms": 54
+  },
+  {
+   "at": 1009,
+   "ms": 191
+  },
+  {
+   "at": 6541,
+   "ms": 52
+  }
+ ]
+}

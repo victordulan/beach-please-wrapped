@@ -7,6 +7,7 @@ import type { StoryExtras } from "@/components/story/remotion/scenes";
 import SlideView from "@/components/story/SlideView";
 import StoryPlayer from "@/components/story/StoryPlayer";
 import { deviceId, track } from "@/lib/events";
+import { isLastStoryIndex, storyFileName } from "@/lib/quizFlow";
 import { buildStoryFiles, canShareFiles, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
 import type { SlideData } from "@/lib/types";
 
@@ -41,7 +42,14 @@ export default function StoryScreen({
   useEffect(() => {
     let alive = true;
     setBuilt(false); // eslint-disable-line react-hooks/set-state-in-effect
-    buildStoryFiles(slideData, `Wrapped · ${festivalName}`)
+    // #24: PNG-urile (canvas) se desenează după ce intră primul slide, nu peste animația lui:
+    // pe un Android mediu, desenul ținea firul principal ocupat 150–300 ms exact la intro.
+    const idle = (cb: () => void) => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout: 2500 });
+      else setTimeout(cb, 300); // Safari: fără requestIdleCallback
+    };
+    new Promise<void>((r) => window.setTimeout(() => idle(() => r()), 1200))
+      .then(() => (alive ? buildStoryFiles(slideData, `Wrapped · ${festivalName}`) : []))
       .then((f) => {
         if (!alive) return;
         setFiles(f);
@@ -60,7 +68,8 @@ export default function StoryScreen({
   }, [slideData, festivalName]);
 
   // PNG-ul unui slide, după cheie (dacă un slide a fost sărit, indicii nu mai corespund)
-  const fileAt = (i: number) => files.find((f) => f.name === `wrapped-${slideData[i]?.key}.png`);
+  // indexul slides.length = rezumatul (wrapped-rezumat.png, ultimul fișier), vezi lib/quizFlow
+  const fileAt = (i: number) => files.find((f) => f.name === storyFileName(slideData, i));
   const NO_FILE = "N-am putut pregăti imaginea pentru slide-ul ăsta. Fă un screenshot.";
 
   function onShare(i: number) {
@@ -108,7 +117,7 @@ export default function StoryScreen({
 
   const ready = built;
   const footer = (i: number) => {
-        const last = i === slides.length - 1;
+        const last = isLastStoryIndex(i, slides.length);
         return (
           <div className="space-y-2">
             {!canShare && (

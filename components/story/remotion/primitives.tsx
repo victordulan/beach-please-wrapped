@@ -32,10 +32,18 @@ const BOUNCY = Easing.spring({ damping: 10, mass: 0.6, stiffness: 170 });
 const SOFT = Easing.spring({ damping: 14, mass: 0.7 });
 const fade = { ...clamp, easing: Easing.bezier(0.16, 1, 0.3, 1) };
 
+/** prefers-reduced-motion: în loc de mișcare, doar o apariție scurtă (200 ms), ca în docs/design-direction.md. */
+function ReducedFade({ delay = 0, children, style }: { delay?: number; children: ReactNode; style?: CSSProperties }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return <div style={{ opacity: interpolate(frame, [delay, delay + 0.2 * fps], [0, 1], clamp), ...style }}>{children}</div>;
+}
+
 /** aRise: urcă și apare. */
 export function Rise({ delay = 0, y = 90, children, style }: { delay?: number; y?: number; children: ReactNode; style?: CSSProperties }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  if (useReducedMotion()) return <ReducedFade delay={delay} style={style}>{children}</ReducedFade>;
   return (
     <div
       style={{
@@ -53,6 +61,7 @@ export function Rise({ delay = 0, y = 90, children, style }: { delay?: number; y
 export function Pop({ delay = 0, from = 1.6, children, style, origin = "50% 50%" }: { delay?: number; from?: number; children: ReactNode; style?: CSSProperties; origin?: string }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  if (useReducedMotion()) return <ReducedFade delay={delay} style={style}>{children}</ReducedFade>;
   return (
     <div
       style={{
@@ -71,6 +80,7 @@ export function Pop({ delay = 0, from = 1.6, children, style, origin = "50% 50%"
 export function Drop({ delay = 0, rotate = 0, children, style }: { delay?: number; rotate?: number; children: ReactNode; style?: CSSProperties }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  if (useReducedMotion()) return <ReducedFade delay={delay} style={style}>{children}</ReducedFade>;
   const e = { ...clamp, easing: Easing.spring({ damping: 11, mass: 0.8 }) };
   return (
     <div
@@ -90,6 +100,7 @@ export function Drop({ delay = 0, rotate = 0, children, style }: { delay?: numbe
 export function Flip({ delay = 0, children, style }: { delay?: number; children: ReactNode; style?: CSSProperties }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  if (useReducedMotion()) return <ReducedFade delay={delay} style={style}>{children}</ReducedFade>;
   const e = { ...clamp, easing: Easing.spring({ damping: 12, mass: 0.9 }) };
   return (
     <div
@@ -131,6 +142,8 @@ export function CountText({ text, start = 0, duration = 36 }: { text: string; st
 /** Litere care urcă pe rând (aLtr). */
 export function Letters({ text, start = 0, step = 2 }: { text: string; start?: number; step?: number }) {
   const frame = useCurrentFrame();
+  const reduced = useReducedMotion();
+  if (reduced) return <span style={{ opacity: interpolate(frame, [start, start + 6], [0, 1], clamp) }}>{text}</span>;
   return (
     <>
       {[...text].map((ch, k) => {
