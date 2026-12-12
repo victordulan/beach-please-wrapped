@@ -1,0 +1,13 @@
+diff --git a/app/email/page.tsx b/app/email/page.tsx
+index 0f3f41c..578a71f 100644
+--- a/app/email/page.tsx
++++ b/app/email/page.tsx
+@@ -71,7 +71,7 @@ export default function EmailPreviewPage() {
+             </div>
+ 
+             <Link
+-              href="/wrapped?demo"
++              href="/bilet?cod=BP26-J1"
+               className="mt-7 block rounded-full py-4 text-center text-[18px] font-bold text-white shadow-[0_8px_20px_rgba(209,38,150,0.35)] transition active:scale-[0.98]"
+               style={{ background: B.deep }}
+             >
