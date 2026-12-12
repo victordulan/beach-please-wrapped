@@ -212,7 +212,8 @@ export default function DropPage() {
   const qa = useSyncExternalStore(onStorage, qaSnapshot, () => false);
   const running = v.k === "run";
   const now = useClock(running ? v.id : null);
-  const pit = usePitCount(v.k !== "run");
+  // pauză de la apăsarea DROP până la rezultat: cue-ul (N livrări) nu se adună peste scorurile livrate și aici
+  const pit = usePitCount(v.k === "idle" || v.k === "failed" || v.k === "result");
   const flashRef = useRef<HTMLDivElement>(null);
   const flashed = useRef<string | null>(null);
 
