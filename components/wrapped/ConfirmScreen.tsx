@@ -5,7 +5,18 @@
 import { useState } from "react";
 import ConsentAI from "@/components/ConsentAI";
 import LineupPicker from "@/components/LineupPicker";
-import { BottomBar, Check, Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import {
+  BottomBar,
+  Check,
+  displayFont,
+  ErrorDot,
+  Eyebrow,
+  haptic,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+  Title,
+} from "@/components/wrapped/ui";
 import WristbandConnect from "@/components/wrapped/WristbandConnect";
 import { localHHMM, stageById } from "@/lib/festival";
 import type { SetMatch, SetSlot } from "@/lib/types";
@@ -64,41 +75,42 @@ export default function ConfirmScreen({
   const canGo = count > 0 || inWindowCount > 0;
 
   return (
-    <Screen className="pb-44">
+    <Screen className="pb-[calc(12rem+env(safe-area-inset-bottom))]">
       {/* antet: unde sunt și cum ies (wayfinding) */}
-      <header className="material sticky top-0 z-20 flex items-center justify-between border-b border-white/10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-        <button onClick={onBack} className="press -ml-1 rounded-full px-2 py-1 text-[15px] text-white/80">
-          ‹ Alte poze
+      <header className="material sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.09] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        <button onClick={onBack} className="press flex min-h-11 items-center rounded-full px-2 text-[15px] font-semibold text-white/65">
+          {totalCount === 0 ? "‹ Înapoi" : "‹ Alte poze"}
         </button>
-        <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-semibold tabular-nums">
+        <span className="edge inline-flex h-8 items-center rounded-full bg-white/[0.08] px-3 text-[11px] font-extrabold tracking-[0.08em] text-white/80 uppercase tabular-nums">
           {plural(count, "set ales", "seturi alese")}
         </span>
       </header>
 
-      <div className="space-y-6 px-5 pt-6">
+      <div className="space-y-8 px-5 pt-6">
         {error && (
-          <p role="alert" className="rise rounded-2xl bg-[#D12696]/25 p-4 text-[15px] ring-1 ring-[#FD7FD2]/50">
-            {error}
+          <p role="alert" className="rise edge flex gap-3 rounded-[20px] bg-[#0B1B45] p-4 text-[15px] leading-snug">
+            <ErrorDot />
+            <span>{error}</span>
           </p>
         )}
 
         {totalCount === 0 ? (
-          <div className="rise space-y-3">
+          <div className="rise space-y-4">
             <Title>La ce concerte ai fost?</Title>
-            <p className="text-[17px] leading-relaxed text-white/75">Alege din lineup și îți facem Wrapped-ul din ele.</p>
+            <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">Alege din lineup și îți facem Wrapped-ul din ele.</p>
           </div>
         ) : inWindowCount === 0 ? (
-          <div className="rise space-y-3">
+          <div className="rise space-y-4">
             <Title>N-am găsit poze din {windowLabel}.</Title>
-            <p className="text-[17px] leading-relaxed text-white/75">
+            <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
               Am citit {plural(totalCount, "fișier", "fișiere")}, dar niciunul nu e de la festival. Alege din lineup la ce
               concerte ai fost și îți facem Wrapped-ul din ele.
             </p>
           </div>
         ) : (
-          <div className="rise space-y-3">
+          <div className="rise space-y-4">
             <Title>Am ghicit bine?</Title>
-            <p className="text-[17px] leading-relaxed text-white/75">
+            <p className="text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
               {matches.length
                 ? `Din ${inWindowCount} poze și clipuri de la festival, te-am văzut la ${plural(matches.length, "set", "seturi")}. Atinge ce nu e corect.`
                 : `Am găsit ${inWindowCount} poze de la festival, dar între seturi. Adaugă din lineup la ce concerte ai fost.`}
@@ -116,18 +128,15 @@ export default function ConfirmScreen({
                   onClick={() => toggleMatch(m.slotId)}
                   aria-pressed={on}
                   style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
-                  className={`press rise flex w-full items-center gap-3 rounded-3xl p-4 text-left ${
-                    on ? "bg-[#0B1B45]" : "bg-[#0B1B45]/40"
+                  className={`press rise flex min-h-[72px] w-full items-center gap-3 rounded-[20px] px-4 py-3.5 text-left ${
+                    on ? "edge-2 bg-[#0B1B45]" : "edge bg-[#0B1B45]/40"
                   }`}
                 >
-                  <span className={`min-w-0 flex-1 transition-opacity duration-200 ${on ? "" : "opacity-45"}`}>
-                    <span
-                      className="block truncate text-2xl leading-tight font-black uppercase"
-                      style={{ fontFamily: "var(--font-display)", fontStretch: "75%", fontVariationSettings: '"wdth" 75' }}
-                    >
+                  <span className={`ease-ui min-w-0 flex-1 transition-opacity ${on ? "" : "opacity-45"}`}>
+                    <span className="block truncate text-[26px] leading-[0.95] font-black uppercase" style={displayFont()}>
                       {m.artist}
                     </span>
-                    <span className="text-sm text-[#A9A6C0] tabular-nums">
+                    <span className="mt-1 block text-[14px] text-white/65 tabular-nums">
                       Ziua {m.day} · {localHHMM(m.firstAt)} · {stageById(m.stageId)?.name ?? m.stageId} ·{" "}
                       {plural(m.mediaIds.length, "poză", "poze")}
                     </span>
@@ -146,15 +155,14 @@ export default function ConfirmScreen({
               <LineupPicker selected={selected} onToggle={toggleSlot} />
             </div>
           ) : (
-            <button
+            <SecondaryButton
               onClick={() => {
                 haptic();
                 setLineup(true);
               }}
-              className="press w-full rounded-3xl border-2 border-dashed border-white/20 p-4 font-bold text-white/80"
             >
               + Adaugă un set din lineup
-            </button>
+            </SecondaryButton>
           )}
         </section>
 
@@ -175,9 +183,9 @@ export default function ConfirmScreen({
         >
           {canGo ? "Fă-mi Wrapped-ul" : "Alege cel puțin un set"}
         </PrimaryButton>
-        <p className="mt-2 text-center text-xs text-white/50">
+        <p className="mt-2.5 text-center text-[13px] text-balance text-white/48">
           {count > 0 ? plural(count, "set", "seturi") : "Fără seturi"}
-          {wristband ? " · cu brățara" : ""} · totul se calculează pe telefonul tău
+          {wristband ? " · cu brățara" : ""} · pozele rămân pe telefon; la AI pleacă doar statistici
         </p>
       </BottomBar>
     </Screen>

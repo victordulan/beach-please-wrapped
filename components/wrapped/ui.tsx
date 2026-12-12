@@ -1,8 +1,9 @@
 "use client";
 
-// Piesele comune ale ecranelor Wrapped (L1), în sistemul AFTR (lib/brand.ts) și după principiile apple-design:
-// feedback pe apăsare (nu la ridicarea degetului), material translucid pentru bara de jos, haptic doar la momente
-// care contează, tipografie cu tracking pe mărime, variante pentru reduce-motion / reduce-transparency (globals.css).
+// Piesele comune ale ecranelor Wrapped (L1): AFTR (lib/brand.ts) în tiparul beach-please.ro, cu disciplina
+// apple-design (docs/design-direction.md). Un singur buton lime pe ecran, muchii de 1px în loc de bordere,
+// etichete mici 800 cu tracking larg, un singur easing. Stilurile partajate stau în app/globals.css (blocul L1):
+// .btn / .btn-primary / .btn-quiet, .label, .edge / .edge-2 / .depth, .field, .press, .material.
 import { type ButtonHTMLAttributes, type ReactNode, useEffect } from "react";
 import { BRAND } from "@/lib/brand";
 
@@ -12,7 +13,14 @@ export function haptic(kind: "tap" | "success" | "error" = "tap") {
   navigator.vibrate(kind === "tap" ? 8 : kind === "success" ? [12, 40, 18] : [30, 50, 30]);
 }
 
-/** Fundalul de noapte cu apusul jos (static: fără bucle lente, care obosesc ochiul). */
+/** Display Archivo 900 condensat (wdth 75 = titluri, 62 = cifre uriașe). */
+export const displayFont = (w: 62 | 75 = 75) =>
+  ({ fontFamily: "var(--font-display)", fontStretch: `${w}%`, fontVariationSettings: `"wdth" ${w}` }) as const;
+
+/**
+ * Fundalul de noapte: apusul static jos + UN halou lime foarte discret sus (ca pe site-ul festivalului).
+ * Static: fără bucle lente, care obosesc ochiul.
+ */
 export function Screen({ children, className = "" }: { children: ReactNode; className?: string }) {
   // iOS Safari activează :active pe atingere doar dacă documentul ascultă touchstart
   useEffect(() => {
@@ -24,7 +32,11 @@ export function Screen({ children, className = "" }: { children: ReactNode; clas
     <main
       className={`relative min-h-dvh text-white ${className}`}
       style={{
-        background: `radial-gradient(120% 60% at 50% 115%, ${BRAND.deep}55 0%, ${BRAND.plum}66 45%, transparent 75%), ${BRAND.night}`,
+        background: [
+          "radial-gradient(70% 320px at 50% -40px, rgb(115 249 76 / 0.10), transparent)",
+          `radial-gradient(120% 50% at 50% 118%, ${BRAND.deep}4d 0%, ${BRAND.plum}59 45%, transparent 75%)`,
+          BRAND.night,
+        ].join(", "),
         fontFamily: "var(--font-text), system-ui, sans-serif",
       }}
     >
@@ -33,37 +45,34 @@ export function Screen({ children, className = "" }: { children: ReactNode; clas
   );
 }
 
-/** Titlu mare: Archivo 900 condensat, leading strâns, tracking ușor negativ (textul mare se citește prea rar). */
+/** Titlu de ecran: 44px, leading .9, tracking ușor negativ (textul mare se citește prea rar), rânduri echilibrate. */
 export function Title({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <h1
-      className={`text-[2.75rem] leading-[0.92] font-black tracking-[-0.01em] uppercase ${className}`}
-      style={{ fontFamily: "var(--font-display)", fontStretch: "75%", fontVariationSettings: '"wdth" 75' }}
-    >
+    <h1 className={`text-[44px] leading-[0.9] font-black tracking-[-0.01em] text-balance uppercase ${className}`} style={displayFont()}>
       {children}
     </h1>
   );
 }
 
-/** Etichetă mică deasupra secțiunilor: text mic → tracking pozitiv. */
-export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`text-xs font-semibold tracking-[0.18em] text-[#A9A6C0] uppercase ${className}`}>{children}</p>;
+/** Etichetă mică deasupra secțiunilor (11px / 800 / .1em). `accent` = lime, doar pe prima etichetă din ecran. */
+export function Eyebrow({ children, accent = false, className = "" }: { children: ReactNode; accent?: boolean; className?: string }) {
+  return <p className={`label ${accent ? "text-[#73F94C]" : ""} ${className}`}>{children}</p>;
 }
 
-/** Butonul principal (lime, ca pe landing). */
+/** Butonul principal: lime, 52px, uppercase. Unul singur pe ecran. */
 export function PrimaryButton({ className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...p}
-      className={`press w-full rounded-full bg-[#73F94C] px-6 py-5 text-xl font-extrabold text-[#001030] disabled:bg-white/15 disabled:text-white/50 ${className}`}
-    />
-  );
+  return <button {...p} className={`press btn btn-primary ${className}`} />;
+}
+
+/** Acțiune secundară („quiet”): aceeași formă, fără culoare de accent. */
+export function SecondaryButton({ className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button {...p} className={`press btn btn-quiet ${className}`} />;
 }
 
 /** Bara de jos: material translucid, conținutul curge pe dedesubt; respectă zona home indicator. */
 export function BottomBar({ children }: { children: ReactNode }) {
   return (
-    <div className="material fixed inset-x-0 bottom-0 z-20 border-t border-white/10 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="material fixed inset-x-0 bottom-0 z-20 border-t border-white/[0.09] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       {children}
     </div>
   );
@@ -74,12 +83,17 @@ export function Check({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden
-      className={`check flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base font-black ${
-        on ? "bg-[#73F94C] text-[#001030]" : "ring-2 ring-white/25 ring-inset"
+      className={`check flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-black ${
+        on ? "bg-[#73F94C] text-[#001030]" : "shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.3)]"
       }`}
       data-on={on}
     >
       {on ? "✓" : ""}
     </span>
   );
+}
+
+/** Punctul de eroare (8px), în fața etichetei. Singurul loc cu roșu. */
+export function ErrorDot() {
+  return <span aria-hidden className="mt-[0.45em] h-2 w-2 shrink-0 rounded-full bg-[#ff453a]" />;
 }

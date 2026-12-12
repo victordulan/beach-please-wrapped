@@ -1,55 +1,69 @@
 import Link from "next/link";
 import { AftrLogo } from "@/components/brand/Logo";
+import { Eyebrow, Screen, Title } from "@/components/wrapped/ui";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 
-// Hub-ul: două uși, Wrapped-ul (după festival) și Mosh Mode (live, la scenă). AFTR, ca landing-ul din /wrapped.
+// Hub-ul: două uși, Wrapped-ul (după festival) și Mosh Mode (live, la scenă). Două carduri cu etichetă, titlu și
+// chip-săgeată; un singur accent lime (pe Wrapped), Mosh e „quiet”. Tot cardul e ținta de atingere.
+// (pagină server: stilul display e local, nu din ui.tsx, care e modul client)
+const DISPLAY = { fontFamily: "var(--font-display)", fontStretch: "75%", fontVariationSettings: '"wdth" 75' } as const;
+const cardTitle = "mt-1.5 block text-[28px] leading-[0.95] font-black text-balance uppercase";
+const arrow = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-black";
+
 export default function Home() {
   return (
-    <main
-      className="flex min-h-dvh flex-col justify-between gap-8 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white"
-      style={{
-        background: "linear-gradient(180deg, #001030 0%, #3A1260 55%, #D12696 90%, #EE43DF 100%)",
-        fontFamily: "var(--font-text)",
-      }}
-    >
-      <div className="flex items-center justify-between">
-        <AftrLogo height={40} />
-        <span className="rounded-full border-2 border-white/70 px-3 py-1 text-xs font-bold text-white/85">
+    <Screen className="flex flex-col justify-between gap-10 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-4">
+        <AftrLogo height={32} />
+        <Eyebrow className="text-right">
           {FESTIVAL_BRAND.name} {FESTIVAL_BRAND.edition}
-        </span>
-      </div>
+        </Eyebrow>
+      </header>
 
       <div className="space-y-4">
-        <h1
-          className="text-7xl leading-[0.85] font-black uppercase"
-          style={{ fontFamily: "var(--font-display)", fontStretch: "62%", fontVariationSettings: '"wdth" 62' }}
-        >
+        <Title>
           Ce rămâne
           <br />
           <span className="text-[#73F94C]">după festival.</span>
-        </h1>
-        <p className="text-lg text-white/85">
+        </Title>
+        <p className="max-w-[34ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
           Wrapped-ul tău din poze și Mosh Mode live, la scenă. Fără aplicație, fără cont.
         </p>
       </div>
 
       <nav className="space-y-3">
-        <Link
-          href="/wrapped"
-          className="press flex items-center justify-between rounded-full bg-[#73F94C] py-5 pr-5 pl-7 text-xl font-extrabold text-[#001030]"
-        >
-          Vezi-ți Wrapped-ul <span aria-hidden>→</span>
+        <Link href="/wrapped" className="press depth flex items-center gap-4 rounded-[20px] bg-[#0B1B45] p-5">
+          <span className="min-w-0 flex-1">
+            <span className="label block">Wrapped</span>
+            <span className={cardTitle} style={DISPLAY}>
+              Vezi-ți Wrapped-ul
+            </span>
+          </span>
+          <span aria-hidden className={`btn-primary ${arrow}`}>
+            →
+          </span>
         </Link>
-        <Link
-          href="/mosh"
-          className="press flex items-center justify-between rounded-full bg-white/15 py-5 pr-5 pl-7 text-xl font-extrabold"
-        >
-          Mosh Mode <span className="text-sm font-semibold text-white/70">live la scenă →</span>
+
+        <Link href="/mosh" className="press edge flex items-center gap-4 rounded-[20px] bg-[#0B1B45]/60 p-5">
+          <span className="min-w-0 flex-1">
+            <span className="label block">Live</span>
+            <span className={cardTitle} style={DISPLAY}>
+              Mosh Mode
+            </span>
+            <span className="mt-1 block text-[15px] text-white/65">live la scenă</span>
+          </span>
+          <span aria-hidden className={`btn-quiet ${arrow}`}>
+            →
+          </span>
         </Link>
-        <Link href="/wrapped?demo" className="press block py-2 text-center text-[15px] text-white/80 underline-offset-4 hover:underline">
+
+        <Link
+          href="/wrapped?demo"
+          className="press flex min-h-11 items-center justify-center text-[15px] font-bold text-white/65 underline decoration-white/30 underline-offset-4"
+        >
           Vezi un Wrapped demo
         </Link>
       </nav>
-    </main>
+    </Screen>
   );
 }

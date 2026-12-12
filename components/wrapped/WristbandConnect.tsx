@@ -1,9 +1,9 @@
 "use client";
 
-// „Ai brățara? Conectează-o” (Task 9 Step 2). Codul demo BP26-DEMO încarcă date SIMULATE (data/wristband-demo.json).
-import { useState } from "react";
-import { haptic } from "@/components/wrapped/ui";
-import { lookupWristband, type Wristband } from "@/lib/wristband";
+// „Ai brățara? Conectează-o” (Task 9 Step 2). Codul demo (DEMO_WRISTBAND_CODE, din data/) încarcă date SIMULATE.
+import { useEffect, useRef, useState } from "react";
+import { ErrorDot, haptic } from "@/components/wrapped/ui";
+import { DEMO_WRISTBAND_CODE, lookupWristband, type Wristband } from "@/lib/wristband";
 
 export default function WristbandConnect({
   value,
@@ -15,16 +15,24 @@ export default function WristbandConnect({
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  // la deschidere, câmpul ar ajunge sub bara de jos: îl aducem în mijlocul ecranului
+  useEffect(() => {
+    if (!open) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    form.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [open]);
 
   if (value) {
     return (
-      <div className="rise flex items-center gap-3 rounded-3xl bg-[#73F94C]/12 p-4 ring-1 ring-[#73F94C]/40">
+      <div className="rise flex items-center gap-3 rounded-[20px] bg-[#0B1B45] py-3 pr-2 pl-4 shadow-[inset_0_0_0_1px_rgb(115_249_76/0.35)]">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#73F94C] text-lg font-black text-[#001030]">
           ✓
         </span>
-        <span className="flex-1">
-          <span className="block font-bold">Brățara e conectată</span>
-          <span className="text-sm text-white/70">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-semibold tracking-[-0.01em]">Brățara e conectată</span>
+          <span className="text-[14px] text-white/65 tabular-nums">
             {value.entries} intrări · {value.topUps} reîncărcări · date demo
           </span>
         </span>
@@ -34,7 +42,7 @@ export default function WristbandConnect({
             onChange(null);
             setCode("");
           }}
-          className="press rounded-full px-3 py-2 text-sm text-white/70"
+          className="press flex min-h-11 items-center rounded-full px-3 text-[15px] font-semibold text-white/65"
         >
           Scoate
         </button>
@@ -55,29 +63,30 @@ export default function WristbandConnect({
   }
 
   return (
-    <div className="overflow-hidden rounded-3xl bg-[#0B1B45]">
+    <div className="edge overflow-hidden rounded-[20px] bg-[#0B1B45]">
       <button
         onClick={() => {
           haptic();
           setOpen((o) => !o);
         }}
         aria-expanded={open}
-        className="press flex w-full items-center gap-3 p-4 text-left"
+        className="press flex w-full items-center gap-3 rounded-[20px] p-4 text-left"
       >
-        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EE43DF]/20 text-xl">
+        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EE43DF]/20 text-xl text-[#FD7FD2]">
           ◎
         </span>
-        <span className="flex-1">
-          <span className="block font-bold">Ai brățara? Conectează-o</span>
-          <span className="text-sm text-white/60">Intrările și reîncărcările tale intră în Wrapped.</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-semibold tracking-[-0.01em]">Ai brățara? Conectează-o</span>
+          <span className="text-[14px] leading-snug text-white/65">Intrările și reîncărcările tale intră în Wrapped.</span>
         </span>
-        <span aria-hidden className={`text-2xl text-white/50 transition-transform duration-200 ${open ? "rotate-90" : ""}`}>
+        <span aria-hidden className={`ease-ui text-2xl text-white/48 transition-transform ${open ? "rotate-90" : ""}`}>
           ›
         </span>
       </button>
       {open && (
         <form
-          className="rise space-y-2 px-4 pb-4"
+          ref={form}
+          className="rise space-y-2.5 px-4 pb-4"
           onSubmit={(e) => {
             e.preventDefault();
             connect();
@@ -97,16 +106,19 @@ export default function WristbandConnect({
               placeholder="Codul de pe brățară"
               aria-invalid={error}
               aria-describedby="wb-hint"
-              className={`min-w-0 flex-1 rounded-2xl bg-[#001030] px-4 py-3 text-lg font-semibold tracking-wider uppercase outline-none placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-white/35 focus:ring-2 ${
-                error ? "ring-2 ring-[#FD7FD2]" : "ring-[#EE43DF]"
-              }`}
+              className="field min-w-0 flex-1 bg-[#001030]/60 font-semibold tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case"
             />
-            <button type="submit" disabled={!code.trim()} className="press rounded-2xl bg-[#D12696] px-5 font-bold disabled:opacity-40">
+            <button type="submit" disabled={!code.trim()} className="press btn btn-quiet h-14 w-auto shrink-0 rounded-xl px-4">
               Conectează
             </button>
           </div>
-          <p id="wb-hint" role={error ? "alert" : undefined} className={`text-sm ${error ? "text-[#FD7FD2]" : "text-white/50"}`}>
-            {error ? "Cod negăsit. Verifică codul de pe spatele brățării." : "Pentru demo: BP26-DEMO."}
+          <p
+            id="wb-hint"
+            role={error ? "alert" : undefined}
+            className={`flex gap-2 text-[14px] leading-snug ${error ? "text-[#FD7FD2]" : "text-white/48"}`}
+          >
+            {error && <ErrorDot />}
+            <span>{error ? "Cod negăsit. Verifică codul de pe spatele brățării." : `Pentru demo: ${DEMO_WRISTBAND_CODE}.`}</span>
           </p>
         </form>
       )}
