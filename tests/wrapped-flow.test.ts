@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdits, badgesFor, matchFromSlot, runPipeline, withDayRange, type PipelineDeps } from "@/lib/wrapped/flow";
+import { applyEdits, badgesFor, matchFromSlot, runPipeline, spreadOrder, SIGNALS_BUDGET_MS, VIDEO_BUDGET_MS, withDayRange, type PipelineDeps } from "@/lib/wrapped/flow";
 import type { CapturedMedia, SetMatch, SetSlot, WrappedStats } from "@/lib/types";
 
 const slot = (id: string, start: string, end: string, artist = id): SetSlot => ({
@@ -102,5 +102,56 @@ describe("withDayRange", () => {
     const none = { longestDay: null } as unknown as WrappedStats;
     expect(withDayRange(none, ms)).toBe(none);
     expect(withDayRange(base, [ms[2]]).longestDay?.firstAt).toBeUndefined();
+  });
+});
+
+describe("bugete de timp (review #2)", () => {
+  const vids = Array.from({ length: 8 }, (_, k) => new File([""], `v${k}.mov`));
+  const pics = Array.from({ length: 60 }, (_, k) => new File([""], `p${k}.jpg`));
+  const at = "2026-07-09T22:10:00+03:00";
+
+  function fakeDeps(costMs: { video?: number; signal?: number }) {
+    let t = 0;
+    const deps: PipelineDeps = {
+      now: () => t,
+      readCapturedAt: async (f) => media(f.name, at, f.name.endsWith(".mov") ? "video" : "photo"),
+      inWindow: () => true,
+      matchMedia: () => [],
+      buildWrappedStats: () => ({}) as unknown as WrappedStats,
+      computeSignals: async (m) => {
+        t += costMs.signal ?? 0;
+        return { mediaId: m.id, faces: 0, largestFaceRatio: null, brightness: 0.5, sharpness: 1 };
+      },
+      analyzeVideoMosh: async (m) => {
+        t += costMs.video ?? 0;
+        return { score: 50, peakG: 0, at: m.capturedAt!, song: null, source: "video", mediaId: m.id };
+      },
+    };
+    return deps;
+  }
+
+  it("clipurile se opresc după bugetul total (20 s), nu după 8 × 24 s", async () => {
+    expect(VIDEO_BUDGET_MS).toBe(20_000);
+    const r = await runPipeline(vids, fakeDeps({ video: 8000 }), [], () => {});
+    expect(r.videoPeaks).toHaveLength(3); // pornește la 0, 8, 16 s; la 24 s bugetul s-a dus
+  });
+
+  it("semnalele se opresc după buget, iar cele calculate sunt răspândite pe toată galeria", async () => {
+    const r = await runPipeline(pics, fakeDeps({ signal: 500 }), [], () => {});
+    const n = Math.ceil(SIGNALS_BUDGET_MS / 500);
+    expect(r.signals).toHaveLength(n);
+    const idx = r.signals.map((x) => Number(x.mediaId.slice(1, -4))).sort((a, b) => a - b);
+    expect(idx[0]).toBeLessThan(10);
+    expect(idx.at(-1)).toBeGreaterThan(50);
+  });
+});
+
+describe("spreadOrder", () => {
+  it("e o permutare, iar orice început acoperă toată lista", () => {
+    const o = spreadOrder(16);
+    expect([...o].sort((a, b) => a - b)).toEqual(Array.from({ length: 16 }, (_, k) => k));
+    expect(o.slice(0, 4).sort((a, b) => a - b)).toEqual([0, 4, 8, 12]);
+    expect(spreadOrder(0)).toEqual([]);
+    expect(spreadOrder(5).length).toBe(5);
   });
 });

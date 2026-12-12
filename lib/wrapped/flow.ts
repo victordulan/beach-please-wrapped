@@ -11,6 +11,8 @@ export type PipelineDeps = {
   buildWrappedStats: (media: CapturedMedia[], matches: SetMatch[], peaks: MoshPeak[]) => WrappedStats;
   computeSignals?: (media: CapturedMedia, opts?: { tiles?: boolean }) => Promise<PhotoSignals>;
   analyzeVideoMosh?: (media: CapturedMedia) => Promise<MoshPeak | null>;
+  /** ceasul (ms); implicit performance.now. Injectat în teste. */
+  now?: () => number;
 };
 
 export type Progress = { phase: "times" | "signals" | "videos" | "done"; done: number; total: number };
@@ -27,6 +29,30 @@ export type PipelineResult = {
 export const MAX_SIGNAL_PHOTOS = 150; // peste atât, semnalele se iau dintr-un eșantion uniform
 export const TILE_MAX_PHOTOS = 40; // detecția pe bucăți (fețe mici) doar pentru galerii mici
 export const MAX_VIDEOS = 8;
+/** Plafoane pe faze, ca procesarea să nu depindă de câte clipuri lungi are omul în galerie (review #2). */
+export const SIGNALS_BUDGET_MS = 5000; // persona are nevoie de un eșantion, nu de toate pozele
+export const VIDEO_BUDGET_MS = 20_000; // peste atât, restul clipurilor se sar
+
+/** Ordine în care orice început al listei e răspândit pe toată lista (van der Corput, baza 2). */
+export function spreadOrder(n: number): number[] {
+  let p = 1;
+  while (p < n) p *= 2;
+  const out: number[] = [];
+  for (let k = 0; k < p; k++) {
+    let r = 0;
+    for (let b = 1, x = k; b < p; b *= 2, x >>= 1) r = r * 2 + (x & 1);
+    if (r < n) out.push(r);
+  }
+  return out;
+}
+
+/** `p` sau null dacă trec `ms` (fără timer rămas agățat). */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  let id: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<null>((r) => (id = setTimeout(() => r(null), Math.max(0, ms))))]).finally(() =>
+    clearTimeout(id),
+  );
+}
 
 const tick = () => new Promise((r) => setTimeout(r, 0)); // lasă UI-ul să respire între fișiere
 
@@ -65,12 +91,16 @@ export async function runPipeline(
     MAX_SIGNAL_PHOTOS,
   );
   const signals: PhotoSignals[] = [];
+  const now = deps.now ?? (() => performance.now());
   if (deps.computeSignals) {
     const tiles = photos.length <= TILE_MAX_PHOTOS;
-    for (const [i, m] of photos.entries()) {
+    const t0 = now();
+    // în ordine „răspândită”: dacă bugetul se termină, eșantionul acoperă tot festivalul, nu doar începutul
+    for (const [i, k] of spreadOrder(photos.length).entries()) {
+      if (now() - t0 >= SIGNALS_BUDGET_MS) break;
       onProgress({ phase: "signals", done: i, total: photos.length });
       try {
-        signals.push(await deps.computeSignals(m, { tiles }));
+        signals.push(await deps.computeSignals(photos[k], { tiles }));
       } catch {
         // fără semnale pentru poza asta
       }
@@ -82,10 +112,13 @@ export async function runPipeline(
   const videos = inWindowMedia.filter((m) => m.kind === "video").slice(0, MAX_VIDEOS);
   const videoPeaks: MoshPeak[] = [];
   if (deps.analyzeVideoMosh) {
+    const t0 = now();
     for (const [i, m] of videos.entries()) {
+      const left = VIDEO_BUDGET_MS - (now() - t0);
+      if (left <= 0) break;
       onProgress({ phase: "videos", done: i, total: videos.length });
       try {
-        const p = await deps.analyzeVideoMosh(m);
+        const p = await within(deps.analyzeVideoMosh(m), left);
         if (p) videoPeaks.push(p);
       } catch {
         // clip ilizibil
