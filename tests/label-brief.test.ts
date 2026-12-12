@@ -87,6 +87,17 @@ describe("cleanBrief (ce primim de la Claude)", () => {
     for (const junk of [null, "x", 3, {}, { ...GOOD, insights: "a" }]) expect(cleanBrief(junk, 3)).toBeNull();
   });
 
+  it("română obișnuită trece: „având”/„avându-l” nu sunt vânzări; vânzările adevărate tot cad", () => {
+    const ok = [
+      { ...GOOD, insights: ["#2 a ridicat pit-ul, având cea mai mare medie (71,2).", GOOD.insights[1], GOOD.insights[2]] },
+      { ...GOOD, setlistMove: "Mută #2 spre final, avându-l ca vârf al setului." },
+      { ...GOOD, setlistMove: "Avand media 71,2, #2 merită mutată spre final." },
+    ];
+    for (const b of ok) expect(cleanBrief(b, 3)).not.toBeNull();
+    for (const claim of ["Biletele s-au vândut repede.", "Vânzările cresc după #2.", "Piesa se vinde bine: vânzări mari.", "Vând merch după #2."])
+      expect(cleanBrief({ ...GOOD, setlistMove: claim }, 3)).toBeNull();
+  });
+
   it("4 texte → primele 3; un text lung se taie la 160 cu „…”", () => {
     const long = "a".repeat(300);
     const r = cleanBrief({ ...GOOD, insights: [long, "b", "c", "d"] }, 3)!;

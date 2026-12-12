@@ -39,8 +39,9 @@ export const LabelBriefLoose = z.object({
 
 // Ce n-are cum să reiasă din cifrele noastre (streamuri, vânzări, clasamente) și ce nu promovăm (publicul include
 // minori): un astfel de raport nu ajunge pe proiector, cade pe varianta fără AI.
+// „vând/vânz” doar la început de cuvânt: altfel „având” (foarte des în română) arunca rapoarte bune.
 const FORBIDDEN =
-  /spotify|stream|tiktok|youtube|chart|v[âa]n[dz]|ascult[ăa]r|alcool|alcohol|\bber[ei]\b|drog|[țţt]igar|tutun|\bvape|vodka|whisk|\bfum[aă]/i;
+  /spotify|stream|tiktok|youtube|chart|\bv[âa]n[dz]|ascult[ăa]r|alcool|alcohol|\bber[ei]\b|drog|[țţt]igar|tutun|\bvape|vodka|whisk|\bfum[aă]/i;
 const REF = /#(\d+)/g;
 
 /** Taie la n caractere (puncte de cod, fără emoji rupte), cu „…”. */
