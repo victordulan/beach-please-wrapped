@@ -1,0 +1,59 @@
+"use client";
+
+import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { BRAND as B, FONT_TEXT } from "@/lib/brand";
+import { clamp } from "../primitives";
+import type { SlideColors } from "@/lib/slideTheme";
+import type { PersonaId, SlideData } from "@/lib/types";
+
+/** Date în plus față de SlideData, ca să umplem machetele (ore, cronologie, recap). Fără nume în componente. */
+export type StoryExtras = {
+  festival: string;
+  persona: PersonaId;
+  lastShot?: string; // „04:12"
+  setTimes?: string[]; // orele seturilor, „17:30"
+  day?: { label: string; firstH: number; lastH: number; first: string; last: string };
+  moshMeta?: string; // „vârf 4,8 g · 01:22"
+  recap?: string[]; // pastilele de pe outro
+  photoTimes?: string[];
+  /** #22 quiz: varianta atinsă (null = încă nu a răspuns). */
+  quizAnswer?: number | null;
+};
+
+export type SceneProps = { slide: SlideData; c: SlideColors; x: StoryExtras; duration: number };
+
+
+export const nums = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
+export const isNum = (s: string) => /^\d+([.,]\d+)?$/.test(s);
+export const text = (size: number, weight = 700, color: string = B.white) => ({ fontFamily: FONT_TEXT, fontSize: size, fontWeight: weight, color, margin: 0, lineHeight: 1.22 }) as const;
+
+/** Soarele cu dungi care apune pe mare (logo-ul, la scară mare). */
+export function Sunset({ cx = 540, r, horizon, from, to, line, delay = 0 }: { cx?: number; r: number; horizon: number; from: string; to: string; line: string; delay?: number }) {
+  const frame = useCurrentFrame();
+  const up = interpolate(frame, [delay, delay + 55], [r + 40, 0], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const stripes = [0.38, 0.62, 0.82].map((f, k) => ({ y: horizon - r + r * f + Math.sin(frame / 18 + k) * 3, h: 11 + k * 6 }));
+  return (
+    <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{ position: "absolute", left: 0, top: 0 }}>
+      <defs>
+        <linearGradient id={`sun${r}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={from} />
+          <stop offset="1" stopColor={to} />
+        </linearGradient>
+        <clipPath id={`sky${r}`}>
+          <rect x="0" y="0" width="1080" height={horizon} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#sky${r})`}>
+        <path d={`M${cx - r} ${horizon + up} A${r} ${r} 0 0 1 ${cx + r} ${horizon + up} Z`} fill={`url(#sun${r})`} />
+        {stripes.map((s, k) => (
+          <rect key={k} x="0" y={s.y} width="1080" height={s.h} fill={B.night} opacity="0.6" />
+        ))}
+      </g>
+      <rect x="0" y={horizon} width="1080" height={1920 - horizon} fill={B.night} />
+      {[0.44, 0.29, 0.16].map((w, k) => {
+        const ww = w * 1080 * (1 + Math.sin(frame / 14 + k) * 0.06);
+        return <rect key={k} x={cx - ww / 2} y={horizon + 22 + k * 25 * (r / 430)} width={ww} height={13 * (r / 430) + 2} rx="6" fill={line} opacity={0.55 - k * 0.15} />;
+      })}
+    </svg>
+  );
+}
