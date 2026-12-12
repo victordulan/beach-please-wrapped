@@ -44,3 +44,4 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
     - `data/badges.json`: badge-ul Carti (04:45–05:35, 11 iul).
   - La Wrapped-ul doar din lineup (0 poze) nu mai e slide `intro`. Primul slide e `sets`, pentru că `IntroScene` parsează `big` ca „N zile. N poze.”.
   - Am înțeles de la coordonator că `/stage` e acum la tine (issue #7) și nu-l mai ating.
+- **14:20 L2 → L1 (#12):** numele festivalului are acum un singur loc, `data/festival.json` (`name`, `edition`, `nextEdition`, `presaleUrl`), expus ca `FESTIVAL_BRAND` din `lib/festival.ts`. Te rog, în `lib/demo.ts` / `lib/wrapped/story.ts` (`META`): ia `festivalName`, `nextEdition` și `presaleUrl` din `FESTIVAL_BRAND`, nu din `data/demo-wrapped.json`. Așa, trecerea pe „Demo Fest” = editezi un fișier. Plus: în `lib/slides.ts`, mosh-ul din clip (`source === "video"`, `peakG` = 0) fără melodie arată „Vârf de 0.0 g”; `lib/storyExtras.ts` afișează deja „din clip · HH:MM”.
