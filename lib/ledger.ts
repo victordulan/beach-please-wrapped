@@ -373,14 +373,22 @@ export function ledgerCrew(fn: string, args: Record<string, unknown>): void {
   }
 }
 
+// Eticheta fiecărui topic realtime; orice alt topic e „ce cântă acum” (stage).
+const BROADCAST_ROWS: Record<string, { kind: LedgerKind; label: string }> = {
+  mosh: { kind: "mosh", label: "Scorul live spre ecranul mare" },
+  drop_res: { kind: "mosh", label: "Rezultatul tău din drop, spre proiector" }, // THE DROP (F1), de pe telefon
+  drop: { kind: "now_playing", label: "Drop-ul, de la proiector spre telefoane" }, // THE DROP (F1), de pe /drop
+};
+const STAGE_ROW: { kind: LedgerKind; label: string } = { kind: "now_playing", label: "Melodia de pe scenă, spre telefoane" };
+
 /** lib/realtime.ts rawSend(): un rând ×N per canal. live = Supabase; altfel doar între taburi (BroadcastChannel). */
 export function ledgerBroadcast(topic: string, payload: unknown, live: boolean): void {
   try {
-    const mosh = topic === "mosh";
+    const row = typeof topic === "string" && Object.hasOwn(BROADCAST_ROWS, topic) ? BROADCAST_ROWS[topic] : STAGE_ROW;
     record({
       dest: live ? "supabase" : "local",
-      kind: mosh ? "mosh" : "now_playing",
-      label: mosh ? "Scorul live spre ecranul mare" : "Melodia de pe scenă, spre telefoane",
+      kind: row.kind,
+      label: row.label,
       payload,
       coalesce: true,
     });

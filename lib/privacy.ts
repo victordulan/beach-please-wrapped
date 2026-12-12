@@ -145,6 +145,16 @@ export function dataMap(imagesOn: boolean): DataRow[] {
       basis: "Transparență: vezi ce a plecat.",
       erase: "Închizi tab-ul sau «Șterge datele mele».",
     },
+    {
+      what: "Rezultatul tău din drop: id aleator, porecla, scorul și reflexul",
+      where:
+        "Supabase Realtime, o singură dată pe drop, spre proiector (/drop), unde top 3 și cel mai rapid apar cu porecla. Rezultatul sălii (aceste porecle și scorurile fără nume) ajunge apoi pe toate telefoanele cu /mosh deschis. Nu se scrie în nicio bază de date.",
+      retention: "Doar pe ecranele deschise. Laptopul operatorului îl ține în tab (sessionStorage) până apare rezultatul sălii.",
+      basis:
+        "Participi când drop-ul apare pe ecranul tău: dacă senzorul merge deja (în pit sau pe Android) intri singur, altfel cu «Intră în drop». Măsoară doar cât ține drop-ul.",
+      erase:
+        "«Renunț» (înainte de zero), «Nu acum» sau ieșirea din pagină înainte de final: nu pleacă nimic. După final nu rămâne nimic de șters.",
+    },
   ];
 }
 
