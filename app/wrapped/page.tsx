@@ -61,7 +61,8 @@ export default function WrappedPage() {
     buildStoryFiles(slideData, `Wrapped · ${DEMO.festivalName}`).then((f) => {
       if (!alive) return;
       setFiles(f);
-      setCanShare(canShareFiles(f.slice(0, 1)));
+      // bannerul apare doar în browserele din aplicații (Instagram, TikTok, Facebook), unde share-ul nu merge
+      setCanShare(canShareFiles(f.slice(0, 1)) || !/Instagram|FBAN|FBAV|TikTok|musical_ly|Snapchat/i.test(navigator.userAgent));
     });
     return () => {
       alive = false;

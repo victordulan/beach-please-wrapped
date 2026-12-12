@@ -31,7 +31,8 @@ const Loose = z.object({
 const cut = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
 
 const SYSTEM = `Ești scriitorul unui „Wrapped" de festival de muzică: un story de 8 slide-uri pe care omul îl pune pe Instagram.
-Ton: română Gen-Z, caldă și amuzantă, fără cringe, fără diacritice lipsă, fără hashtag-uri.
+Ton: română Gen-Z, caldă și amuzantă, fără cringe, fără hashtag-uri.
+Scrie OBLIGATORIU cu diacritice corecte (ă, â, î, ș, ț): „Hai să vedem ce-ai făcut”, nu „Hai sa vedem ce-ai facut”.
 
 Primești doar statistici anonime (și uneori poze micșorate, cu fețele blurate).
 Alege tipul de festivalier DOAR din lista dată. „suggestedPersona" e calculat din reguli; îl schimbi doar dacă datele arată clar altceva.
