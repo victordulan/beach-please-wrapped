@@ -5,6 +5,8 @@
 // telefon (lib/mosh/dropPhone.ts) și, la final + RESULT_GRACE_MS, UN singur rezultat al sălii spre telefoane.
 // Proiectorul numără de la momentul în care trimiterea a răspuns; fiecare telefon, de la momentul în care a primit cue-ul.
 // Drop-ul în curs stă în sessionStorage (ceasul de perete): o reîncărcare a paginii îl continuă, cu rezultatele primite.
+// R (sau o trimitere cu eroare) nu oprește drop-ul pe telefoane: ele îl rulează până la final și ar ignora un cue nou
+// („busy”). De aceea următorul D îl numește în `replaces`, iar telefoanele trec pe drop-ul nou.
 
 import {
   type DropCollect,
@@ -93,6 +95,9 @@ const safe = (fn: () => void) => {
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
+/** Decalajul dintre finalul drop-ului pe laptop și pe telefoane (rețea), cu toleranță. Sub RESULT_GRACE_MS. */
+const LIVE_SLACK_MS = 2000;
+
 export function createDropOperator(deps: OperatorDeps): DropOperator {
   let view: OperatorView = IDLE_OPERATOR_VIEW;
   let cur: Current | null = null;
@@ -102,6 +107,8 @@ export function createDropOperator(deps: OperatorDeps): DropOperator {
   let off: (() => void) | null = null;
   let started = false;
   let gen = 0;
+  /** Ultimul cue care poate rula încă pe telefoane (ceasul de perete): următorul D îl înlocuiește (`replaces`). */
+  let live: { id: string; endAt: number } | null = null;
 
   function set(v: OperatorView) {
     view = v;
@@ -194,6 +201,7 @@ export function createDropOperator(deps: OperatorDeps): DropOperator {
     });
     const go = clamp(Math.round(Number.isFinite(goInMs) ? goInMs : MIN_GO_IN_MS), MIN_GO_IN_MS, MAX_GO_IN_MS);
     const t0 = deps.now();
+    const replaces = live !== null && t0 < live.endAt ? live.id : null;
     const cue: DropCue = {
       id: newDropId(deps.random),
       goInMs: go,
@@ -201,9 +209,14 @@ export function createDropOperator(deps: OperatorDeps): DropOperator {
       sponsorId: DEFAULT_SPONSOR_ID,
       sentAt: t0,
       ...(qa ? { qa: true } : {}),
+      ...(replaces ? { replaces } : {}),
     };
+    // de acum cue-ul poate ajunge la telefoane, chiar dacă răspunsul trimiterii întârzie sau vine cu eroare
+    const mine = { id: cue.id, endAt: t0 + go + cue.windowMs + LIVE_SLACK_MS };
+    live = mine;
     set({ k: "sending", goInMs: go });
     void send(cue).then((ok) => {
+      if (live === mine) live = { id: cue.id, endAt: deps.now() + go + cue.windowMs + LIVE_SLACK_MS };
       if (my !== token) return; // R sau ieșire cât pleca
       if (!ok) return set({ k: "failed" });
       const sent = deps.now();
@@ -261,6 +274,7 @@ export function createDropOperator(deps: OperatorDeps): DropOperator {
       resumed: true,
     };
     cur = c;
+    live = { id: r.cue.id, endAt: c.endAt + LIVE_SLACK_MS };
     set(runView(c));
     later(() => finalize(my), r.finalizeInMs);
   }

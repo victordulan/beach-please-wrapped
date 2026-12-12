@@ -339,6 +339,23 @@ describe("cue-uri care nu pornesc nimic", () => {
     t.stop();
   });
 
+  it("R pe /drop, apoi D: drop-ul nou (replaces = cel în curs) îl înlocuiește; cel oprit nu trimite nimic", async () => {
+    const t = setup();
+    t.s.sensor = true;
+    t.sendCue(cue());
+    at(3000);
+    expect(t.v()).toMatchObject({ id: "d1aaaaaa", arm: "armed" });
+    t.sendCue(cue({ id: "d2bbbbbb", sentAt: Date.now(), replaces: "d1aaaaaa" }));
+    at(3040);
+    expect(t.v()).toMatchObject({ id: "d2bbbbbb", arm: "armed", stage: "announce", count: 10 });
+    t.sendCue(cue({ id: "d1aaaaaa", goInMs: 6000, sentAt: Date.now() })); // retrimiterea întârziată a celui oprit
+    expect(t.v().id).toBe("d2bbbbbb");
+    at(23_100); // GO-ul nou la 13 000, finalul la 23 000
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.published.map((r) => r.id)).toEqual(["d2bbbbbb"]);
+    t.stop();
+  });
+
   it("alt drop cât rulează unul → ignorat", () => {
     const t = setup();
     t.sendCue(cue());

@@ -79,6 +79,12 @@ describe("cleanCue (topicul e public: validăm tot)", () => {
     expect(cleanCue({ ...cue(), sentAt: undefined })).toBeNull();
     expect(cleanCue(cue({ sentAt: -5 }))).toBeNull();
   });
+  it("replaces (drop-ul oprit cu R pe care îl înlocuiește): doar un id valid, diferit de al lui", () => {
+    expect(cleanCue(cue({ replaces: "zzzz9999" }))).toEqual(cue({ replaces: "zzzz9999" }));
+    expect(cleanCue({ ...cue(), replaces: "X" })).not.toHaveProperty("replaces");
+    expect(cleanCue({ ...cue(), replaces: "abcd1234" })).not.toHaveProperty("replaces");
+    expect(cleanCue({ ...cue(), replaces: 7 })).not.toHaveProperty("replaces");
+  });
   it("qa doar dacă e exact true", () => {
     expect(cleanCue({ ...cue(), qa: "yes" })).not.toHaveProperty("qa");
     expect(cleanCue(cue({ qa: true }))?.qa).toBe(true);
@@ -167,6 +173,20 @@ describe("acceptCue: id-uri idempotente, fără suprapuneri, cue-urile întârzi
     const a = acceptCue(EMPTY_DROP_MEMORY, cue(), 1000, wall, false);
     expect(acceptCue(a.mem, cue({ id: "zzzz9999" }), 5000, wall, false).why).toBe("busy");
     expect(acceptCue(a.mem, cue({ id: "zzzz9999" }), 14001, wall, false).why).toBe("ok");
+  });
+  it("R pe /drop, apoi D: cue-ul care numește drop-ul în curs (replaces) îl înlocuiește; altul rămâne „busy”", () => {
+    const a = acceptCue(EMPTY_DROP_MEMORY, cue(), 1000, wall, false);
+    const b = acceptCue(a.mem, cue({ id: "zzzz9999", replaces: "abcd1234" }), 5000, wall + 4000, false);
+    expect(b.why).toBe("ok");
+    expect(b.active).toMatchObject({ id: "zzzz9999", goAt: 8000, endAt: 18000 });
+    expect(b.mem).toEqual({ seen: ["abcd1234", "zzzz9999"], activeEndAt: 18000 });
+    // alt id în replaces (ex. un al doilea /drop deschis de altcineva) → drop-ul în curs rămâne
+    expect(acceptCue(a.mem, cue({ id: "zzzz9999", replaces: "other000" }), 5000, wall + 4000, false).why).toBe("busy");
+    // după fereastră, replaces nu mai contează
+    expect(acceptCue(a.mem, cue({ id: "zzzz9999", replaces: "other000" }), 14001, wall + 13001, false).why).toBe("late");
+    expect(acceptCue(a.mem, cue({ id: "zzzz9999", replaces: "other000", sentAt: wall + 13000 }), 14001, wall + 13001, false).why).toBe(
+      "ok",
+    );
   });
   it("cue întârziat (ajunge după GO-ul sălii, plus toleranța pentru ceasuri) → ignorat", () => {
     expect(acceptCue(EMPTY_DROP_MEMORY, cue(), 0, wall + 3000 + LATE_SLACK_MS + 1, false).why).toBe("late");

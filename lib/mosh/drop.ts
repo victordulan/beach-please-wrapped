@@ -13,7 +13,16 @@ import { windowScore } from "@/lib/mosh/score";
 import { DEFAULT_SPONSOR_ID } from "@/lib/sponsor";
 
 // ——— pe fir ———
-export type DropCue = { id: string; goInMs: number; windowMs: number; sponsorId: string; sentAt: number; qa?: boolean };
+export type DropCue = {
+  id: string;
+  goInMs: number;
+  windowMs: number;
+  sponsorId: string;
+  sentAt: number;
+  qa?: boolean;
+  /** R (sau „N-a plecat”) pe /drop, apoi D: id-ul drop-ului care poate rula încă pe telefoane și pe care acesta îl înlocuiește */
+  replaces?: string;
+};
 export type DropResult = { id: string; deviceId: string; nickname: string; score: number; reactionMs: number | null };
 export type DropSummary = {
   id: string;
@@ -69,7 +78,8 @@ const sponsorIdOf = (x: unknown) => (typeof x === "string" && SPONSOR_ID_RE.test
 const nick = (x: unknown) => cleanNickname(String(x ?? ""));
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** goInMs < 300 ms sau fără sentAt → null; goInMs ≤ 30 s; windowMs în 3–15 s; sponsorul doar ca id; qa doar dacă e true. */
+/** goInMs < 300 ms sau fără sentAt → null; goInMs ≤ 30 s; windowMs în 3–15 s; sponsorul doar ca id; qa doar dacă e true;
+ *  replaces doar ca id valid, diferit de al lui. */
 export function cleanCue(raw: unknown): DropCue | null {
   if (!isObj(raw) || !validId(raw.id)) return null;
   const { goInMs: go, sentAt: sent, windowMs: win } = raw;
@@ -81,6 +91,7 @@ export function cleanCue(raw: unknown): DropCue | null {
     sponsorId: sponsorIdOf(raw.sponsorId),
     sentAt: Math.round(sent),
     ...(raw.qa === true ? { qa: true } : {}),
+    ...(validId(raw.replaces) && raw.replaces !== raw.id ? { replaces: raw.replaces } : {}),
   };
 }
 
@@ -149,7 +160,9 @@ export type CueVerdict = "ok" | "seen" | "qa" | "busy" | "late";
 
 /**
  * Id deja văzut (retrimiterea operatorului) → nimic nou, aceeași memorie. Cue de QA pe un telefon normal → ignorat.
- * Alt drop încă în fereastră → ignorat. Ajuns după GO-ul sălii (ceasul de perete, cu toleranță) → ignorat:
+ * Alt drop încă în fereastră → ignorat (un al doilea /drop nu poate prelua drop-ul în curs), CU EXCEPȚIA cue-ului care îl
+ * numește în `replaces`: operatorul a apăsat R (sau trimiterea i-a dat eroare) și a pornit altul, iar telefoanele încă
+ * rulau drop-ul oprit. Ajuns după GO-ul sălii (ceasul de perete, cu toleranță) → ignorat:
  * ex. un mesaj ținut de iOS cât era ecranul blocat și livrat la deblocare.
  */
 export function acceptCue(
@@ -161,7 +174,10 @@ export function acceptCue(
 ): { active: ActiveDrop | null; mem: DropMemory; why: CueVerdict } {
   if (mem.seen.includes(cue.id)) return { active: null, mem, why: "seen" };
   if (cue.qa && !qaPhone) return { active: null, mem, why: "qa" };
-  if (mem.activeEndAt !== null && now < mem.activeEndAt) return { active: null, mem, why: "busy" };
+  // ultimul id acceptat e drop-ul activ: doar cue-urile acceptate intră în `seen`
+  const activeId = mem.seen.length ? mem.seen[mem.seen.length - 1] : null;
+  const replacesActive = cue.replaces !== undefined && cue.replaces === activeId;
+  if (mem.activeEndAt !== null && now < mem.activeEndAt && !replacesActive) return { active: null, mem, why: "busy" };
   if (wallNow - cue.sentAt > cue.goInMs + LATE_SLACK_MS) return { active: null, mem, why: "late" };
   const goAt = now + cue.goInMs;
   const endAt = goAt + cue.windowMs;

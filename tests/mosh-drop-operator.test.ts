@@ -246,6 +246,64 @@ describe("R (reset)", () => {
   });
 });
 
+describe("R sau „N-a plecat”, apoi D: drop-ul nou îl înlocuiește pe telefoane pe cel rămas acolo", () => {
+  it("R în mijlocul drop-ului, apoi D → cue-ul nou numește drop-ul oprit (replaces)", async () => {
+    const t = setup();
+    t.op.fire(10_000);
+    await at(3000);
+    expect(t.sends).toHaveLength(2); // cue-ul și retrimiterea lui
+    t.op.reset();
+    t.op.fire(10_000);
+    expect(t.sends).toHaveLength(3);
+    expect(t.sends[2].replaces).toBe(t.sends[0].id);
+    expect(cleanCue(t.sends[2])).toEqual(t.sends[2]);
+    await at(4200); // retrimiterea drop-ului nou îl numește la fel
+    expect(t.sends[3]).toMatchObject({ id: t.sends[2].id, replaces: t.sends[0].id });
+    t.stop();
+  });
+
+  it("R cât încă pleacă cue-ul, apoi D → replaces (cue-ul poate fi ajuns deja la telefoane)", async () => {
+    const t = setup({ latency: 800 });
+    t.op.fire(10_000);
+    await at(100);
+    t.op.reset();
+    t.op.fire(3000);
+    expect(t.sends[1].replaces).toBe(t.sends[0].id);
+    t.stop();
+  });
+
+  it("trimitere eșuată (un timeout poate ajunge totuși la telefoane), apoi D → replaces", async () => {
+    const t = setup({ ok: false });
+    t.op.fire(10_000);
+    await at(200);
+    t.op.fire(10_000);
+    expect(t.sends[1].replaces).toBe(t.sends[0].id);
+    t.stop();
+  });
+
+  it("după rezultatul sălii (fereastra s-a terminat pe telefoane) → fără replaces", async () => {
+    const t = setup();
+    t.op.fire(3000);
+    await at(30_000);
+    t.op.fire(3000);
+    expect(t.sends.at(-1)).not.toHaveProperty("replaces");
+    t.stop();
+  });
+
+  it("pagina reîncărcată în mijlocul drop-ului, apoi R și D → tot replaces", async () => {
+    const a = setup();
+    a.op.fire(10_000);
+    await at(2000);
+    const saved = a.store.v;
+    a.stop();
+    const b = setup({ saved });
+    b.op.reset();
+    b.op.fire(10_000);
+    expect(b.sends[0].replaces).toBe(a.sends[0].id);
+    b.stop();
+  });
+});
+
 describe("reîncărcarea paginii /drop în mijlocul drop-ului", () => {
   it("continuă același drop, cu rezultatele primite înainte, și trimite rezultatul sălii la timp", async () => {
     const a = setup();
