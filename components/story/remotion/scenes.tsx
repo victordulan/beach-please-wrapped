@@ -337,7 +337,7 @@ export function MoshScene({ slide, c, x }: SceneProps) {
             )}
             {score !== null && (
               <Rise delay={HIT + 4} y={30}>
-                <p style={{ ...text(32, 700, B.gray300), letterSpacing: "0.1em" }}>DIN 100 · PEAK</p>
+                <p style={{ ...text(34, 700, B.gray300) }}>din 100</p>
               </Rise>
             )}
           </div>
@@ -762,7 +762,7 @@ export function QuizScene({ slide, c, x }: SceneProps) {
     <Bg css={c.css}>
       <At y={250}>
         <Rise>
-          <p style={{ ...text(34, 800, B.magenta), letterSpacing: "0.1em" }}>ÎNTREBARE RAPIDĂ</p>
+          <p style={{ ...text(38, 700, B.deep) }}>Întrebare rapidă</p>
         </Rise>
       </At>
       <At y={320} w={936}>
