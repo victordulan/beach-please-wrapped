@@ -3,6 +3,8 @@
 //   fără --slides: toate scenele; fișiere: <outDir>/<slide>-f<frame>.png (1080×1920 redus la 540×960)
 //   --sheet: o singură imagine cu toate scenele la cadrele date
 //   --reduced: prefers-reduced-motion: reduce (spec §12)
+//   --q "&night=1&x=%7B...%7D": query în plus, pus ca atare în URL (night, nick, x, demo…)
+//   --tag nume: sufix în numele fișierelor, ca variantele să nu se suprascrie
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -19,10 +21,12 @@ const persona = opt("persona", "");
 const answer = opt("answer", "");
 const sheet = args.includes("--sheet");
 const reduced = args.includes("--reduced");
+const q = opt("q", "");
+const tag = opt("tag", "");
 mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const extra = `${persona ? `&persona=${persona}` : ""}${answer ? `&answer=${answer}` : ""}`;
+const extra = `${persona ? `&persona=${persona}` : ""}${answer ? `&answer=${answer}` : ""}${q}`;
 
 if (sheet) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1, reducedMotion: reduced ? "reduce" : "no-preference" });
@@ -45,7 +49,7 @@ if (sheet) {
       await page.goto(`${base}/qa/story?slide=${s}&frame=${f}${extra}`, { waitUntil: "networkidle" });
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }); // bulina de dev a Next
       await page.waitForTimeout(1200);
-      const file = join(outDir, `${s}-f${f}${reduced ? "-rm" : ""}${answer ? `-a${answer}` : ""}${persona ? `-${persona}` : ""}.png`);
+      const file = join(outDir, `${s}-f${f}${reduced ? "-rm" : ""}${answer ? `-a${answer}` : ""}${persona ? `-${persona}` : ""}${tag ? `-${tag}` : ""}.png`);
       await page.screenshot({ path: file });
       console.log(file);
     }
