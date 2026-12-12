@@ -58,10 +58,12 @@ export default function StagePage() {
   // receivedAt = ceasul laptopului; ceasul telefonului (p.at) poate fi decalat
   const recent = useRef<Map<string, MoshBroadcast & { receivedAt: number }>>(new Map());
   const board = useRef<Map<string, Leader>>(new Map());
+  const hidden = useRef<Set<string>>(new Set()); // ascunși de operator: nu mai apar până la reîncărcare
   const songRef = useRef<NowPlaying | null>(null);
 
   useEffect(() => {
     const off = onScores((p) => {
+      if (hidden.current.has(p.deviceId)) return;
       recent.current.set(p.deviceId, { ...p, receivedAt: Date.now() });
       const prev = board.current.get(p.deviceId);
       if (!prev || p.score > prev.best) {
@@ -110,6 +112,13 @@ export default function StagePage() {
     songRef.current = p;
     setSong(p);
     if (p) publishNowPlaying(p);
+  }
+
+  function hideLeader(id: string) {
+    hidden.current.add(id);
+    board.current.delete(id);
+    recent.current.delete(id);
+    setLeaders([...board.current.values()].sort((a, b) => b.best - a.best).slice(0, 5));
   }
 
   function resetBoard() {
@@ -206,6 +215,19 @@ export default function StagePage() {
               Reset top
             </button>
           </div>
+          {leaders.length > 0 && (
+            <div className="space-y-1 border-t border-zinc-700 pt-2">
+              <p className="text-zinc-400">Scoate din top (nume nepotrivit):</p>
+              {leaders.map((l) => (
+                <div key={l.deviceId} className="flex items-center justify-between">
+                  <span className="truncate">{l.nickname}</span>
+                  <button onClick={() => hideLeader(l.deviceId)} className="rounded bg-red-700 px-2 py-1 font-bold">
+                    ascunde
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </main>

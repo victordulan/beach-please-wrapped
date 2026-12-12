@@ -3,6 +3,7 @@
 // Fără Supabase (variabile lipsă) cade pe BroadcastChannel: merge între taburi din același browser.
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { cleanNickname } from "@/lib/nickname";
 import { supabase } from "@/lib/supabase";
 import type { MoshBroadcast, NowPlaying } from "@/lib/types";
 
@@ -78,7 +79,7 @@ export function onScores(cb: (p: MoshBroadcast) => void): () => void {
     if (!p || typeof p.deviceId !== "string" || typeof p.score !== "number") return;
     cb({
       deviceId: p.deviceId.slice(0, 64),
-      nickname: String(p.nickname ?? "anonim").slice(0, 20),
+      nickname: cleanNickname(String(p.nickname ?? "")),
       score: clamp(Math.round(p.score), 0, 100),
       peakG: clamp(Number(p.peakG) || 0, 0, 30),
       at: Number(p.at) || Date.now(),
