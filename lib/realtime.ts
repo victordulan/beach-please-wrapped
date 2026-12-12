@@ -11,6 +11,7 @@
 // Nimic de aici nu aruncă spre UI.
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { cleanCrewTag } from "@/lib/crewBattle";
 import { cleanNickname } from "@/lib/nickname";
 import {
   type ChannelLike,
@@ -206,6 +207,8 @@ export function onScores(cb: (p: MoshBroadcast) => void): () => void {
       score: clamp(Math.round(p.score), 0, 100),
       peakG: clamp(Number(p.peakG) || 0, 0, 30),
       at: Number(p.at) || Date.now(),
+      // bătălia de crew: doar dacă telefonul a trimis o etichetă; invalidă → null (intră solo)
+      ...(p.crew !== undefined ? { crew: cleanCrewTag(p.crew) } : {}),
     });
   });
 }

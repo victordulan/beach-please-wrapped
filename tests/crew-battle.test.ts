@@ -1,0 +1,87 @@
+// Bătălia de crew pe /stage: energia unui crew = suma celor mai buni 3 scoruri live / 3.
+// Un crew de 1 om nu bate un crew de 3: ca să ajungi la 100 trebuie să vă mișcați toți trei.
+import { describe, expect, it } from "vitest";
+import { cleanCrewTag, crewStandings, headToHead } from "@/lib/crewBattle";
+
+const NOW = 100_000;
+const s = (deviceId: string, score: number, code?: string, ageMs = 0) => ({
+  deviceId,
+  score,
+  receivedAt: NOW - ageMs,
+  crew: code ? { code, name: `Crew ${code}` } : null,
+});
+
+describe("cleanCrewTag", () => {
+  it("cod valid → majuscule, nume curățat", () => {
+    expect(cleanCrewTag({ code: "ab3k7q", name: "  Gașca   de la masa 4 " })).toEqual({ code: "AB3K7Q", name: "Gașca de la masa 4" });
+  });
+  it("lipsă / cod prea scurt / tip greșit → null", () => {
+    expect(cleanCrewTag(null)).toBeNull();
+    expect(cleanCrewTag({ code: "AB", name: "x" })).toBeNull();
+    expect(cleanCrewTag("AB3K7Q")).toBeNull();
+    expect(cleanCrewTag({ code: 42, name: "x" })).toBeNull();
+  });
+  it("nume interzis sau gol → „Crew COD”", () => {
+    expect(cleanCrewTag({ code: "AB3K7Q", name: "pula" })?.name).toBe("Crew AB3K7Q");
+    expect(cleanCrewTag({ code: "AB3K7Q", name: "" })?.name).toBe("Crew AB3K7Q");
+  });
+  it("cod lung → tăiat la 8, fără simboluri", () => {
+    expect(cleanCrewTag({ code: "ab-3k_7q-xyz99", name: "x" })?.code).toBe("AB3K7QXY");
+  });
+});
+
+describe("crewStandings", () => {
+  it("energia = suma celor mai buni 3 / 3 (lipsurile contează 0)", () => {
+    const r = crewStandings([s("a", 90, "SOLO11"), s("b", 80, "TRIO22"), s("c", 70, "TRIO22"), s("d", 60, "TRIO22")], NOW);
+    expect(r.map((x) => [x.code, x.energy, x.live])).toEqual([
+      ["TRIO22", 70, 3],
+      ["SOLO11", 30, 1],
+    ]);
+  });
+
+  it("doar cei mai buni 3 intră în energie; `top` = cel mai mare scor", () => {
+    const r = crewStandings([s("a", 100, "BIG333"), s("b", 50, "BIG333"), s("c", 30, "BIG333"), s("d", 0, "BIG333")], NOW);
+    expect(r[0]).toMatchObject({ energy: 60, live: 4, top: 100 });
+  });
+
+  it("ignoră telefoanele fără crew și pe cele ne-live", () => {
+    const r = crewStandings([s("a", 90), s("b", 99, "OLD444", 4000), s("c", 40, "NEW555")], NOW);
+    expect(r.map((x) => x.code)).toEqual(["NEW555"]);
+  });
+
+  it("egalitate → mai mulți oameni live, apoi codul", () => {
+    const r = crewStandings([s("a", 60, "BBBBBB"), s("b", 30, "AAAAAA"), s("c", 30, "AAAAAA"), s("d", 60, "CCCCCC")], NOW);
+    expect(r.map((x) => x.code)).toEqual(["AAAAAA", "BBBBBB", "CCCCCC"]);
+  });
+
+  it("numele vine din ultimul mesaj al crew-ului", () => {
+    const r = crewStandings([{ ...s("a", 50, "AB3K7Q"), crew: { code: "AB3K7Q", name: "Masa 4" } }], NOW);
+    expect(r[0].name).toBe("Masa 4");
+  });
+
+  it("gol → []", () => {
+    expect(crewStandings([], NOW)).toEqual([]);
+  });
+});
+
+describe("headToHead", () => {
+  it("primii doi + cât din bară ține fiecare", () => {
+    const st = crewStandings([s("a", 90, "AAAAAA"), s("b", 90, "AAAAAA"), s("c", 90, "AAAAAA"), s("d", 30, "BBBBBB")], NOW);
+    const h = headToHead(st);
+    expect(h?.a.code).toBe("AAAAAA");
+    expect(h?.b?.code).toBe("BBBBBB");
+    expect(h?.shareA).toBeCloseTo(90 / 100);
+  });
+  it("un singur crew → b = null, bara toată la el", () => {
+    const h = headToHead(crewStandings([s("a", 40, "AAAAAA")], NOW));
+    expect(h?.b).toBeNull();
+    expect(h?.shareA).toBe(1);
+  });
+  it("amândoi la 0 → 50/50", () => {
+    const h = headToHead(crewStandings([s("a", 0, "AAAAAA"), s("b", 0, "BBBBBB")], NOW));
+    expect(h?.shareA).toBe(0.5);
+  });
+  it("niciun crew → null", () => {
+    expect(headToHead([])).toBeNull();
+  });
+});
