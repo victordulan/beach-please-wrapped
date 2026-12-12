@@ -6,9 +6,15 @@ import { useEffect, useRef, useState } from "react";
 import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { TimeMatch } from "@/components/wrapped/TimeMatch";
 import { ErrorDot, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
+import { demoAI } from "@/lib/demoAI";
+import { inAppBlocksSharing, isIOSDevice } from "@/lib/inApp";
+import { openFilePicker } from "@/lib/picker";
+import { keepScreenOn } from "@/lib/wakeLock";
+import { crewFromSearch } from "@/lib/wrappedParams";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
 import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
@@ -62,6 +68,12 @@ export default function WrappedPage() {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
+  // W1: între „Add” în selectorul iPhone și `change` pot trece 1–2 minute; între timp arătăm ecranul de procesare
+  const [preparing, setPreparing] = useState(false);
+  const closePicker = useRef<(() => void) | null>(null);
+  // C1: venit de pe butonul „Fă-ți Wrapped-ul” din /crew/CODE → după story, înapoi la crew
+  const [crewBack, setCrewBack] = useState<string | null>(null);
+  const router = useRouter();
   // ?debug: timpii reali pe telefon (selecție → „Am ghicit bine?”, apăsare → primul slide), pentru testul cu 100 de poze
   const [timing, setTiming] = useState<{ files: number; processMs?: number; generateMs?: number } | null>(null);
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
@@ -84,25 +96,11 @@ export default function WrappedPage() {
     setStatus("Îți scriem Wrapped-ul…");
     track("wrapped_generated", "demo");
     const local = personaFromStats(st, NO_FACES);
-    // Pitch: demo-ul trebuie să fie rapid. Textul AI al demo-ului (date fictive, anonime) se ține 12h pe telefon;
-    // prima dată îl așteptăm cel mult 4 s, altfel merge persona locală.
-    const key = `bpw.demoAI.${st.topMosh?.score ?? 0}`;
-    let ai: Awaited<ReturnType<typeof fetchWrappedAI>> = null;
-    try {
-      const c = JSON.parse(localStorage.getItem(key) ?? "null") as { at: number; v: typeof ai } | null;
-      if (c && Date.now() - c.at < 12 * 3600_000) ai = c.v;
-    } catch {}
-    if (!ai) {
-      const req = fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES));
-      // se salvează și dacă vine după cele 4 s: următorul demo (repetiția, pitch-ul) pornește direct cu textul AI
-      void req.then((v) => {
-        if (!v) return;
-        try {
-          localStorage.setItem(key, JSON.stringify({ at: Date.now(), v }));
-        } catch {}
-      });
-      ai = await Promise.race([req, new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
-    }
+    // Textul AI al demo-ului (date fictive, anonime): ținut 36 h pe telefon; prima dată îl așteptăm până la 9 s
+    // (un telefon „rece” răspunde în 4–5 s), altfel merge persona locală (lib/demoAI.ts).
+    const ai = await demoAI(`bpw.demoAI.${st.topMosh?.score ?? 0}`, () =>
+      fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
+    );
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
     crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
@@ -118,6 +116,10 @@ export default function WrappedPage() {
 
   useEffect(() => {
     const p = new URLSearchParams(location.search);
+    setCrewBack(crewFromSearch(location.search)); // eslint-disable-line react-hooks/set-state-in-effect
+    // W3: browser din aplicație (IG, TikTok…) fără share de fișiere: spunem ACUM, nu după procesare
+    if (!p.has("demo") && inAppBlocksSharing())
+      setError("Ești în browserul din aplicație: la final nu vei putea salva story-ul. Deschide pagina în Safari sau Chrome (meniul ⋯ → „Deschide în browser”).");
     // ~4 MB: pornim acum, ca să fie gata când omul termină de ales pozele. Demo-ul nu are nevoie de el (QA #17).
     if (!p.has("demo")) preloadFaceDetector();
     // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
@@ -130,7 +132,7 @@ export default function WrappedPage() {
       }, () => undefined);
     }
     // /wrapped?demo → direct demo-ul (pentru pitch)
-    if (p.has("demo")) void showDemo(); // eslint-disable-line react-hooks/set-state-in-effect
+    if (p.has("demo")) void showDemo();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
 
   // preîncărcare: din clipa în care omul a pornit fluxul (poze, lineup sau demo)
@@ -140,7 +142,23 @@ export default function WrappedPage() {
     loadEvents().catch(() => undefined);
   }, [phase]);
 
-  async function onFiles(list: FileList | null) {
+  // W4: ecranul aprins cât procesăm și scriem Wrapped-ul (iOS blochează ecranul după 30 s și oprește JS-ul)
+  const busy = preparing || phase === "processing" || phase === "generating";
+  useEffect(() => (busy ? keepScreenOn() : undefined), [busy]);
+  useEffect(() => () => closePicker.current?.(), []);
+
+  function openPicker() {
+    closePicker.current?.();
+    closePicker.current = openFilePicker({
+      accept: "image/*,video/*",
+      multiple: true,
+      ios: isIOSDevice(),
+      onFiles: (f) => void onFiles(f),
+      onPreparing: setPreparing,
+    });
+  }
+
+  async function onFiles(list: FileList | File[] | null) {
     const files = list ? [...list] : [];
     if (input.current) input.current.value = "";
     if (!files.length) return;
@@ -226,13 +244,14 @@ export default function WrappedPage() {
         nextEdition={META.nextEdition}
         presaleUrl={META.presaleUrl}
         extras={extras}
-        onClose={() => setPhase("pick")}
+        onClose={() => (crewBack ? router.push(`/crew/${crewBack}`) : setPhase("pick"))}
       />
       </>
     );
   }
 
   if (phase === "processing") return <ProcessingScreen progress={progress} />;
+  if (phase === "pick" && preparing) return <ProcessingScreen progress={null} />;
   if (phase === "generating") return <ProcessingScreen progress={{ phase: "done", done: 1, total: 1 }} label={status} />;
 
   if (phase === "confirm" && result) {
@@ -295,7 +314,7 @@ export default function WrappedPage() {
         <PrimaryButton
           onClick={() => {
             haptic();
-            input.current?.click();
+            openPicker();
           }}
         >
           Alege pozele de la festival
