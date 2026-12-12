@@ -1,10 +1,10 @@
 {
-  "_note": "Wrapped demo (date fictive) pentru preview până leagă laptopul 2 programul + statisticile. Numele stau doar în data/ (Art. 9.1).",
+  "_note": "Wrapped demo (date fictive) generat de scripts/gen-demo.mjs din programul real: 14 seturi diferite pe 5 zile. Numele stau doar în data/ (Art. 9.1).",
   "festivalName": "Beach, Please!",
   "nextEdition": "2027",
   "presaleUrl": "https://beach-please.ro",
   "badges": [
-    "Ai rezistat până la Carti"
+    "5 din 5 zile"
   ],
   "stats": {
     "photoCount": 312,
@@ -20,27 +20,347 @@
     ],
     "sets": [
       {
-        "slotId": "d",
+        "slotId": "d1-essence-2220",
+        "artist": "Killa Fonic",
+        "stageId": "essence",
+        "day": 1,
+        "mediaIds": [
+          "demo-d1-essence-2220-1",
+          "demo-d1-essence-2220-2",
+          "demo-d1-essence-2220-3",
+          "demo-d1-essence-2220-4",
+          "demo-d1-essence-2220-5",
+          "demo-d1-essence-2220-6",
+          "demo-d1-essence-2220-7",
+          "demo-d1-essence-2220-8",
+          "demo-d1-essence-2220-9"
+        ],
+        "firstAt": "2026-07-08T22:25:00+03:00",
+        "lastAt": "2026-07-08T23:05:00+03:00",
+        "minutes": 40
+      },
+      {
+        "slotId": "d2-main-1930",
+        "artist": "prettifun",
+        "stageId": "main",
+        "day": 2,
+        "mediaIds": [
+          "demo-d2-main-1930-1",
+          "demo-d2-main-1930-2",
+          "demo-d2-main-1930-3",
+          "demo-d2-main-1930-4",
+          "demo-d2-main-1930-5",
+          "demo-d2-main-1930-6",
+          "demo-d2-main-1930-7",
+          "demo-d2-main-1930-8"
+        ],
+        "firstAt": "2026-07-09T19:39:00+03:00",
+        "lastAt": "2026-07-09T20:24:00+03:00",
+        "minutes": 45
+      },
+      {
+        "slotId": "d2-main-2320",
+        "artist": "Nemzzz",
+        "stageId": "main",
+        "day": 2,
+        "mediaIds": [
+          "demo-d2-main-2320-1",
+          "demo-d2-main-2320-2",
+          "demo-d2-main-2320-3",
+          "demo-d2-main-2320-4",
+          "demo-d2-main-2320-5",
+          "demo-d2-main-2320-6",
+          "demo-d2-main-2320-7",
+          "demo-d2-main-2320-8",
+          "demo-d2-main-2320-9",
+          "demo-d2-main-2320-10",
+          "demo-d2-main-2320-11"
+        ],
+        "firstAt": "2026-07-09T23:23:00+03:00",
+        "lastAt": "2026-07-10T00:10:00+03:00",
+        "minutes": 47
+      },
+      {
+        "slotId": "d3-main-2015",
+        "artist": "Rich Amiri",
+        "stageId": "main",
+        "day": 3,
+        "mediaIds": [
+          "demo-d3-main-2015-1",
+          "demo-d3-main-2015-2",
+          "demo-d3-main-2015-3",
+          "demo-d3-main-2015-4",
+          "demo-d3-main-2015-5",
+          "demo-d3-main-2015-6",
+          "demo-d3-main-2015-7"
+        ],
+        "firstAt": "2026-07-10T20:27:00+03:00",
+        "lastAt": "2026-07-10T21:12:00+03:00",
+        "minutes": 45
+      },
+      {
+        "slotId": "d3-main-2225",
+        "artist": "Puya",
+        "stageId": "main",
+        "day": 3,
+        "mediaIds": [
+          "demo-d3-main-2225-1",
+          "demo-d3-main-2225-2",
+          "demo-d3-main-2225-3",
+          "demo-d3-main-2225-4",
+          "demo-d3-main-2225-5",
+          "demo-d3-main-2225-6",
+          "demo-d3-main-2225-7",
+          "demo-d3-main-2225-8",
+          "demo-d3-main-2225-9",
+          "demo-d3-main-2225-10",
+          "demo-d3-main-2225-11",
+          "demo-d3-main-2225-12"
+        ],
+        "firstAt": "2026-07-10T22:26:00+03:00",
+        "lastAt": "2026-07-10T23:21:00+03:00",
+        "minutes": 55
+      },
+      {
+        "slotId": "d3-main-2335",
+        "artist": "Ski Mask the Slump God",
+        "stageId": "main",
+        "day": 3,
+        "mediaIds": [
+          "demo-d3-main-2335-1",
+          "demo-d3-main-2335-2",
+          "demo-d3-main-2335-3",
+          "demo-d3-main-2335-4",
+          "demo-d3-main-2335-5",
+          "demo-d3-main-2335-6",
+          "demo-d3-main-2335-7",
+          "demo-d3-main-2335-8",
+          "demo-d3-main-2335-9",
+          "demo-d3-main-2335-10",
+          "demo-d3-main-2335-11",
+          "demo-d3-main-2335-12",
+          "demo-d3-main-2335-13",
+          "demo-d3-main-2335-14"
+        ],
+        "firstAt": "2026-07-10T23:44:00+03:00",
+        "lastAt": "2026-07-11T00:30:00+03:00",
+        "minutes": 46
+      },
+      {
+        "slotId": "d3-main-0100",
         "artist": "Yeat",
         "stageId": "main",
         "day": 3,
         "mediaIds": [
-          "a"
+          "demo-d3-main-0100-1",
+          "demo-d3-main-0100-2",
+          "demo-d3-main-0100-3",
+          "demo-d3-main-0100-4",
+          "demo-d3-main-0100-5",
+          "demo-d3-main-0100-6",
+          "demo-d3-main-0100-7",
+          "demo-d3-main-0100-8",
+          "demo-d3-main-0100-9",
+          "demo-d3-main-0100-10",
+          "demo-d3-main-0100-11",
+          "demo-d3-main-0100-12",
+          "demo-d3-main-0100-13",
+          "demo-d3-main-0100-14",
+          "demo-d3-main-0100-15",
+          "demo-d3-main-0100-16",
+          "demo-d3-main-0100-17",
+          "demo-d3-main-0100-18",
+          "demo-d3-main-0100-19",
+          "demo-d3-main-0100-20",
+          "demo-d3-main-0100-21",
+          "demo-d3-main-0100-22",
+          "demo-d3-main-0100-23",
+          "demo-d3-main-0100-24"
         ],
-        "firstAt": "2026-07-11T01:00:00+03:00",
-        "lastAt": "2026-07-11T01:40:00+03:00",
-        "minutes": 40
+        "firstAt": "2026-07-11T01:02:00+03:00",
+        "lastAt": "2026-07-11T02:12:00+03:00",
+        "minutes": 70
+      },
+      {
+        "slotId": "d4-main-2205",
+        "artist": "B.U.G. Mafia",
+        "stageId": "main",
+        "day": 4,
+        "mediaIds": [
+          "demo-d4-main-2205-1",
+          "demo-d4-main-2205-2",
+          "demo-d4-main-2205-3",
+          "demo-d4-main-2205-4",
+          "demo-d4-main-2205-5",
+          "demo-d4-main-2205-6",
+          "demo-d4-main-2205-7",
+          "demo-d4-main-2205-8",
+          "demo-d4-main-2205-9",
+          "demo-d4-main-2205-10",
+          "demo-d4-main-2205-11",
+          "demo-d4-main-2205-12",
+          "demo-d4-main-2205-13"
+        ],
+        "firstAt": "2026-07-11T22:09:00+03:00",
+        "lastAt": "2026-07-11T22:57:00+03:00",
+        "minutes": 48
+      },
+      {
+        "slotId": "d4-main-2325",
+        "artist": "Quavo",
+        "stageId": "main",
+        "day": 4,
+        "mediaIds": [
+          "demo-d4-main-2325-1",
+          "demo-d4-main-2325-2",
+          "demo-d4-main-2325-3",
+          "demo-d4-main-2325-4",
+          "demo-d4-main-2325-5",
+          "demo-d4-main-2325-6",
+          "demo-d4-main-2325-7",
+          "demo-d4-main-2325-8",
+          "demo-d4-main-2325-9",
+          "demo-d4-main-2325-10",
+          "demo-d4-main-2325-11",
+          "demo-d4-main-2325-12",
+          "demo-d4-main-2325-13",
+          "demo-d4-main-2325-14",
+          "demo-d4-main-2325-15"
+        ],
+        "firstAt": "2026-07-11T23:33:00+03:00",
+        "lastAt": "2026-07-12T00:24:00+03:00",
+        "minutes": 51
+      },
+      {
+        "slotId": "d4-main-0120",
+        "artist": "Future",
+        "stageId": "main",
+        "day": 4,
+        "mediaIds": [
+          "demo-d4-main-0120-1",
+          "demo-d4-main-0120-2",
+          "demo-d4-main-0120-3",
+          "demo-d4-main-0120-4",
+          "demo-d4-main-0120-5",
+          "demo-d4-main-0120-6",
+          "demo-d4-main-0120-7",
+          "demo-d4-main-0120-8",
+          "demo-d4-main-0120-9",
+          "demo-d4-main-0120-10",
+          "demo-d4-main-0120-11",
+          "demo-d4-main-0120-12",
+          "demo-d4-main-0120-13",
+          "demo-d4-main-0120-14",
+          "demo-d4-main-0120-15",
+          "demo-d4-main-0120-16",
+          "demo-d4-main-0120-17",
+          "demo-d4-main-0120-18"
+        ],
+        "firstAt": "2026-07-12T01:20:00+03:00",
+        "lastAt": "2026-07-12T02:27:00+03:00",
+        "minutes": 67
+      },
+      {
+        "slotId": "d4-main-0350",
+        "artist": "Sheck Wes",
+        "stageId": "main",
+        "day": 4,
+        "mediaIds": [
+          "demo-d4-main-0350-1",
+          "demo-d4-main-0350-2",
+          "demo-d4-main-0350-3",
+          "demo-d4-main-0350-4",
+          "demo-d4-main-0350-5",
+          "demo-d4-main-0350-6"
+        ],
+        "firstAt": "2026-07-12T03:51:00+03:00",
+        "lastAt": "2026-07-12T04:03:00+03:00",
+        "minutes": 12
+      },
+      {
+        "slotId": "d5-main-2130",
+        "artist": "SoFaygo",
+        "stageId": "main",
+        "day": 5,
+        "mediaIds": [
+          "demo-d5-main-2130-1",
+          "demo-d5-main-2130-2",
+          "demo-d5-main-2130-3",
+          "demo-d5-main-2130-4",
+          "demo-d5-main-2130-5",
+          "demo-d5-main-2130-6",
+          "demo-d5-main-2130-7",
+          "demo-d5-main-2130-8"
+        ],
+        "firstAt": "2026-07-12T21:44:00+03:00",
+        "lastAt": "2026-07-12T22:29:00+03:00",
+        "minutes": 45
+      },
+      {
+        "slotId": "d5-main-2305",
+        "artist": "Tyla",
+        "stageId": "main",
+        "day": 5,
+        "mediaIds": [
+          "demo-d5-main-2305-1",
+          "demo-d5-main-2305-2",
+          "demo-d5-main-2305-3",
+          "demo-d5-main-2305-4",
+          "demo-d5-main-2305-5",
+          "demo-d5-main-2305-6",
+          "demo-d5-main-2305-7",
+          "demo-d5-main-2305-8",
+          "demo-d5-main-2305-9",
+          "demo-d5-main-2305-10",
+          "demo-d5-main-2305-11",
+          "demo-d5-main-2305-12",
+          "demo-d5-main-2305-13",
+          "demo-d5-main-2305-14",
+          "demo-d5-main-2305-15",
+          "demo-d5-main-2305-16"
+        ],
+        "firstAt": "2026-07-12T23:16:00+03:00",
+        "lastAt": "2026-07-13T00:16:00+03:00",
+        "minutes": 60
+      },
+      {
+        "slotId": "d5-main-0105",
+        "artist": "Don Toliver",
+        "stageId": "main",
+        "day": 5,
+        "mediaIds": [
+          "demo-d5-main-0105-1",
+          "demo-d5-main-0105-2",
+          "demo-d5-main-0105-3",
+          "demo-d5-main-0105-4",
+          "demo-d5-main-0105-5",
+          "demo-d5-main-0105-6",
+          "demo-d5-main-0105-7",
+          "demo-d5-main-0105-8",
+          "demo-d5-main-0105-9",
+          "demo-d5-main-0105-10",
+          "demo-d5-main-0105-11",
+          "demo-d5-main-0105-12",
+          "demo-d5-main-0105-13",
+          "demo-d5-main-0105-14",
+          "demo-d5-main-0105-15",
+          "demo-d5-main-0105-16",
+          "demo-d5-main-0105-17"
+        ],
+        "firstAt": "2026-07-13T01:09:00+03:00",
+        "lastAt": "2026-07-13T02:10:00+03:00",
+        "minutes": 61
       }
     ],
     "topArtist": "Yeat",
-    "mainStageMinutes": 160,
+    "mainStageMinutes": 652,
     "latestShot": {
       "at": "2026-07-11T04:12:00+03:00",
       "label": "04:12"
     },
     "earliestShot": {
-      "at": "2026-07-08T18:05:00+03:00",
-      "label": "18:05"
+      "at": "2026-07-10T16:42:00+03:00",
+      "label": "16:42"
     },
     "goldenHourCount": 7,
     "longestDay": {
