@@ -1,9 +1,9 @@
 "use client";
 
-// „Ai brățara? Conectează-o” (Task 9 Step 2). Codul demo BP26-DEMO încarcă date SIMULATE (data/wristband-demo.json).
+// „Ai brățara? Conectează-o” (Task 9 Step 2). Codul demo (DEMO_WRISTBAND_CODE, din data/) încarcă date SIMULATE.
 import { useEffect, useRef, useState } from "react";
 import { ErrorDot, haptic } from "@/components/wrapped/ui";
-import { lookupWristband, type Wristband } from "@/lib/wristband";
+import { DEMO_WRISTBAND_CODE, lookupWristband, type Wristband } from "@/lib/wristband";
 
 export default function WristbandConnect({
   value,
@@ -118,7 +118,7 @@ export default function WristbandConnect({
             className={`flex gap-2 text-[14px] leading-snug ${error ? "text-[#FD7FD2]" : "text-white/48"}`}
           >
             {error && <ErrorDot />}
-            <span>{error ? "Cod negăsit. Verifică codul de pe spatele brățării." : "Pentru demo: BP26-DEMO."}</span>
+            <span>{error ? "Cod negăsit. Verifică codul de pe spatele brățării." : `Pentru demo: ${DEMO_WRISTBAND_CODE}.`}</span>
           </p>
         </form>
       )}
