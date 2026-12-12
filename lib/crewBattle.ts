@@ -24,8 +24,9 @@ export function cleanCrewTag(raw: unknown): CrewTag | null {
   const code = r.code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (code.length < 4) return null;
   const n = cleanNickname(typeof r.name === "string" ? r.name : "", 20);
-  // codul nu apare niciodată pe proiector: pe broadcast e oricum un id de grup, nu codul crew-ului (review)
-  return { code, name: n === "Anonim" ? "Crew fără nume" : n };
+  // codul nu apare niciodată pe proiector: pe broadcast e oricum un id de grup, nu codul crew-ului (review).
+  // Două crew-uri fără nume se deosebesc pe /battle prin primele 3 caractere din id-ul de grup (hash, deja public).
+  return { code, name: n === "Anonim" ? `Crew fără nume · ${code.slice(0, 3).toLowerCase()}` : n };
 }
 
 export function crewStandings(
