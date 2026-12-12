@@ -81,6 +81,14 @@ export const DATA_MAP: DataRow[] = [
     basis: "Transparență: vezi ce a plecat.",
     erase: "Închizi tab-ul sau «Șterge datele mele».",
   },
+  {
+    what: "Rezultatul tău din drop: id aleator, porecla, scorul și reflexul",
+    where:
+      "Supabase Realtime, o singură dată pe drop, spre ecranul operatorului (/drop). Rezultatul sălii (top 3 porecle, cel mai rapid, scorurile fără nume) ajunge apoi pe toate telefoanele din drop. Nu se scrie în nicio bază de date.",
+    retention: "Doar pe ecranele deschise. Laptopul operatorului îl ține în tab (sessionStorage) până apare rezultatul sălii.",
+    basis: "Participi când intri în drop: drop-ul apare pe ecran și măsoară doar cât ține.",
+    erase: "«Renunț» sau ieșirea din pagină înainte de final: nu pleacă nimic. După final nu rămâne nimic de șters.",
+  },
 ];
 
 /** Telefoanele de QA rămân în afara cifrelor de tracțiune. */

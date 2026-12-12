@@ -139,10 +139,19 @@ describe("bpwKeysToClear", () => {
 });
 
 describe("DATA_MAP", () => {
-  it("11 rânduri complete, fără numele festivalului (Art. 9.1)", () => {
-    expect(DATA_MAP).toHaveLength(11);
+  it("12 rânduri complete, fără numele festivalului (Art. 9.1)", () => {
+    expect(DATA_MAP).toHaveLength(12);
     for (const r of DATA_MAP) for (const v of Object.values(r)) expect(typeof v === "string" && v.trim().length > 0).toBe(true);
     expect(JSON.stringify(DATA_MAP)).not.toContain(FESTIVAL_BRAND.name);
+  });
+
+  it("THE DROP (F1): ultimul rând spune cinstit ce pleacă din drop și cine vede porecla", () => {
+    const r = DATA_MAP[DATA_MAP.length - 1];
+    expect(r.what).toContain("drop");
+    expect(r.what).toContain("porecla");
+    expect(r.where).toContain("Supabase Realtime");
+    expect(r.where).toContain("toate telefoanele");
+    expect(r.erase).toContain("Renunț");
   });
 
   it("acoperă Claude, Supabase și cele 7 zile ale crew-ului", () => {
