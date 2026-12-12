@@ -192,8 +192,16 @@ export async function buildStoryFiles(slides: SlideData[], footer = ""): Promise
   return files;
 }
 
-export const canShareFiles = (files: File[]) =>
-  typeof navigator !== "undefined" && !!navigator.share && (!navigator.canShare || navigator.canShare({ files }));
+export const canShareFiles = (files: File[]) => {
+  if (typeof navigator === "undefined" || !navigator.share) return false;
+  try {
+    return !navigator.canShare || navigator.canShare({ files });
+  } catch {
+    return false; // unele browsere aruncă la tipuri de fișier necunoscute
+  }
+};
+
+const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
 /** Se apelează SINCRON din handler-ul de click, fără await înainte (Safari pierde gestul). */
 export function shareFiles(files: File[], text: string): Promise<"shared" | "cancelled" | "unsupported"> {
@@ -201,10 +209,48 @@ export function shareFiles(files: File[], text: string): Promise<"shared" | "can
   return navigator
     .share({ files, text })
     .then(() => "shared" as const)
-    .catch((e: unknown) => (e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "unsupported"));
+    .catch((e: unknown) => (isAbort(e) ? "cancelled" : "unsupported"));
 }
 
-export function saveToPhotos(files: File[]): void {
+/** Pe unde salvează saveToPhotos: foaia nativă de share (telefon) sau descărcare (desktop, browsere din aplicații). */
+export type SaveVia = "sheet" | "download";
+/** sheet = foaia s-a închis cu o acțiune; downloaded = s-a descărcat; cancelled = foaia închisă fără nimic. */
+export type SaveResult = "sheet" | "downloaded" | "cancelled";
+/** Hint-ul de arătat imediat după click, după `via` (foaia acoperă pagina, deci îl vede când o închide). */
+export const SAVE_HINT: Record<SaveVia, string> = {
+  sheet: "Apasă «Salvează imaginea» ca s-o pui în galerie.",
+  download: "Descărcată.",
+};
+
+// Telefon/tabletă: ecranul tactil e intrarea principală. Pe desktop „salvează” = fișier, nu foaia sistemului.
+const touchFirst = () => typeof matchMedia !== "function" || matchMedia("(pointer: coarse)").matches;
+
+/**
+ * Pune imaginile în galeria telefonului. Pe iPhone, <a download> duce în Fișiere (sau deschide poza într-un tab),
+ * nu în Poze; singura cale sigură e foaia nativă de share, care are „Salvează imaginea”. Unde foaia nu poate primi
+ * fișiere (browsere din aplicații, desktop), descarcă.
+ *
+ * Se apelează SINCRON din handler-ul de click, fără await înainte (Safari pierde gestul). Întoarce un Promise
+ * cu rezultatul și, sincron, `via`, ca apelantul să poată arăta hint-ul potrivit (SAVE_HINT). Se poate și ignora.
+ */
+export function saveToPhotos(files: File[]): Promise<SaveResult> & { via: SaveVia } {
+  if (files.length && touchFirst() && canShareFiles(files)) {
+    // doar fișierele, fără text/titlu: cu text, iOS nu mai arată „Salvează imaginea”
+    const done = navigator.share({ files }).then(
+      () => "sheet" as const,
+      (e: unknown) => {
+        if (isAbort(e)) return "cancelled" as const;
+        download(files); // ex. NotAllowedError (gestul s-a pierdut): măcar descărcăm
+        return "downloaded" as const;
+      },
+    );
+    return Object.assign(done, { via: "sheet" as const });
+  }
+  download(files);
+  return Object.assign(Promise.resolve("downloaded" as const), { via: "download" as const });
+}
+
+function download(files: File[]): void {
   for (const f of files) {
     const url = URL.createObjectURL(f);
     const a = document.createElement("a");

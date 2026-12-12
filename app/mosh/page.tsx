@@ -6,14 +6,21 @@ import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, Secondar
 import { HEAT } from "@/lib/brand";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
+import { FESTIVAL_BRAND } from "@/lib/festival";
+import { moshCardSlide } from "@/lib/moshCard";
 import { isRealMotion } from "@/lib/mosh/motion";
 import { saveMoshPeak } from "@/lib/mosh/sessions";
 import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
+import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
 import type { NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
 type ErrorKind = "denied" | "no-sensor" | null;
+type Best = { score: number; peakG: number; song: NowPlaying | null };
+
+const CARD_FOOTER = `Moshpit Meter · ${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}`;
+const NO_CARD = "N-am putut pregăti imaginea. Fă un screenshot.";
 
 const WINDOW_MS = 1000;
 const UI_MS = 100; // 10 Hz pe ecran
@@ -44,6 +51,42 @@ export default function MoshPage() {
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const timers = useRef<number[]>([]);
   const noSensorTimer = useRef<number | null>(null);
+
+  // Cardul de share (PNG 1080×1920) se desenează cât timp e afișat rezultatul, ÎNAINTE de click:
+  // share-ul trebuie să plece sincron din click (Safari pierde gestul după un await). Legat de `best`,
+  // ca la „Încă o dată” cardul vechi să nu mai fie folosit.
+  const [card, setCard] = useState<{ of: Best; files: File[] } | null>(null);
+  const [shareNote, setShareNote] = useState<{ of: Best; text: string } | null>(null);
+  const cardFiles = best && card?.of === best ? card.files : null; // null = încă se desenează
+  useEffect(() => {
+    if (phase !== "done" || !best || best.score <= 0) return;
+    let alive = true;
+    const slide = moshCardSlide(best, { festivalName: FESTIVAL_BRAND.name, nextEdition: FESTIVAL_BRAND.nextEdition });
+    buildStoryFiles([slide], CARD_FOOTER)
+      .then((files) => alive && setCard({ of: best, files }))
+      .catch(() => alive && setCard({ of: best, files: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [phase, best]);
+
+  function onShareScore() {
+    if (!best || !cardFiles) return;
+    const of = best;
+    setShareNote(null); // hint-ul de la încercarea trecută nu mai e valabil
+    if (!cardFiles.length) {
+      setShareNote({ of, text: NO_CARD });
+      return;
+    }
+    // sincron din click, fără await înainte
+    shareFiles(cardFiles, `Mosh-ul meu de la ${FESTIVAL_BRAND.name}: ${of.score}/100`).then((r) => {
+      if (r === "shared") track("story_shared");
+      if (r !== "unsupported") return;
+      const save = saveToPhotos(cardFiles);
+      setShareNote({ of, text: SAVE_HINT[save.via] });
+      void save.then((s) => setShareNote(s === "downloaded" ? { of, text: SAVE_HINT.download } : null));
+    });
+  }
 
   useEffect(() => {
     setNickname(localStorage.getItem("bpw.nickname") ?? ""); // eslint-disable-line react-hooks/set-state-in-effect
@@ -271,6 +314,18 @@ export default function MoshPage() {
             </p>
           )}
           {best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
+          {best.score > 0 && (
+            <>
+              <SecondaryButton onClick={onShareScore} disabled={!cardFiles} aria-busy={!cardFiles} className="mt-4">
+                Distribuie scorul
+              </SecondaryButton>
+              {shareNote?.of === best && (
+                <p role="status" className="mt-3 text-center text-[13px] text-white/65">
+                  {shareNote.text}
+                </p>
+              )}
+            </>
+          )}
         </div>
       )}
 
