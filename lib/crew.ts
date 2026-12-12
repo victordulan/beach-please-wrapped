@@ -220,13 +220,13 @@ export function cleanCrewName(raw: unknown): string | null {
   return n === "Anonim" ? null : n;
 }
 
-/** „Se șterge în 6 zile” / „în mai puțin de o zi”, din expires_at. */
+/** „Dispare în 6 zile” / „în mai puțin de o zi”, din expires_at (nu mai e vizibil; ștergerea vine la curățenie). */
 export function expiryLabel(expiresAt: string | null, now: Date = new Date()): string | null {
   const t = expiresAt ? new Date(expiresAt).getTime() : NaN;
   if (Number.isNaN(t)) return null;
   const left = t - now.getTime();
-  if (left < 86_400_000) return "Se șterge în mai puțin de o zi";
-  return `Se șterge în ${plural(Math.ceil(left / 86_400_000), "zi", "zile")}`;
+  if (left < 86_400_000) return "Dispare în mai puțin de o zi";
+  return `Dispare în ${plural(Math.ceil(left / 86_400_000), "zi", "zile")}`;
 }
 
 // ── Lista locală bpw.crews ──────────────────────────────────────────────────────────────────────────

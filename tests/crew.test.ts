@@ -349,10 +349,10 @@ describe("myCrews (citit de /mosh din localStorage bpw.crews)", () => {
 describe("expiryLabel (crew-urile se șterg după 7 zile)", () => {
   const now = new Date("2026-07-13T10:00:00Z");
   it("zile rămase, rotunjite în sus", () => {
-    expect(expiryLabel("2026-07-20T10:00:00Z", now)).toBe("Se șterge în 7 zile");
-    expect(expiryLabel("2026-07-14T11:00:00Z", now)).toBe("Se șterge în 2 zile");
-    expect(expiryLabel("2026-07-14T09:00:00Z", now)).toBe("Se șterge în mai puțin de o zi");
-    expect(expiryLabel("2026-07-13T09:00:00Z", now)).toBe("Se șterge în mai puțin de o zi");
+    expect(expiryLabel("2026-07-20T10:00:00Z", now)).toBe("Dispare în 7 zile");
+    expect(expiryLabel("2026-07-14T11:00:00Z", now)).toBe("Dispare în 2 zile");
+    expect(expiryLabel("2026-07-14T09:00:00Z", now)).toBe("Dispare în mai puțin de o zi");
+    expect(expiryLabel("2026-07-13T09:00:00Z", now)).toBe("Dispare în mai puțin de o zi");
   });
   it("fără dată sau dată stricată → null", () => {
     expect(expiryLabel(null, now)).toBeNull();
