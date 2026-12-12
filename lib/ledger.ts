@@ -366,3 +366,18 @@ export function ledgerBroadcast(topic: string, payload: unknown, live: boolean):
     /* nimic */
   }
 }
+
+/** Demo-ul cu textul AI din memoria telefonului (bpw.demoAI.*): acum nu pleacă nimic, dar arătăm ce a plecat prima dată. */
+export function ledgerFromCache(stats: unknown): void {
+  try {
+    record({
+      dest: "local",
+      kind: "ai_text",
+      label: "Textele demo, din memoria telefonului",
+      payload: { mode: "text", stats },
+      note: "Acum n-a plecat nimic. Prima dată au plecat exact câmpurile astea.",
+    });
+  } catch {
+    /* nimic */
+  }
+}

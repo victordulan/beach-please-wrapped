@@ -300,3 +300,17 @@ describe("ajutoarele pentru cei 4 expeditori nu aruncă nici cu argumente strica
     expect(rows[0].fields.ref).toBe(L.ID_MASK);
   });
 });
+
+describe("ledgerFromCache (demo cu textul AI din memoria telefonului)", () => {
+  it("rând «Nimic trimis», cu cele 9 câmpuri și nota cinstită; nu se numără la trimiteri", async () => {
+    const L = await load();
+    const { toAnalyzeStats } = await import("@/lib/ai/client");
+    const { DEMO } = await import("@/lib/demo");
+    L.ledgerFromCache(toAnalyzeStats(DEMO.stats, "night_shift", { selfieShare: 0, groupShare: 0, facesAvailable: false }));
+    const [row] = L.readLedger();
+    expect(row).toMatchObject({ dest: "local", kind: "ai_text", photos: 0, note: "Acum n-a plecat nimic. Prima dată au plecat exact câmpurile astea." });
+    expect(L.fieldCount(row)).toBe(9);
+    expect(L.ledgerSummary([row]).sends).toBe(0);
+    expect(() => L.ledgerFromCache(undefined)).not.toThrow();
+  });
+});
