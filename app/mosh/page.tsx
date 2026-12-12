@@ -7,9 +7,9 @@ import { HEAT } from "@/lib/brand";
 import { linearMagnitude, peakG, smooth, windowScore } from "@/lib/mosh/score";
 import { deviceId, track } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
-import { moshCardSlide } from "@/lib/moshCard";
+import { type MoshBest, moshCardSlide } from "@/lib/moshCard";
 import { isRealMotion } from "@/lib/mosh/motion";
-import { saveMoshPeak } from "@/lib/mosh/sessions";
+import { bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
 import { SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles } from "@/lib/share";
@@ -17,7 +17,9 @@ import type { NowPlaying, Vec3 } from "@/lib/types";
 
 type Phase = "intro" | "pit" | "done";
 type ErrorKind = "denied" | "no-sensor" | null;
-type Best = { score: number; peakG: number; song: NowPlaying | null };
+type Best = MoshBest; // recordul afișat sub „Cel mai mare mosh al tău” și pe cardul de share
+/** Rezultatul sesiunii abia încheiate (QA: după o sesiune de 0, titlul „Cel mai mare” nu mai arată 0). */
+type SessionResult = { score: number; newRecord: boolean };
 
 const CARD_FOOTER = `Moshpit Meter · ${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}`;
 const NO_CARD = "N-am putut pregăti imaginea. Fă un screenshot.";
@@ -34,7 +36,8 @@ export default function MoshPage() {
   const [nickname, setNickname] = useState("");
   const [score, setScore] = useState(0);
   const [g, setG] = useState(0);
-  const [best, setBest] = useState<{ score: number; peakG: number; song: NowPlaying | null } | null>(null);
+  const [best, setBest] = useState<Best | null>(null);
+  const [result, setResult] = useState<SessionResult | null>(null);
   const [song, setSong] = useState<NowPlaying | null>(null);
   const [error, setError] = useState<ErrorKind>(null);
   const [link, setLink] = useState<LinkStatus>("connecting"); // legătura cu ecranul mare (pastila din pit)
@@ -224,6 +227,7 @@ export default function MoshPage() {
   function leavePit() {
     stopAll();
     const b = bestRef.current;
+    const before = bestMoshPeak();
     if (b && b.score > 0) {
       track("mosh_peak");
       saveMoshPeak({
@@ -234,7 +238,15 @@ export default function MoshPage() {
         source: "live",
       });
     }
-    setBest(b ? { score: b.score, peakG: b.peakG, song: b.song } : null);
+    // Sub „Cel mai mare mosh al tău” stă recordul (de pe telefonul ăsta), nu sesiunea: o sesiune de 0 după un 95
+    // nu mai arată 0. Cardul de share folosește tot recordul.
+    const mine: Best | null = b ? { score: b.score, peakG: b.peakG, song: b.song ? { artist: b.song.artist, title: b.song.title } : null } : null;
+    const record: Best | null =
+      before && before.score > (mine?.score ?? 0)
+        ? { score: before.score, peakG: before.peakG, song: before.song ? { artist: before.song.artist, title: before.song.title } : null }
+        : mine;
+    setBest(record);
+    setResult({ score: mine?.score ?? 0, newRecord: !!mine && mine.score > 0 && mine.score > (before?.score ?? 0) });
     bestRef.current = null;
     shown.current = 0;
     samples.current = [];
@@ -309,23 +321,45 @@ export default function MoshPage() {
         </Title>
       </div>
 
-      {phase === "done" && best && (
+      {phase === "done" && result && (
         <div className="rise depth rounded-[20px] bg-[#0B1B45] p-5">
-          <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
-          <p
-            className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
-            style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
-          >
-            {best.score}
-          </p>
-          <p className="mt-2 text-[15px] text-white/65 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
-          {best.song && (
-            <p className="mt-3 text-[15px] text-white/65">
-              la ♪ <b className="font-semibold text-white">{best.song.title}</b> · {best.song.artist}
-            </p>
+          {best && best.score > 0 ? (
+            <>
+              <Eyebrow>Cel mai mare mosh al tău</Eyebrow>
+              <p
+                className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
+                style={{ ...displayNum, color: HEAT[Math.min(HEAT.length - 1, Math.floor((best.score / 100) * HEAT.length))] }}
+              >
+                {best.score}
+              </p>
+              <p className="mt-2 text-[15px] text-white/65 tabular-nums">vârf {best.peakG.toFixed(1).replace(".", ",")} g</p>
+              {best.song && (
+                <p className="mt-3 text-[15px] text-white/65">
+                  la ♪ <b className="font-semibold text-white">{best.song.title}</b> · {best.song.artist}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <Eyebrow>Sesiunea asta</Eyebrow>
+              <p
+                className="mt-2 text-[88px] leading-[0.86] font-black tracking-[-0.02em] tabular-nums"
+                style={{ ...displayNum, color: HEAT[0] }}
+              >
+                {result.score}
+              </p>
+            </>
           )}
-          {best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
-          {best.score > 0 && (
+          {best && best.score > 0 && (
+            <div className="mt-4 space-y-1 border-t border-white/[0.09] pt-3 text-[13px] leading-snug text-white/65 tabular-nums">
+              <p>
+                <b className="font-semibold text-white">Sesiunea asta: {result.score}</b>
+                {result.newRecord && " · record nou"}
+              </p>
+            </div>
+          )}
+          {best && best.score > 0 && <p className="mt-3 text-[13px] text-white/48">Intră automat în Wrapped-ul tău.</p>}
+          {best && best.score > 0 && (
             <>
               <SecondaryButton onClick={onShareScore} disabled={!cardFiles} aria-busy={!cardFiles} className="mt-4">
                 Distribuie scorul
