@@ -157,6 +157,19 @@ describe("detectEvent / shouldSpeak", () => {
     expect(r.event).toBe("record");
   });
 
+  it("record: după reset-ul operatorului (recordul scade), noul record se anunță din nou", () => {
+    let r = step(INITIAL_CLOCK, { record: 95 }, 0);
+    r = step(r.clock, { record: 95 }, 2000);
+    expect(r.event).toBe("record");
+    let c = markSpoke(r.clock, "record", { ...IN, record: 95 }, 2000);
+    r = step(c, { record: 0 }, 60_000); // O → reset pe /stage
+    expect(r.event).toBeNull();
+    c = r.clock;
+    r = step(c, { record: 62 }, 70_000);
+    r = step(r.clock, { record: 62 }, 72_000);
+    expect(r.event).toBe("record");
+  });
+
   it("record sub 40 → niciodată", () => {
     let c = INITIAL_CLOCK;
     for (let t = 0; t < 10_000; t += 1000) {

@@ -99,7 +99,12 @@ export function detectEvent(c: MCClock, i: MCInput, now: number): { clock: MCClo
     fired.add("hype");
   }
 
-  if (i.record > c.recordSeen) {
+  // recordul doar crește; dacă scade, operatorul a dat reset (O pe /stage): o luăm de la capăt
+  if (i.record < c.recordSeen) {
+    next.recordSeen = i.record;
+    next.recordAt = now;
+    next.lastAnnouncedRecord = 0;
+  } else if (i.record > c.recordSeen) {
     next.recordSeen = i.record;
     next.recordAt = now;
   }
