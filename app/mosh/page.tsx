@@ -401,8 +401,12 @@ export default function MoshPage() {
           style={{ WebkitTouchCallout: "none", WebkitTapHighlightColor: "transparent" }}
           onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture?.(e.pointerId);
             holdStart(e.pointerId, e.clientX, e.clientY);
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId); // touch e capturat oricum; aici doar pentru mouse
+            } catch {
+              /* pointer deja inactiv: apăsarea merge și fără captură */
+            }
           }}
           onPointerMove={(e) => holdMove(e.pointerId, e.clientX, e.clientY)}
           onPointerUp={(e) => holdCancel(e.pointerId)}
