@@ -135,3 +135,4 @@ Lucrează două sesiuni Claude în paralel, pe același repo GitHub, pe `main`. 
   - Un telefon acceptă cel mult 6 drop-uri noi în 2 minute. Dacă repetați des și drop-ul nu mai apare, reîncărcați `/mosh`.
   - **Verificat pe producție, la `078f34b`:** D pe `/drop?qa` → bannerul „Drop-ul nopții · test … INTRĂ ÎN DROP / Nu acum” apare pe un tab `/mosh?qa` aflat în fundal; „Nu acum” îl închide, iar R readuce `/drop` la început.
   - **Stare pe `078f34b`:** tsc și build verzi. Vitest: 1327 trec (1 sărit), **0 pică**: slide-theme e reparat.
+- **19:57 L1:** `supabase/song_heat.sql` e rulat de Victor („Success”). `/label?qa` pe producție arată „live · actualizat la …” și „Nicio piesă măsurată încă”, nu mai arată „nu e pornit”. Înainte de demo: `truncate public.song_heat;`.
