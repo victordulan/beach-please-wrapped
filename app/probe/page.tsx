@@ -173,6 +173,22 @@ export default function ProbePage() {
             : "-";
           res.push(`${side}px: ${d.length} fețe (cea mai mare ${biggest}) ${Math.round(performance.now() - t)} ms`);
         }
+        // 2×2 bucăți cu suprapunere 20%, fiecare la 512px: fețele mici devin „apropiate"
+        {
+          const t = performance.now();
+          const tw = bmp.width * 0.6;
+          const th = bmp.height * 0.6;
+          let total = 0;
+          for (const [ox, oy] of [[0, 0], [0.4, 0], [0, 0.4], [0.4, 0.4]]) {
+            const scale = Math.min(1, 512 / Math.max(tw, th));
+            const c = document.createElement("canvas");
+            c.width = Math.round(tw * scale);
+            c.height = Math.round(th * scale);
+            c.getContext("2d")!.drawImage(bmp, ox * bmp.width, oy * bmp.height, tw, th, 0, 0, c.width, c.height);
+            total += detector.detect(c).detections.length;
+          }
+          res.push(`bucăți: ${total} fețe (cu dubluri) ${Math.round(performance.now() - t)} ms`);
+        }
         bmp.close();
         lines.push(`${file.name} · ${res.join(" · ")}`);
         setFaces(lines.join("\n"));
