@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
+import CrewBattle from "@/components/CrewBattle";
 import Qr from "@/components/Qr";
 import { CROWD_LIVE_MS, CROWD_ONLINE_MS, crowdStats, hypeStep, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, showcaseOn, showcaseStep, toggleShowcase, type HypeState, type ShowcaseState } from "@/lib/crowd";
 import { eventCounts } from "@/lib/events";
@@ -70,6 +71,8 @@ export default function StagePage() {
   const [qrFull, setQrFull] = useState(false);
   // issue #20: vitrina = QR mare + topul, când nu e niciun telefon de 20 s (V = manual)
   const [vitrina, setVitrina] = useState(false);
+  // #22: B = bătălia de crew pe tot ecranul (CrewBattle se abonează singur la scoruri)
+  const [battle, setBattle] = useState(false);
   const showcase = useRef<ShowcaseState>(INITIAL_SHOWCASE);
   const [sala, setSala] = useState(false);
   const [crowd, setCrowd] = useState({ live: 0, avg: 0, max: 0 });
@@ -140,10 +143,11 @@ export default function StagePage() {
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "o" || k === "q" || k === "s" || k === "v") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
+      if (k === "o" || k === "q" || k === "s" || k === "v" || k === "b") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
       if (k === "o") setOperator((v) => !v);
       if (k === "q") setQrFull((v) => !v);
       if (k === "s") setSala((v) => !v);
+      if (k === "b") setBattle((v) => !v);
       if (k === "v") {
         showcase.current = toggleShowcase(showcase.current, Date.now());
         setVitrina(showcaseOn(showcase.current));
@@ -301,8 +305,17 @@ export default function StagePage() {
         @keyframes stageHypeText { 0% { transform: scale(1.6); } 30% { transform: scale(1); } 100% { transform: scale(1.04); } }
       `}</style>
 
+      {battle && (
+        <div
+          className="absolute inset-0 z-[38]"
+          style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.28) 0%, rgba(238,67,223,0) 45%), #001030" }}
+        >
+          <CrewBattle />
+        </div>
+      )}
+
       {/* V / 20 s fără telefoane: vitrina, magnet pentru cine trece pe lângă masă (issue #20) */}
-      {vitrina && !qrFull && (
+      {vitrina && !qrFull && !battle && (
         <div className="absolute inset-0 z-[35] flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]" style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.45) 0%, rgba(238,67,223,0) 45%), #001030" }}>
           <div className="stage-qr-pulse shrink-0 rounded-[3vh] bg-white p-[2vh]">
             <Qr path="/mosh" size={1000} className="block h-[min(66vh,46vw)] w-[min(66vh,46vw)] rounded-none" />
@@ -351,7 +364,7 @@ export default function StagePage() {
 
       {operator && (
         <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
-          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala · V = vitrina</p>
+          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala · V = vitrina · B = bătălia de crew</p>
           <select
             value={setId}
             onChange={(e) => setSetId(e.target.value)}
