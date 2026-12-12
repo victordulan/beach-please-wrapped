@@ -2,6 +2,7 @@
 
 import { linearTiming, springTiming, type TransitionPresentation, type TransitionTiming, TransitionSeries } from "@remotion/transitions";
 import { clockWipe } from "@remotion/transitions/clock-wipe";
+import { fade } from "@remotion/transitions/fade";
 import { flip } from "@remotion/transitions/flip";
 import { iris } from "@remotion/transitions/iris";
 import { pushCut } from "@remotion/transitions/push-cut";
@@ -26,6 +27,7 @@ import {
   type StoryExtras,
   WristbandScene,
 } from "./scenes";
+import { useReducedMotion } from "./primitives";
 
 export const FPS = 30;
 export const STORY_W = 1080;
@@ -62,6 +64,7 @@ const ENTER: Record<string, Enter> = {
   summary: { presentation: p(slide({ direction: "from-bottom" })), timing: soft },
   outro: { presentation: p(clockWipe({ width: STORY_W, height: STORY_H })), timing: linearTiming({ durationInFrames: 20 }) }, // trece timpul → anul viitor
 };
+const FADE = p(fade());
 const enterOf = (key: string, k: number) => (k === 0 ? null : (ENTER[key] ?? ENTER.sets));
 const overlap = (e: Enter | null) => (e ? e.timing.getDurationInFrames({ fps: FPS }) : 0);
 
@@ -84,6 +87,8 @@ export function timeline(slides: SlideData[]) {
 export type WrappedProps = { slides: SlideData[]; extras: StoryExtras };
 
 export function WrappedComposition({ slides, extras }: WrappedProps) {
+  // reduce-motion: aceleași durate (timeline-ul nu se schimbă), dar fade în loc de wipe/flip/iris
+  const still = useReducedMotion();
   return (
     <AbsoluteFill style={{ background: "#001030" }}>
       <TransitionSeries>
@@ -92,7 +97,7 @@ export function WrappedComposition({ slides, extras }: WrappedProps) {
           const enter = enterOf(s.key, k);
           return (
             <Fragment key={s.key + k}>
-              {enter && <TransitionSeries.Transition presentation={enter.presentation} timing={enter.timing} />}
+              {enter && <TransitionSeries.Transition presentation={still ? FADE : enter.presentation} timing={enter.timing} />}
               <TransitionSeries.Sequence name={s.key} durationInFrames={frames}>
                 <C slide={s} c={slideTheme(s.key)} x={extras} duration={frames} />
               </TransitionSeries.Sequence>
