@@ -156,15 +156,29 @@ const src = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url),
 const DEVICE_NOT_TO_CLAUDE = "La Claude nu ajunge id-ul aleator al telefonului";
 
 describe("DATA_MAP / dataMap", () => {
-  it("15 rânduri complete în ambele stări, `what` unic (cheia din /privacy), fără numele festivalului (Art. 9.1)", () => {
+  it("18 rânduri complete în ambele stări, `what` unic (cheia din /privacy), fără numele festivalului (Art. 9.1)", () => {
     for (const on of [false, true]) {
       const rows = dataMap(on);
-      expect(rows).toHaveLength(15);
+      expect(rows).toHaveLength(18);
       for (const r of rows) for (const v of Object.values(r)) expect(typeof v === "string" && v.trim().length > 0).toBe(true);
       expect(new Set(rows.map((r) => r.what)).size).toBe(rows.length);
       expect(JSON.stringify(rows)).not.toContain(FESTIVAL_BRAND.name);
     }
     expect(DATA_MAP).toEqual(dataMap(AI_IMAGES_ENABLED));
+  });
+
+  it("THE DROP (F1): rândul drop-ului spune cinstit ce pleacă, cine vede porecla și că telefonul poate intra singur", () => {
+    // căutat după conținut, nu după poziție: alte ramuri adaugă rânduri tot la final
+    for (const on of [false, true]) {
+      const r = find(dataMap(on), /^Rezultatul tău din drop/);
+      expect(r.what).toContain("porecla");
+      expect(r.where).toContain("Supabase Realtime");
+      expect(r.where).toContain("proiector");
+      expect(r.where).toContain("toate telefoanele");
+      expect(r.basis).toContain("intri singur");
+      expect(r.erase).toContain("Renunț");
+      expect(r.erase).toContain("înainte de zero");
+    }
   });
 
   it("acoperă Claude, Supabase și cele 7 zile ale crew-ului", () => {
