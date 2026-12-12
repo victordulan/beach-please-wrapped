@@ -50,14 +50,17 @@ export default function ConfirmScreen({
         ← Alege alte poze
       </button>
 
-      {inWindowCount === 0 ? (
+      {totalCount === 0 ? (
+        <div className="space-y-2">
+          <h1 className="text-4xl font-black leading-tight">La ce concerte ai fost?</h1>
+          <p className="text-zinc-300">Alege din lineup și îți facem Wrapped-ul din ele.</p>
+        </div>
+      ) : inWindowCount === 0 ? (
         <div className="space-y-2">
           <h1 className="text-4xl font-black leading-tight">N-am găsit poze din {windowLabel}.</h1>
           <p className="text-zinc-300">
-            {totalCount
-              ? `Am citit ${totalCount} fișiere, dar niciunul nu e de la festival.`
-              : "N-ai ales nicio poză."}{" "}
-            Nicio grijă: alege din lineup la ce concerte ai fost și îți facem Wrapped-ul din ele.
+            Am citit {totalCount} {totalCount === 1 ? "fișier" : "fișiere"}, dar niciunul nu e de la festival. Nicio grijă:
+            alege din lineup la ce concerte ai fost și îți facem Wrapped-ul din ele.
           </p>
         </div>
       ) : (

@@ -23,24 +23,19 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
   const days = s.daysPresent.length;
   const out: SlideData[] = [];
 
-  out.push({
-    key: "intro",
-    title: "Wrapped-ul tău",
-    big:
-      s.inWindowCount === 0 && s.sets.length
-        ? `${plural(s.sets.length, "set", "seturi")}.`
-        : days
-          ? `${plural(days, "zi", "zile")}. ${plural(s.inWindowCount, "poză", "poze")}.`
-          : `${plural(s.inWindowCount, "poză", "poze")}.`,
-    sub:
-      cap?.intro ??
-      (s.latestShot
-        ? `Ultima: ${s.latestShot.label}.`
-        : s.inWindowCount === 0 && s.sets.length
-          ? "Din lineup-ul ales de tine."
-          : "Hai să vedem ce-ai trăit."),
-    ...aiMark(cap?.intro),
-  });
+  // Fără poze de la festival (Wrapped doar din lineup): sărim intro-ul cu „N zile. N poze.”;
+  // slide-ul cu seturile deschide story-ul.
+  if (s.inWindowCount > 0 || !s.sets.length) {
+    out.push({
+      key: "intro",
+      title: "Wrapped-ul tău",
+      big: days
+        ? `${plural(days, "zi", "zile")}. ${plural(s.inWindowCount, "poză", "poze")}.`
+        : `${plural(s.inWindowCount, "poză", "poze")}.`,
+      sub: cap?.intro ?? (s.latestShot ? `Ultima: ${s.latestShot.label}.` : "Hai să vedem ce-ai trăit."),
+      ...aiMark(cap?.intro),
+    });
+  }
 
   if (s.sets.length) {
     out.push({

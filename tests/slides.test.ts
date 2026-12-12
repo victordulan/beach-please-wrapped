@@ -63,10 +63,11 @@ describe("buildSlides", () => {
     const none = buildSlides(empty, "night_shift", null, opts);
     expect(none.some((s) => s.aiNote)).toBe(false);
   });
-  it("Wrapped doar din lineup (0 poze) → intro cu seturi, nu „0 poze”", () => {
+  it("Wrapped doar din lineup (0 poze) → fără intro cu „0 poze”, începe direct cu seturile", () => {
     const set = { slotId: "A", artist: "X", stageId: "main", day: 2, mediaIds: [], firstAt: new Date(0), lastAt: new Date(0), minutes: 60 };
-    const intro = buildSlides({ ...empty, sets: [set, { ...set, slotId: "B" }] }, "front_row_warrior", null, opts)[0];
-    expect(intro.big).toBe("2 seturi.");
-    expect(intro.big).not.toContain("poze");
+    const slides = buildSlides({ ...empty, sets: [set, { ...set, slotId: "B" }] }, "front_row_warrior", null, opts);
+    expect(slides[0].key).toBe("sets");
+    expect(slides.some((x) => x.key === "intro")).toBe(false);
+    expect(slides.map((x) => x.big).join(" ")).not.toContain("0 poze");
   });
 });
