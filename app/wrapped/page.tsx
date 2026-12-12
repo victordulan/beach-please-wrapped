@@ -1,16 +1,16 @@
 "use client";
 
 // Fluxul Wrapped: selecție → procesare pe telefon → „Am ghicit bine?” → generare (AI cu fallback) → story.
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import ConfirmScreen, { type ConfirmDraft, EMPTY_DRAFT } from "@/components/wrapped/ConfirmScreen";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
-import StoryScreen from "@/components/wrapped/StoryScreen";
 import { displayFont, ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton } from "@/components/wrapped/ui";
 import { AI_IMAGES_ENABLED, fetchWrappedAI, toAnalyzeStats } from "@/lib/ai/client";
 import { personaFromStats } from "@/lib/ai/personas";
 import { DEMO } from "@/lib/demo";
-import { crewAfterWrapped } from "@/lib/crewApi";
-import { deviceId, track } from "@/lib/events";
+import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
+import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
 import { preloadFaceDetector } from "@/lib/media/signals";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
@@ -23,6 +23,20 @@ import { DEMO_WRISTBAND_CODE, lookupWristband } from "@/lib/wristband";
 import { realDeps } from "@/lib/wrapped/deps";
 import { applyEdits, type PipelineResult, type Progress, runPipeline } from "@/lib/wrapped/flow";
 import { generateStory, META } from "@/lib/wrapped/story";
+
+// Încărcare la cerere (rețea aglomerată la festival): story-ul (Remotion, ~160 KB gz) și lib/events (supabase-js,
+// ~60 KB gz) nu intră în prima încărcare. Le cerem când omul pornește fluxul (efectul pe `phase`), deci sunt gata
+// până la final; dacă nu, `loading` arată tot ecranul de generare. O reîncercare la eșec de rețea.
+const loadStoryScreen = () =>
+  import("@/components/wrapped/StoryScreen").catch(() => import("@/components/wrapped/StoryScreen"));
+const StoryScreen = dynamic(loadStoryScreen, {
+  loading: () => <ProcessingScreen progress={{ phase: "done", done: 1, total: 1 }} label="Îți scriem Wrapped-ul…" />,
+});
+const loadEvents = () => import("@/lib/events");
+const track = (type: EventType, ref?: string) => void loadEvents().then((e) => e.track(type, ref), () => undefined);
+// Crew (lib/crewApi trage tot supabase-js): la cerere. Salvează payload-ul local și intră în fundal în crew-uri.
+const crewAfterWrapped = (...a: Parameters<typeof CrewAfterWrapped>) =>
+  void import("@/lib/crewApi").then((c) => c.crewAfterWrapped(...a), () => undefined);
 
 type Phase = "pick" | "processing" | "confirm" | "generating" | "story";
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
@@ -51,6 +65,16 @@ export default function WrappedPage() {
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   async function showDemo() {
+    try {
+      await buildDemo();
+    } catch {
+      // ex. un vârf de mosh stricat în localStorage: înapoi la alegere, cu mesaj, nu ecran blocat
+      setError("Demo-ul nu a pornit. Mai încearcă o dată.");
+      setPhase("pick");
+    }
+  }
+
+  async function buildDemo() {
     // Date fictive (data/demo-wrapped.json). Dacă telefonul are un vârf real din Mosh Mode, îl punem în demo.
     const live = loadMoshPeaks().sort((a, b) => b.score - a.score)[0];
     const st = { ...DEMO.stats, topMosh: live ?? DEMO.stats.topMosh };
@@ -58,12 +82,27 @@ export default function WrappedPage() {
     setStatus("Îți scriem Wrapped-ul…");
     track("wrapped_generated", "demo");
     const local = personaFromStats(st, NO_FACES);
-    const ai = await Promise.race([
-      fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
-      new Promise<null>((r) => setTimeout(() => r(null), 9000)),
-    ]);
+    // Pitch: demo-ul trebuie să fie rapid. Textul AI al demo-ului (date fictive, anonime) se ține 12h pe telefon;
+    // prima dată îl așteptăm cel mult 4 s, altfel merge persona locală.
+    const key = `bpw.demoAI.${st.topMosh?.score ?? 0}`;
+    let ai: Awaited<ReturnType<typeof fetchWrappedAI>> = null;
+    try {
+      const c = JSON.parse(localStorage.getItem(key) ?? "null") as { at: number; v: typeof ai } | null;
+      if (c && Date.now() - c.at < 12 * 3600_000) ai = c.v;
+    } catch {}
+    if (!ai) {
+      const req = fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES));
+      // se salvează și dacă vine după cele 4 s: următorul demo (repetiția, pitch-ul) pornește direct cu textul AI
+      void req.then((v) => {
+        if (!v) return;
+        try {
+          localStorage.setItem(key, JSON.stringify({ at: Date.now(), v }));
+        } catch {}
+      });
+      ai = await Promise.race([req, new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
+    }
     setExtras(buildStoryExtras(st, ai?.persona ?? local, DEMO.festivalName));
-    crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload local + intrare în fundal
+    crewAfterWrapped(st, ai?.persona ?? local, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
       buildSlides(st, ai?.persona ?? local, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
         festivalName: DEMO.festivalName,
@@ -81,13 +120,23 @@ export default function WrappedPage() {
     if (!p.has("demo")) preloadFaceDetector();
     // Cine vine dintr-o invitație: numărăm click-ul o singură dată per sesiune.
     const ref = p.get("ref");
-    if (ref && ref !== deviceId() && !sessionStorage.getItem("bpw.invited")) {
-      sessionStorage.setItem("bpw.invited", "1");
-      track("invite_click", ref);
+    if (ref && !sessionStorage.getItem("bpw.invited")) {
+      void loadEvents().then(({ deviceId }) => {
+        if (ref === deviceId() || sessionStorage.getItem("bpw.invited")) return;
+        sessionStorage.setItem("bpw.invited", "1");
+        track("invite_click", ref);
+      }, () => undefined);
     }
     // /wrapped?demo → direct demo-ul (pentru pitch)
     if (p.has("demo")) void showDemo(); // eslint-disable-line react-hooks/set-state-in-effect
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- o singură dată, la deschidere
+
+  // preîncărcare: din clipa în care omul a pornit fluxul (poze, lineup sau demo)
+  useEffect(() => {
+    if (phase === "pick") return;
+    loadStoryScreen().catch(() => undefined);
+    loadEvents().catch(() => undefined);
+  }, [phase]);
 
   async function onFiles(list: FileList | null) {
     const files = list ? [...list] : [];

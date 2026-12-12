@@ -50,7 +50,7 @@ async function imagesForAI(candidates: CapturedMedia[], onStatus?: (s: string) =
   return { ids, b64 };
 }
 
-/** Badge-ul stă pe slide-ul „cea mai lungă zi”: îl dăm doar din pozele acelei zile (QA: Carti era din altă zi). */
+/** Badge-ul stă pe slide-ul „cea mai lungă zi”: îl dăm doar din pozele acelei zile (QA: badge-ul venea din altă zi). */
 function nightMedia(stats: { longestDay: { firstAt?: Date; lastAt?: Date } | null }, media: StoryInput["inWindowMedia"]) {
   const d = stats.longestDay;
   if (!d?.firstAt || !d.lastAt) return media;

@@ -139,3 +139,115 @@ describe("QA: fapte înaintea textului AI", () => {
     expect(s?.sub ?? "").not.toContain("pozat");
   });
 });
+
+describe("quiz pe slide-ul seturilor (Wrapped la nivel Spotify, #22)", () => {
+  const set = (artist: string, minutes: number, k: number) => ({
+    slotId: `s${k}`,
+    artist,
+    stageId: "main",
+    day: 1,
+    mediaIds: ["m"],
+    firstAt: new Date(2026, 6, 9, 20 + k),
+    lastAt: new Date(2026, 6, 9, 20 + k, minutes),
+    minutes,
+  });
+  const quizOf = (sets: ReturnType<typeof set>[]) =>
+    buildSlides({ ...empty, sets, photoCount: 5 }, "front_row_warrior", null, opts).find((s) => s.key === "sets")?.quiz;
+
+  it("3 variante din seturile tale; răspunsul = setul cu cele mai multe minute", () => {
+    const q = quizOf([set("Zeta", 20, 1), set("Alfa", 75, 2), set("Mid", 40, 3), set("Mic", 5, 4)]);
+    expect(q?.options).toHaveLength(3);
+    expect(q?.options).not.toContain("Mic"); // doar primele 3 după minute
+    expect(q?.options[q.answer]).toBe("Alfa");
+    expect(q?.question).toMatch(/cel mai mult/);
+  });
+
+  it("același artist în două zile → minutele se adună, apare o singură dată", () => {
+    const q = quizOf([set("Alfa", 30, 1), set("Beta", 50, 2), { ...set("Alfa", 30, 3), slotId: "s9", day: 2 }]);
+    expect(q?.options.filter((o) => o === "Alfa")).toHaveLength(1);
+    expect(q?.options[q.answer]).toBe("Alfa");
+  });
+
+  it("ordinea variantelor nu dă răspunsul (nu e mereu prima)", () => {
+    const answers = [
+      quizOf([set("Alfa", 90, 1), set("Beta", 50, 2), set("Gama", 40, 3)]),
+      quizOf([set("Gama", 90, 1), set("Alfa", 50, 2), set("Beta", 40, 3)]),
+    ].map((q) => q?.answer);
+    expect(new Set(answers).size).toBe(2);
+  });
+
+  it("un singur artist → fără quiz", () => {
+    expect(quizOf([set("Alfa", 30, 1)])).toBeUndefined();
+  });
+
+  it("egalitate la minute → fără quiz (nu există un răspuns corect clar)", () => {
+    expect(quizOf([set("Alfa", 30, 1), set("Beta", 30, 2)])).toBeUndefined();
+  });
+});
+
+describe("rezumatul de pe outro (cardul final de share, #22)", () => {
+  const set = (artist: string, minutes: number, k: number) => ({
+    slotId: `s${k}`,
+    artist,
+    stageId: "main",
+    day: 1 + (k % 2),
+    mediaIds: ["m"],
+    firstAt: new Date(2026, 6, 9, 18 + k),
+    lastAt: new Date(2026, 6, 9, 18 + k, minutes),
+    minutes,
+  });
+  const full: WrappedStats = {
+    ...empty,
+    photoCount: 120,
+    daysPresent: [1, 2, 3],
+    sets: [set("Alfa", 70, 1), set("Beta", 30, 2), set("Gama", 45, 3), set("Delta", 10, 4), set("Eta", 20, 5), set("Zeta", 5, 6)],
+    latestShot: { at: new Date("2026-07-11T04:12:00+03:00"), label: "04:12" },
+    topMosh: { score: 87, peakG: 3.1, at: new Date(), song: null, source: "live" },
+  };
+  const summaryOf = (st: WrappedStats) => buildSlides(st, "night_shift", null, opts).find((s) => s.key === "outro")?.summary;
+
+  it("tipul, top 5 seturi după minute și cifrele cheie", () => {
+    const sum = summaryOf(full);
+    expect(sum?.persona).toMatch(/Night Shift/);
+    expect(sum?.topSets).toEqual(["Alfa", "Gama", "Beta", "Eta", "Delta"]);
+    expect(sum?.stats).toEqual([
+      { label: "Seturi", value: "6" },
+      { label: "La concerte", value: "3h 00m" },
+      { label: "Zile", value: "3" },
+      { label: "Ultima poză", value: "04:12" },
+      { label: "Mosh", value: "87" },
+    ]);
+    expect(sum?.festival).toBe("Demo Fest");
+  });
+
+  it("fără date → fără cifre goale (nu „0 seturi”, nu „Mosh —”)", () => {
+    const sum = summaryOf(empty);
+    expect(sum?.topSets).toEqual([]);
+    expect(sum?.stats).toEqual([]);
+  });
+
+  it("Wrapped doar din lineup → fără „Ultima poză”", () => {
+    const sum = summaryOf({ ...full, photoCount: 0, latestShot: null, topMosh: null });
+    expect(sum?.stats.map((x) => x.label)).toEqual(["Seturi", "La concerte", "Zile"]);
+  });
+});
+
+describe("moshMore pe slide-ul mosh (din sesiunea salvată, #22)", () => {
+  const peak = { score: 91, peakG: 3.2, at: new Date(), song: null, source: "live" as const };
+  const moshOf = (topMosh: WrappedStats["topMosh"]) =>
+    buildSlides({ ...empty, topMosh }, "front_row_warrior", null, opts).find((s) => s.key === "mosh");
+
+  it("cu sesiune → minute în pit, cel mai lung mosh în secunde, valuri", () => {
+    const session = { measuredMs: 754_000, longestMoshMs: 41_600, waves: 6, peak: 91, gaps: [], gapCount: 0 };
+    expect(moshOf({ ...peak, session } as WrappedStats["topMosh"])?.moshMore).toEqual({ minutesInPit: 13, longestSec: 42, waves: 6 });
+  });
+
+  it("fără sesiune (vârf vechi, clip) → fără moshMore", () => {
+    expect(moshOf(peak)?.moshMore).toBeUndefined();
+  });
+
+  it("sesiune nemăsurată (0 ms) → fără moshMore", () => {
+    const session = { measuredMs: 0, longestMoshMs: 0, waves: 0, peak: 0, gaps: [], gapCount: 0 };
+    expect(moshOf({ ...peak, session } as WrappedStats["topMosh"])?.moshMore).toBeUndefined();
+  });
+});

@@ -2,8 +2,9 @@
 // și pe canvas (export, Task 8). Fără nume de festival aici: vin din opțiuni (data/).
 import { PERSONAS } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
-import type { PersonaId, SlideData, WrappedStats } from "@/lib/types";
+import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/types";
 import { localHHMM } from "@/lib/festival";
+import type { MoshSessionStats } from "@/lib/mosh/session";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
 
@@ -21,6 +22,53 @@ const timesIn = (t: string) =>
   [...t.matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)].map((x) => `${x[1].padStart(2, "0")}:${x[2]}`);
 
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m` : `${min} min`);
+
+/**
+ * Quiz-ul de pe slide-ul seturilor: „La ce concert ai stat cel mai mult?”. Variantele = primii 3 artiști ai omului
+ * după minute (același artist în mai multe zile se adună), în ordine alfabetică, ca poziția să nu dea răspunsul.
+ * Fără quiz sub 2 artiști sau la egalitate pe primul loc.
+ */
+function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
+  const mins = new Map<string, number>();
+  for (const m of sets) mins.set(m.artist, (mins.get(m.artist) ?? 0) + m.minutes);
+  const top = [...mins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (top.length < 2 || top[0][1] === top[1][1]) return {};
+  const options = top.map(([a]) => a).sort((a, b) => a.localeCompare(b, "ro"));
+  return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0][0]) } };
+}
+
+/** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */
+function moshMoreOf(m: NonNullable<WrappedStats["topMosh"]>): Pick<SlideData, "moshMore"> {
+  const ss = (m as { session?: Partial<MoshSessionStats> }).session;
+  if (!ss || !(Number(ss.measuredMs) > 0)) return {};
+  return {
+    moshMore: {
+      minutesInPit: Math.max(1, Math.round(Number(ss.measuredMs) / 60_000)),
+      longestSec: Math.round((Number(ss.longestMoshMs) || 0) / 1000),
+      waves: Math.max(0, Math.round(Number(ss.waves) || 0)),
+    },
+  };
+}
+
+/** Cardul-rezumat de la final: doar cifre care există (fără „0 seturi” sau „Mosh —”). */
+function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): WrappedSummary {
+  const mins = new Map<string, number>();
+  for (const m of s.sets) mins.set(m.artist, (mins.get(m.artist) ?? 0) + m.minutes);
+  const total = s.sets.reduce((a, m) => a + m.minutes, 0);
+  const p = PERSONAS[persona];
+  const stats: WrappedSummary["stats"] = [];
+  if (s.sets.length) stats.push({ label: "Seturi", value: String(s.sets.length) });
+  if (total > 0) stats.push({ label: "La concerte", value: hm(total) });
+  if (s.daysPresent.length) stats.push({ label: "Zile", value: String(s.daysPresent.length) });
+  if (s.latestShot) stats.push({ label: "Ultima poză", value: localHHMM(s.latestShot.at) });
+  if (s.topMosh && s.topMosh.score > 0) stats.push({ label: "Mosh", value: String(Math.round(s.topMosh.score)) });
+  return {
+    festival,
+    persona: `${p.emoji} ${p.name}`,
+    topSets: [...mins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([a]) => a),
+    stats,
+  };
+}
 
 export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText, o: SlideOptions): SlideData[] {
   const cap = ai?.captions ?? null;
@@ -59,6 +107,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
           .filter(Boolean)
           .join(" "),
       ...aiMark(cap?.sets),
+      ...setsQuiz(s.sets),
     });
   }
 
@@ -96,6 +145,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
                   ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
                   : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`)),
           ...aiMark(m.song?.artist ? null : cap?.mosh),
+          ...moshMoreOf(m),
         }
       : {
           key: "mosh",
@@ -139,6 +189,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
     big: `${o.festivalName} ${o.nextEdition}`,
     sub: cap?.outro ?? "Presale-ul e deschis.",
     ...aiMark(cap?.outro),
+    summary: summaryOf(s, persona, o.festivalName),
   });
 
   return out;

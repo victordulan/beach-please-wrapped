@@ -107,15 +107,33 @@ export type SlideData = {
   photos?: Blob[];
   badge?: string;
   aiNote?: boolean; // textul de pe slide e scris de AI → etichetă mică „text generat cu AI” (Art. 9.2)
+  /** Quiz înainte de dezvăluire (#22): variante din seturile omului, `answer` = indexul corect. */
+  quiz?: { question: string; options: string[]; answer: number };
+  /** Doar pe outro: datele cardului-rezumat de la final (PNG în lib/share.ts, scena Remotion la L2). */
+  summary?: WrappedSummary;
+  /** Doar pe slide-ul mosh, din sesiunea salvată a vârfului (Mod buzunar). Lipsește fără sesiune măsurată. */
+  moshMore?: { minutesInPit: number; longestSec: number; waves: number };
+};
+
+/** Cardul-rezumat (ca la Spotify): tipul, top seturi, cifrele cheie, deja formatate. */
+export type WrappedSummary = {
+  festival: string;
+  persona: string;
+  topSets: string[];
+  stats: { label: string; value: string }[];
 };
 
 // Realtime (Task 1)
+/** Crew-ul pentru care intră omul în pit (bătălia de crew pe /stage). Doar codul grupului și numele lui. */
+export type CrewTag = { code: string; name: string };
+
 export type MoshBroadcast = {
   deviceId: string;
   nickname: string;
   score: number;
   peakG: number;
   at: number;
+  crew?: CrewTag | null;
 };
 
 export type NowPlaying = { artist: string; title: string; startedAt: number };

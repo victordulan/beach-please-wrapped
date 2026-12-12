@@ -133,7 +133,7 @@ export default function ConfirmScreen({
                   }`}
                 >
                   <span className={`ease-ui min-w-0 flex-1 transition-opacity ${on ? "" : "opacity-45"}`}>
-                    <span className="block truncate text-[26px] leading-[0.95] font-black uppercase" style={displayFont()}>
+                    <span className="line-clamp-2 block text-[26px] leading-[0.95] font-black break-words uppercase" style={displayFont()}>
                       {m.artist}
                     </span>
                     <span className="mt-1 block text-[14px] text-white/65 tabular-nums">
@@ -187,8 +187,8 @@ export default function ConfirmScreen({
           {count > 0 ? plural(count, "set", "seturi") : "Fără seturi"}
           {wristband ? " · cu brățara" : ""} ·{" "}
           {consent
-            ? "la AI pleacă statistici și cel mult 24 de poze micșorate, cu fețele blurate"
-            : "pozele rămân pe telefon; la AI pleacă doar statistici"}
+            ? "la AI: statistici + max. 24 poze mici, fețe blurate"
+            : "pozele rămân pe telefon · la AI doar statistici"}
         </p>
       </BottomBar>
     </Screen>

@@ -7,7 +7,7 @@ import { SLOTS } from "@/lib/timetable";
 import type { SetSlot } from "@/lib/types";
 
 const hhmm = (iso: string) => iso.slice(11, 16);
-// litere mici, fără diacritice, apoi doar [a-z0-9]: „bug mafia”, „bugmafia” și „b.u.g.” găsesc „B.U.G. Mafia”
+// litere mici, fără diacritice, apoi doar [a-z0-9]: „a b c”, „abc” și „a.b.c.” găsesc „A.B.C. Crew”
 const fold = (s: string) =>
   s
     .toLowerCase()

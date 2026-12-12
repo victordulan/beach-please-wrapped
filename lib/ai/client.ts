@@ -1,11 +1,10 @@
 // Clientul pentru /api/analyze. La Claude pleacă doar text anonim (statistici), Art. 9.5.
 import type { SignalSummary } from "@/lib/ai/personas";
 import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
-import { deviceId } from "@/lib/events";
 import type { PersonaId, WrappedStats } from "@/lib/types";
 
 export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalSummary): AnalyzeRequest["stats"] {
-  // în ordinea în care le-ai văzut (QA: „De la Quavo la B.U.G. Mafia” ieșea invers), fiecare artist o dată
+  // în ordinea în care le-ai văzut (QA: ordinea ieșea inversă), fiecare artist o dată
   const sets = [...new Set([...s.sets].sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime()).map((m) => m.artist.slice(0, 80)))].slice(0, 60);
   return {
     sets,
@@ -21,9 +20,13 @@ export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalS
 }
 
 let fallbackId: string | null = null;
-/** Id-ul telefonului pentru rate limit; dacă localStorage e blocat, un id doar pentru sesiunea asta. */
-function safeDeviceId(): string {
+/**
+ * Id-ul telefonului pentru rate limit; dacă localStorage e blocat, un id doar pentru sesiunea asta.
+ * lib/events vine cu supabase-js (~60 KB gz): îl cerem abia aici, ca să nu intre în încărcarea lui /wrapped.
+ */
+async function safeDeviceId(): Promise<string> {
   try {
+    const { deviceId } = await import("@/lib/events");
     return deviceId();
   } catch {
     return (fallbackId ??= Math.random().toString(36).slice(2, 10));
@@ -52,7 +55,7 @@ async function call(body: AnalyzeRequest): Promise<WrappedAI | null> {
  * le refuză, cădem pe treapta 1 (doar text).
  */
 export async function fetchWrappedAI(stats: AnalyzeRequest["stats"], images?: string[]): Promise<WrappedAI | null> {
-  const id = safeDeviceId();
+  const id = await safeDeviceId();
   if (images?.length) {
     const r = await call({ mode: "images", stats, images: images.slice(0, 24), deviceId: id });
     if (r) return r;

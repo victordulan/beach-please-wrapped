@@ -7,7 +7,7 @@ import PersonaBadge from "@/components/brand/PersonaBadge";
 import { BRAND as B, display, FONT_TEXT, HEAT } from "@/lib/brand";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
-import { At, Bg, clamp, CountText, Drop, Flip, Footer, Letters, PAD, Pop, Rise, useIn, useT } from "./primitives";
+import { At, Bg, clamp, CountText, Drop, Flip, Footer, KineticNumber, Letters, PAD, Pop, Rise, useIn, useT } from "./primitives";
 
 /** Date în plus față de SlideData, ca să umplem machetele (ore, cronologie, recap). Fără nume în componente. */
 export type StoryExtras = {
@@ -80,7 +80,7 @@ export function IntroScene({ slide, c, x }: SceneProps) {
       <At x={56} y={410}>
         <Pop delay={10} origin="20% 60%">
           <p style={{ ...display(photos && photos.length > 3 ? 520 : 640, 62), lineHeight: 0.8, color: c.ink, textShadow: `16px 16px 0 ${B.magenta}` }}>
-            <CountText text={photos ?? slide.big} start={10} duration={42} />
+            <KineticNumber text={photos ?? slide.big} start={10} />
           </p>
         </Pop>
       </At>
@@ -124,7 +124,7 @@ export function SetsScene({ slide, c, x }: SceneProps) {
       <At x={44} y={380}>
         <Pop delay={6} origin="30% 50%">
           <p style={{ ...display(n && n.length > 2 ? 600 : 820, 62), lineHeight: 0.8, color: c.ink, textShadow: `14px 14px 0 ${B.white}` }}>
-            <CountText text={n ?? slide.big} start={6} duration={40} />
+            <KineticNumber text={n ?? slide.big} start={6} />
           </p>
         </Pop>
       </At>
@@ -202,7 +202,7 @@ export function NightScene({ slide, c, x }: SceneProps) {
       <At x={40} y={500}>
         <Pop delay={12} origin="20% 60%">
           <p style={{ ...display(h && h.length > 2 ? 500 : 760, 62), lineHeight: 0.8, color: c.ink }}>
-            <CountText text={h ?? slide.big} start={12} duration={40} />
+            <KineticNumber text={h ?? slide.big} start={12} />
           </p>
         </Pop>
       </At>
@@ -290,7 +290,6 @@ export function MoshScene({ slide, c, x }: SceneProps) {
   const SEG = 90;
   const stops = HEAT.map((_, k) => k / (HEAT.length - 1));
   const lit = Math.round((val / 100) * SEG);
-  const end = pt(135 + (270 * val) / 100);
   return (
     <Bg css={c.css}>
       <AbsoluteFill style={{ transform: `translate(${sx}px, ${sy}px)` }}>
@@ -315,7 +314,6 @@ export function MoshScene({ slide, c, x }: SceneProps) {
               const col = k / SEG > 0.9 ? B.lime : interpolateColors(k / SEG / 0.9, stops, [...HEAT.slice(0, -1), B.pink]);
               return <path key={k} d={`M${pt(a0).join(" ")} A${R} ${R} 0 0 1 ${pt(a1).join(" ")}`} fill="none" stroke={col} strokeWidth="22" />;
             })}
-            <circle cx={end[0]} cy={end[1]} r={16.5} fill={val > 90 ? B.lime : B.white} stroke={B.night} strokeWidth={5.5} />
           </svg>
         </At>
         <At x={0} y={760} w={1080}>
@@ -323,7 +321,7 @@ export function MoshScene({ slide, c, x }: SceneProps) {
             {score !== null ? (
               <Pop delay={HIT - 6} from={0.3}>
                 <p style={{ ...display(500, 62), lineHeight: 0.8, color: B.lime, textShadow: `0 0 ${40 + flash * 120}px rgba(115,249,76,0.5)` }}>
-                  <CountText text={String(score)} start={16} duration={30} />
+                  <KineticNumber text={String(score)} start={HIT - 6} />
                 </p>
               </Pop>
             ) : (
@@ -365,8 +363,10 @@ export function MoshScene({ slide, c, x }: SceneProps) {
 export function WristbandScene({ slide, c, x }: SceneProps) {
   const [entries] = nums(slide.big);
   const [topUps] = nums(slide.sub ?? "");
+  // „Cel mai mult ai dat pe mâncare." vine din slide.sub, după numărul de reîncărcări
+  const topSpend = (slide.sub ?? "").match(/Cel mai mult[^.]*\.?/)?.[0];
   const items = [
-    topUps ? { n: topUps, label: "RECHARGE-URI" } : null,
+    topUps ? { n: topUps, label: topUps === "1" ? "REÎNCĂRCARE" : "REÎNCĂRCĂRI" } : null,
     entries ? { n: entries, label: slide.big.replace(/^\S+\s*/, "").toUpperCase() } : null,
   ].filter(Boolean) as { n: string; label: string }[];
   return (
@@ -383,7 +383,7 @@ export function WristbandScene({ slide, c, x }: SceneProps) {
             <div key={k} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <Pop delay={28 + k * 12} origin="30% 70%">
                 <p style={{ ...display(560, 62), lineHeight: 0.8, color: c.ink }}>
-                  <CountText text={it.n} start={28 + k * 12} duration={26} />
+                  <KineticNumber text={it.n} start={28 + k * 12} />
                 </p>
               </Pop>
               <Rise delay={40 + k * 12} y={40}>
@@ -393,9 +393,18 @@ export function WristbandScene({ slide, c, x }: SceneProps) {
           ))}
         </div>
       </At>
-      <At y={1480}>
+      {topSpend && (
+        <At y={1446} w={936}>
+          <Pop delay={60} from={0.6}>
+            <div style={{ display: "inline-block", background: B.white, borderRadius: 999, padding: "14px 34px" }}>
+              <p style={{ ...text(38, 800, B.night) }}>{topSpend}</p>
+            </div>
+          </Pop>
+        </At>
+      )}
+      <At y={topSpend ? 1556 : 1480}>
         <Rise delay={70} y={30}>
-          <p style={{ ...text(34, 700, B.night) }}>Date de la brățara cashless · simulate în demo</p>
+          <p style={{ ...text(topSpend ? 28 : 34, 700, B.night) }}>Date de la brățara cashless · simulate în demo</p>
         </Rise>
       </At>
       <Footer ink={c.ink} mark={c.mark} festival={x.festival} ai={!!slide.aiNote} />
@@ -449,8 +458,8 @@ function AftrMarkInline() {
 
 /* 6 ─ MOMENTE: polaroid-uri care cad pe masă, cu ora sub fiecare. */
 const SPOTS = [
-  { x: 70, y: 600, w: 420, h: 480, r: -6 },
-  { x: 560, y: 640, w: 400, h: 400, r: 5 },
+  { x: 70, y: 660, w: 420, h: 440, r: -6 },
+  { x: 560, y: 690, w: 400, h: 370, r: 5 },
   { x: 110, y: 1100, w: 360, h: 330, r: 4 },
   { x: 520, y: 1080, w: 450, h: 300, r: -4 },
   { x: 380, y: 1290, w: 300, h: 230, r: -9 },
@@ -458,6 +467,7 @@ const SPOTS = [
 export function MomentsScene({ slide, c, x }: SceneProps) {
   const urls = useMemo(() => (slide.photos ?? []).slice(0, SPOTS.length).map((b) => URL.createObjectURL(b)), [slide.photos]);
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  const caption = slide.sub?.trim() || undefined; // textul AI al slide-ului (Art. 9.2: eticheta doar când există)
   return (
     <Bg css={c.css}>
       <At y={270}>
@@ -469,6 +479,13 @@ export function MomentsScene({ slide, c, x }: SceneProps) {
           </p>
         </Rise>
       </At>
+      {caption && (
+        <At y={566} w={936} style={{ zIndex: 10 }}>
+          <Rise delay={8} y={20}>
+            <p style={{ ...text(caption.length > 70 ? 30 : 36, 700, c.ink), display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{caption}</p>
+          </Rise>
+        </At>
+      )}
       {urls.map((u, k) => {
         const s = SPOTS[k];
         return (
@@ -492,7 +509,7 @@ export function MomentsScene({ slide, c, x }: SceneProps) {
           </Pop>
         </At>
       )}
-      <Footer ink={c.ink} mark={c.mark} festival={x.festival} ai={!!slide.aiNote} />
+      <Footer ink={c.ink} mark={c.mark} festival={x.festival} ai={!!slide.aiNote && !!caption} />
     </Bg>
   );
 }

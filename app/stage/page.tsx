@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
 import Qr from "@/components/Qr";
-import { crowdStats, hypeStep, INITIAL_HYPE, nextRecord, type HypeState } from "@/lib/crowd";
+import { CROWD_LIVE_MS, CROWD_ONLINE_MS, crowdStats, hypeStep, INITIAL_HYPE, INITIAL_SHOWCASE, nextRecord, showcaseOn, showcaseStep, toggleShowcase, type HypeState, type ShowcaseState } from "@/lib/crowd";
 import { eventCounts } from "@/lib/events";
 import { SETLISTS, slotById } from "@/lib/timetable";
 import { onScores, publishNowPlaying, realtimeAvailable } from "@/lib/realtime";
@@ -16,8 +16,8 @@ const SETLIST_SLOTS = Object.keys(SETLISTS)
   .sort((a, b) => a.start.localeCompare(b.start));
 const hhmm = (iso: string) => iso.slice(11, 16);
 
-const LIVE_MS = 3500; // gauge = maximul din ultimele 3,5 s (heartbeat ~2 s + jitter, #16)
-const ONLINE_MS = 7000; // „în pit acum”: telefoanele nemișcate trimit un semn de viață la 5 s
+const LIVE_MS = CROWD_LIVE_MS; // gauge = maximul din ultimele 3,5 s (heartbeat ~2 s + jitter, #16)
+const ONLINE_MS = CROWD_ONLINE_MS; // „în pit acum” + sala (#23): telefoanele nemișcate trimit un semn de viață la 5 s
 const REBROADCAST_MS = 15000; // telefoanele care intră târziu află melodia; fiecare retrimitere ajunge la toate telefoanele și se numără la limita Supabase Free
 
 type Leader = { deviceId: string; nickname: string; best: number; song: NowPlaying | null };
@@ -68,6 +68,9 @@ export default function StagePage() {
   const [setId, setSetId] = useState("");
   // issue #7: Q = QR pe tot ecranul, S = modul „Sala" (energia întregii săli)
   const [qrFull, setQrFull] = useState(false);
+  // issue #20: vitrina = QR mare + topul, când nu e niciun telefon de 20 s (V = manual)
+  const [vitrina, setVitrina] = useState(false);
+  const showcase = useRef<ShowcaseState>(INITIAL_SHOWCASE);
   const [sala, setSala] = useState(false);
   const [crowd, setCrowd] = useState({ live: 0, avg: 0, max: 0 });
   const [record, setRecord] = useState(0);
@@ -116,7 +119,9 @@ export default function StagePage() {
       }
       setGauge(max);
       setOnline(n);
-      const c = crowdStats(recent.current.values(), now);
+      showcase.current = showcaseStep(showcase.current, n, now);
+      setVitrina(showcaseOn(showcase.current));
+      const c = crowdStats(recent.current.values(), now, ONLINE_MS); // aceeași fereastră ca header-ul (#23)
       setCrowd(c);
       if (c.avg > recordRef.current && c.live > 0) {
         recordRef.current = nextRecord(recordRef.current, c.avg);
@@ -135,10 +140,14 @@ export default function StagePage() {
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "o" || k === "q" || k === "s") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
+      if (k === "o" || k === "q" || k === "s" || k === "v") e.preventDefault(); // altfel litera ajunge în câmpul care primește focus
       if (k === "o") setOperator((v) => !v);
       if (k === "q") setQrFull((v) => !v);
       if (k === "s") setSala((v) => !v);
+      if (k === "v") {
+        showcase.current = toggleShowcase(showcase.current, Date.now());
+        setVitrina(showcaseOn(showcase.current));
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -173,17 +182,17 @@ export default function StagePage() {
 
   const mosh = gauge >= 90;
 
-  const top5 = (
+  const topList = (heading: string) => (
     <div>
-      <h2 className="mb-3 text-2xl font-bold tracking-widest text-[#A9A6C0] uppercase">Top mosh</h2>
+      <h2 className="mb-3 text-[clamp(1rem,1.9vw,1.5rem)] font-bold tracking-widest text-[#A9A6C0] uppercase">{heading}</h2>
       <ol className="space-y-2">
-        {leaders.length === 0 && <li className="text-2xl text-[#6B6584]">Încă nimeni în pit.</li>}
+        {leaders.length === 0 && <li className="text-[clamp(1rem,1.9vw,1.5rem)] text-[#6B6584]">Încă nimeni în pit.</li>}
         {leaders.map((l, i) => (
-          <li key={l.deviceId} className="flex items-baseline justify-between rounded-2xl bg-[#0B1B45] px-5 py-3">
-            <span className="truncate text-3xl font-bold">
+          <li key={l.deviceId} className="flex items-baseline justify-between gap-3 rounded-2xl bg-[#0B1B45] px-[clamp(0.75rem,1.5vw,1.25rem)] py-[clamp(0.4rem,0.9vw,0.75rem)]">
+            <span className="min-w-0 truncate text-[clamp(1.1rem,2.3vw,1.875rem)] font-bold">
               {i + 1}. {l.nickname}
             </span>
-            <span className={`text-5xl font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`} style={DISPLAY}>
+            <span className={`shrink-0 text-[clamp(1.75rem,3.8vw,3rem)] font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`} style={DISPLAY}>
               {l.best}
             </span>
           </li>
@@ -194,21 +203,21 @@ export default function StagePage() {
 
   return (
     <main
-      className="relative flex min-h-dvh flex-col overflow-hidden p-8 text-white"
+      className="relative flex min-h-dvh flex-col overflow-hidden p-[clamp(1rem,2.5vw,2rem)] text-white"
       style={{
         background:
           "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.55) 0%, rgba(238,67,223,0) 45%), radial-gradient(circle at 10% 95%, rgba(115,249,76,0.22) 0%, rgba(115,249,76,0) 40%), #001030",
         fontFamily: "var(--font-text)",
       }}
     >
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-5">
-          <AftrLogo height={52} />
-          <h1 className="text-5xl font-black tracking-wide uppercase" style={DISPLAY}>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="flex min-w-0 items-center gap-[clamp(0.75rem,1.6vw,1.25rem)]">
+          <AftrLogo height={44} />
+          <h1 className="text-[clamp(1.9rem,4vw,3rem)] leading-none font-black tracking-wide whitespace-nowrap uppercase" style={DISPLAY}>
             {sala ? "Toată sala în pit" : "Moshpit Meter"}
           </h1>
         </div>
-        <p className="text-2xl text-[#A9A6C0]">
+        <p className="text-[clamp(1rem,1.9vw,1.5rem)] text-[#A9A6C0]">
           <span className="font-bold text-white">{online}</span> în pit acum
           {totalPit !== null && totalPit > 0 && (
             <>
@@ -219,7 +228,7 @@ export default function StagePage() {
         </p>
       </header>
 
-      <div className="grid flex-1 grid-cols-[1fr_auto] items-center gap-10">
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-[clamp(1rem,3vw,2.5rem)]">
         {sala ? (
           <div className="flex flex-col items-center gap-[1vh] text-center">
             <p className="leading-[0.85] font-black text-[#73F94C] tabular-nums" style={{ ...DISPLAY, fontSize: "min(26vh, 18vw)" }}>
@@ -244,12 +253,12 @@ export default function StagePage() {
         ) : (
           <div className="flex flex-col items-center">
             <Gauge value={gauge} />
-            <div className={`mt-4 h-24 text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
-              <p className="animate-pulse text-8xl font-black text-[#73F94C] uppercase" style={DISPLAY}>
+            <div className={`mt-4 h-[clamp(3.5rem,7vw,6rem)] text-center transition-all ${mosh ? "scale-110 opacity-100" : "opacity-0"}`}>
+              <p className="animate-pulse text-[clamp(3.5rem,7vw,6rem)] font-black text-[#73F94C] uppercase" style={DISPLAY}>
                 Mosh!
               </p>
             </div>
-            <p className="mt-2 text-4xl">
+            <p className="mt-2 text-center text-[clamp(1.25rem,2.8vw,2.25rem)]">
               {song ? (
                 <>
                   ♪ {song.title} <span className="text-[#A9A6C0]">· {song.artist}</span>
@@ -261,11 +270,11 @@ export default function StagePage() {
           </div>
         )}
 
-        <aside className="flex w-[30rem] flex-col gap-8">
-          {top5}
+        <aside className="flex w-[min(30rem,36vw)] min-w-0 flex-col gap-[clamp(1rem,2.5vw,2rem)]">
+          {topList("Top mosh")}
           <div className="flex items-center gap-4">
-            <Qr path="/mosh" size={180} />
-            <p className="text-3xl leading-tight font-bold">
+            <Qr path="/mosh" size={180} className="h-auto w-[clamp(96px,14vw,180px)] shrink-0" />
+            <p className="text-[clamp(1.1rem,2.3vw,1.875rem)] leading-tight font-bold">
               Scanează și
               <br />
               intră în pit
@@ -286,8 +295,35 @@ export default function StagePage() {
         .stage-hype { animation: stageHype 1.8s ease-out forwards; background: #73F94C; }
         @keyframes stageHype { 0% { opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
         .stage-hype p { animation: stageHypeText 1.8s cubic-bezier(.2,.8,.2,1) forwards; }
+        .stage-qr-pulse { animation: stageQrPulse 2.4s ease-in-out infinite; }
+        @keyframes stageQrPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(115,249,76,0.55); } 50% { box-shadow: 0 0 0 2.2vh rgba(115,249,76,0); } }
+        @media (prefers-reduced-motion: reduce) { .stage-qr-pulse { animation: none; } }
         @keyframes stageHypeText { 0% { transform: scale(1.6); } 30% { transform: scale(1); } 100% { transform: scale(1.04); } }
       `}</style>
+
+      {/* V / 20 s fără telefoane: vitrina, magnet pentru cine trece pe lângă masă (issue #20) */}
+      {vitrina && !qrFull && (
+        <div className="absolute inset-0 z-[35] flex items-center justify-center gap-[4vw] bg-[#001030] p-[3vh]" style={{ background: "radial-gradient(circle at 85% 8%, rgba(238,67,223,0.45) 0%, rgba(238,67,223,0) 45%), #001030" }}>
+          <div className="stage-qr-pulse shrink-0 rounded-[3vh] bg-white p-[2vh]">
+            <Qr path="/mosh" size={1000} className="block h-[min(66vh,46vw)] w-[min(66vh,46vw)] rounded-none" />
+          </div>
+          <div className="flex min-w-0 max-w-[40vw] flex-col gap-[2.5vh]">
+            <p className="leading-[0.9] font-black uppercase" style={{ ...DISPLAY, fontSize: "min(9vh, 6vw)" }}>
+              Scanează.
+              <br />
+              <span className="text-[#EE43DF]">Sari.</span>
+              <br />
+              <span className="text-[#73F94C]">Intră în clasament.</span>
+            </p>
+            {totalPit !== null && totalPit > 0 && (
+              <p className="text-[min(3.4vh,2.4vw)] font-bold text-[#A9A6C0]">
+                <span className="text-white">{totalPit}</span> {totalPit === 1 ? "telefon a intrat" : totalPit % 100 > 0 && totalPit % 100 < 20 ? "telefoane au intrat" : "de telefoane au intrat"} în pit până acum
+              </p>
+            )}
+            {topList("Topul zilei")}
+          </div>
+        </div>
+      )}
 
       {/* Q: QR pe tot ecranul, scanabil din spatele sălii (≥ 60% din înălțime) */}
       {qrFull && (
@@ -304,7 +340,7 @@ export default function StagePage() {
               <span className="text-[#73F94C]">Intră în clasament.</span>
             </p>
             <p className="text-[3.2vh] font-bold text-[#A9A6C0]">{online} în pit acum</p>
-            <div className="origin-top-left scale-90">{top5}</div>
+            <div className="origin-top-left scale-90">{topList("Top mosh")}</div>
           </div>
         </div>
       )}
@@ -315,7 +351,7 @@ export default function StagePage() {
 
       {operator && (
         <div className="absolute bottom-6 right-6 w-96 space-y-2 rounded-2xl bg-zinc-900 p-4 text-sm shadow-2xl">
-          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala</p>
+          <p className="font-bold">Operator (O) · Q = QR mare · S = modul Sala · V = vitrina</p>
           <select
             value={setId}
             onChange={(e) => setSetId(e.target.value)}

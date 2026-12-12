@@ -87,6 +87,19 @@ describe("realtime cu Supabase", () => {
     expect(st.at(-1)).toBe("live");
   });
 
+  it("onScores: eticheta de crew trece curățată; una invalidă devine null, iar fără ea câmpul lipsește", async () => {
+    const sb = fakeSupabase();
+    const rt = await load(sb);
+    const got: unknown[] = [];
+    rt.onScores((p) => got.push(p.crew));
+    const ch = sb.subscribed("mosh")[0];
+    ch.emit("SUBSCRIBED");
+    ch.deliver("score", { ...score(50), crew: { code: "ab3k7q", name: "Masa 4" } });
+    ch.deliver("score", { ...score(50), crew: { code: "x", name: "Masa 4" } });
+    ch.deliver("score", score(50));
+    expect(got).toEqual([{ code: "AB3K7Q", name: "Masa 4" }, null, undefined]);
+  });
+
   it("onNowPlaying: după CLOSED se reabonează singur, iar melodiile noi ajung", async () => {
     const sb = fakeSupabase();
     const rt = await load(sb);
