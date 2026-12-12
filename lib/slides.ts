@@ -4,6 +4,7 @@ import { PERSONAS } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/types";
 import { localHHMM } from "@/lib/festival";
+import type { MoshSessionStats } from "@/lib/mosh/session";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
 
@@ -34,6 +35,19 @@ function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
   if (top.length < 2 || top[0][1] === top[1][1]) return {};
   const options = top.map(([a]) => a).sort((a, b) => a.localeCompare(b, "ro"));
   return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0][0]) } };
+}
+
+/** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */
+function moshMoreOf(m: NonNullable<WrappedStats["topMosh"]>): Pick<SlideData, "moshMore"> {
+  const ss = (m as { session?: Partial<MoshSessionStats> }).session;
+  if (!ss || !(Number(ss.measuredMs) > 0)) return {};
+  return {
+    moshMore: {
+      minutesInPit: Math.max(1, Math.round(Number(ss.measuredMs) / 60_000)),
+      longestSec: Math.round((Number(ss.longestMoshMs) || 0) / 1000),
+      waves: Math.max(0, Math.round(Number(ss.waves) || 0)),
+    },
+  };
 }
 
 /** Cardul-rezumat de la final: doar cifre care există (fără „0 seturi” sau „Mosh —”). */
@@ -131,6 +145,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
                   ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
                   : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`)),
           ...aiMark(m.song?.artist ? null : cap?.mosh),
+          ...moshMoreOf(m),
         }
       : {
           key: "mosh",

@@ -231,3 +231,23 @@ describe("rezumatul de pe outro (cardul final de share, #22)", () => {
     expect(sum?.stats.map((x) => x.label)).toEqual(["Seturi", "La concerte", "Zile"]);
   });
 });
+
+describe("moshMore pe slide-ul mosh (din sesiunea salvată, #22)", () => {
+  const peak = { score: 91, peakG: 3.2, at: new Date(), song: null, source: "live" as const };
+  const moshOf = (topMosh: WrappedStats["topMosh"]) =>
+    buildSlides({ ...empty, topMosh }, "front_row_warrior", null, opts).find((s) => s.key === "mosh");
+
+  it("cu sesiune → minute în pit, cel mai lung mosh în secunde, valuri", () => {
+    const session = { measuredMs: 754_000, longestMoshMs: 41_600, waves: 6, peak: 91, gaps: [], gapCount: 0 };
+    expect(moshOf({ ...peak, session } as WrappedStats["topMosh"])?.moshMore).toEqual({ minutesInPit: 13, longestSec: 42, waves: 6 });
+  });
+
+  it("fără sesiune (vârf vechi, clip) → fără moshMore", () => {
+    expect(moshOf(peak)?.moshMore).toBeUndefined();
+  });
+
+  it("sesiune nemăsurată (0 ms) → fără moshMore", () => {
+    const session = { measuredMs: 0, longestMoshMs: 0, waves: 0, peak: 0, gaps: [], gapCount: 0 };
+    expect(moshOf({ ...peak, session } as WrappedStats["topMosh"])?.moshMore).toBeUndefined();
+  });
+});
