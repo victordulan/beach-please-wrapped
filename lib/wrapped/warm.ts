@@ -1,4 +1,4 @@
-// Ce descarcă /wrapped în avans, și când (D7, CR3). Nimic de aici nu rulează în primul paint.
+// Ce descarcă /wrapped în avans, și când (D7, CR3, fz1). Nimic de aici nu rulează în primul paint.
 
 type Idle = {
   requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
@@ -28,6 +28,17 @@ export function whenIdle(fn: () => void, w: Idle = typeof window === "undefined"
   const t = setTimeout(run, FALLBACK_MS);
   return () => clearTimeout(t);
 }
+
+/**
+ * fz1: chunk-ul `qrcode` al PNG-urilor de share, cerut din idle (alături de story), ca la „Distribuie” să fie deja în
+ * cache: pe Wi-Fi-ul blocat din sală, importul cerut abia atunci putea întârzia PNG-urile. Prin lib/share, ca desenul
+ * să refolosească același import. Nu respinge niciodată.
+ */
+export const warmShare = (): Promise<void> =>
+  import("@/lib/share").then(
+    (s) => s.warmShareAssets(),
+    () => undefined,
+  );
 
 /** Economizorul de date al telefonului (Chrome Android; Safari nu are `connection`). */
 export function saveDataOn(nav: Nav | undefined): boolean {
