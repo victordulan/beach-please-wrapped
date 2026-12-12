@@ -184,3 +184,50 @@ describe("quiz pe slide-ul seturilor (Wrapped la nivel Spotify, #22)", () => {
     expect(quizOf([set("Alfa", 30, 1), set("Beta", 30, 2)])).toBeUndefined();
   });
 });
+
+describe("rezumatul de pe outro (cardul final de share, #22)", () => {
+  const set = (artist: string, minutes: number, k: number) => ({
+    slotId: `s${k}`,
+    artist,
+    stageId: "main",
+    day: 1 + (k % 2),
+    mediaIds: ["m"],
+    firstAt: new Date(2026, 6, 9, 18 + k),
+    lastAt: new Date(2026, 6, 9, 18 + k, minutes),
+    minutes,
+  });
+  const full: WrappedStats = {
+    ...empty,
+    photoCount: 120,
+    daysPresent: [1, 2, 3],
+    sets: [set("Alfa", 70, 1), set("Beta", 30, 2), set("Gama", 45, 3), set("Delta", 10, 4), set("Eta", 20, 5), set("Zeta", 5, 6)],
+    latestShot: { at: new Date("2026-07-11T04:12:00+03:00"), label: "04:12" },
+    topMosh: { score: 87, peakG: 3.1, at: new Date(), song: null, source: "live" },
+  };
+  const summaryOf = (st: WrappedStats) => buildSlides(st, "night_shift", null, opts).find((s) => s.key === "outro")?.summary;
+
+  it("tipul, top 5 seturi după minute și cifrele cheie", () => {
+    const sum = summaryOf(full);
+    expect(sum?.persona).toMatch(/Night Shift/);
+    expect(sum?.topSets).toEqual(["Alfa", "Gama", "Beta", "Eta", "Delta"]);
+    expect(sum?.stats).toEqual([
+      { label: "Seturi", value: "6" },
+      { label: "La concerte", value: "3h 00m" },
+      { label: "Zile", value: "3" },
+      { label: "Ultima poză", value: "04:12" },
+      { label: "Mosh", value: "87" },
+    ]);
+    expect(sum?.festival).toBe("Demo Fest");
+  });
+
+  it("fără date → fără cifre goale (nu „0 seturi”, nu „Mosh —”)", () => {
+    const sum = summaryOf(empty);
+    expect(sum?.topSets).toEqual([]);
+    expect(sum?.stats).toEqual([]);
+  });
+
+  it("Wrapped doar din lineup → fără „Ultima poză”", () => {
+    const sum = summaryOf({ ...full, photoCount: 0, latestShot: null, topMosh: null });
+    expect(sum?.stats.map((x) => x.label)).toEqual(["Seturi", "La concerte", "Zile"]);
+  });
+});

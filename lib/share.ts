@@ -1,6 +1,6 @@
 // Story → PNG 1080×1920 desenat direct pe Canvas 2D (nu screenshot din DOM: html-to-image are bug-uri pe Safari).
 import { slideTheme } from "@/lib/slideTheme";
-import type { SlideData } from "@/lib/types";
+import type { SlideData, WrappedSummary } from "@/lib/types";
 
 export const STORY_W = 1080;
 export const STORY_H = 1920;
@@ -138,7 +138,12 @@ export async function drawSlide(
     ctx.globalAlpha = 1;
   }
 
-  // Jos: de unde își face și privitorul Wrapped-ul (link + QR mic în colț).
+  drawFooter(ctx, t.ink, footer, extras);
+}
+
+/** Jos: de unde își face și privitorul Wrapped-ul (link + QR mic în colț). */
+function drawFooter(ctx: CanvasRenderingContext2D, ink: string, footer: string, extras: StoryExtras) {
+  ctx.textBaseline = "top";
   const qr = extras.qr ?? null;
   const textMaxW = STORY_W - PAD * 2 - (qr ? QR_SIZE + 32 : 0);
   const bottom = STORY_H - PAD;
@@ -148,8 +153,8 @@ export async function drawSlide(
     ctx.roundRect(STORY_W - PAD - QR_SIZE - 12, bottom - QR_SIZE - 12, QR_SIZE + 24, QR_SIZE + 24, 20);
     ctx.fill();
     ctx.drawImage(qr, STORY_W - PAD - QR_SIZE, bottom - QR_SIZE, QR_SIZE, QR_SIZE);
-    ctx.fillStyle = t.ink;
   }
+  ctx.fillStyle = ink;
   if (extras.link) {
     ctx.font = `800 40px ${FONT}`;
     ctx.fillText(`Fă-ți și tu Wrapped-ul:`, PAD, bottom - 92, textMaxW);
@@ -161,6 +166,88 @@ export async function drawSlide(
     ctx.fillText(footer, PAD, bottom - (extras.link ? 150 : 40), textMaxW);
     ctx.globalAlpha = 1;
   }
+}
+
+/** Fontul de titluri al paginii (Archivo, din next/font), condensat dacă browserul știe; altfel fontul sistemului. */
+function displayFamily(ctx: CanvasRenderingContext2D): string {
+  const fam = typeof document === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim();
+  if ("fontStretch" in ctx) (ctx as CanvasRenderingContext2D & { fontStretch: string }).fontStretch = "extra-condensed";
+  return fam ? `${fam}, ${FONT}` : FONT;
+}
+
+/** Textul tăiat cu „…” ca să încapă pe un rând. */
+function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+
+/**
+ * Cardul-rezumat de la final (ca la Spotify): tipul tău, top seturi și cifrele cheie, pe un singur PNG 1080×1920.
+ * Culorile vin din tema slide-ului „outro” (lib/slideTheme.ts), ca să arate ca restul story-ului.
+ */
+export function drawSummary(ctx: CanvasRenderingContext2D, sum: WrappedSummary, footer = "", extras: StoryExtras = {}): void {
+  const t = slideTheme("outro");
+  const g = ctx.createLinearGradient(0, 0, 0, STORY_H);
+  for (const [at, c] of t.stops) g.addColorStop(at, c);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, STORY_W, STORY_H);
+  ctx.textBaseline = "top";
+  const maxW = STORY_W - PAD * 2;
+  const disp = displayFamily(ctx);
+  let y = PAD + 24;
+
+  const label = (text: string, color = "rgba(255,255,255,0.6)") => {
+    ctx.fillStyle = color;
+    ctx.font = `800 32px ${FONT}`;
+    ctx.fillText(text.toUpperCase(), PAD, y, maxW);
+    y += 56;
+  };
+
+  label(`Wrapped · ${sum.festival}`, t.accent);
+  y += 24;
+  label("Tipul tău");
+  ctx.fillStyle = t.ink;
+  ctx.font = `900 120px ${disp}`;
+  for (const l of wrap(ctx, sum.persona.toUpperCase(), maxW).slice(0, 2)) {
+    ctx.fillText(l, PAD, y);
+    y += 112;
+  }
+  y += 64;
+
+  if (sum.topSets.length) {
+    label("Top seturi");
+    for (const [k, artist] of sum.topSets.entries()) {
+      ctx.font = `900 76px ${disp}`;
+      ctx.fillStyle = t.accent;
+      ctx.fillText(String(k + 1), PAD, y);
+      ctx.fillStyle = t.ink;
+      ctx.fillText(fit(ctx, artist.toUpperCase(), maxW - 80), PAD + 80, y);
+      y += 92;
+    }
+    y += 48;
+  }
+
+  // cifrele, pe două coloane
+  const colW = maxW / 2;
+  sum.stats.forEach((st, k) => {
+    const x = PAD + (k % 2) * colW;
+    const yy = y + Math.floor(k / 2) * 190;
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    ctx.font = `800 30px ${FONT}`;
+    ctx.fillText(st.label.toUpperCase(), x, yy, colW - 24);
+    ctx.fillStyle = k === 0 ? t.accent : t.ink;
+    // cifra se micșorează până încape (ex. „11h 20m”), nu se taie
+    let size = 112;
+    do {
+      ctx.font = `900 ${size}px ${disp}`;
+      size -= 8;
+    } while (size >= 64 && ctx.measureText(st.value).width > colW - 24);
+    ctx.fillText(st.value, x, yy + 44, colW - 24);
+  });
+
+  drawFooter(ctx, t.ink, footer, extras);
 }
 
 async function qrBitmap(url: string): Promise<ImageBitmap | null> {
@@ -187,6 +274,14 @@ export async function buildStoryFiles(slides: SlideData[], footer = ""): Promise
     await drawSlide(ctx, s, footer, { link, qr });
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
     if (blob) files.push(new File([blob], `wrapped-${s.key}.png`, { type: "image/png" }));
+  }
+  // ultimul fișier din „Distribuie tot”: cardul-rezumat (doar când story-ul are outro cu rezumat)
+  const sum = slides.find((s) => s.summary)?.summary;
+  if (sum) {
+    ctx.clearRect(0, 0, STORY_W, STORY_H);
+    drawSummary(ctx, sum, footer, { link, qr });
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    if (blob) files.push(new File([blob], "wrapped-rezumat.png", { type: "image/png" }));
   }
   qr?.close();
   return files;

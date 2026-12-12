@@ -2,7 +2,7 @@
 // și pe canvas (export, Task 8). Fără nume de festival aici: vin din opțiuni (data/).
 import { PERSONAS } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
-import type { PersonaId, SlideData, WrappedStats } from "@/lib/types";
+import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/types";
 import { localHHMM } from "@/lib/festival";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
@@ -34,6 +34,26 @@ function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
   if (top.length < 2 || top[0][1] === top[1][1]) return {};
   const options = top.map(([a]) => a).sort((a, b) => a.localeCompare(b, "ro"));
   return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0][0]) } };
+}
+
+/** Cardul-rezumat de la final: doar cifre care există (fără „0 seturi” sau „Mosh —”). */
+function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): WrappedSummary {
+  const mins = new Map<string, number>();
+  for (const m of s.sets) mins.set(m.artist, (mins.get(m.artist) ?? 0) + m.minutes);
+  const total = s.sets.reduce((a, m) => a + m.minutes, 0);
+  const p = PERSONAS[persona];
+  const stats: WrappedSummary["stats"] = [];
+  if (s.sets.length) stats.push({ label: "Seturi", value: String(s.sets.length) });
+  if (total > 0) stats.push({ label: "La concerte", value: hm(total) });
+  if (s.daysPresent.length) stats.push({ label: "Zile", value: String(s.daysPresent.length) });
+  if (s.latestShot) stats.push({ label: "Ultima poză", value: localHHMM(s.latestShot.at) });
+  if (s.topMosh && s.topMosh.score > 0) stats.push({ label: "Mosh", value: String(Math.round(s.topMosh.score)) });
+  return {
+    festival,
+    persona: `${p.emoji} ${p.name}`,
+    topSets: [...mins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([a]) => a),
+    stats,
+  };
 }
 
 export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText, o: SlideOptions): SlideData[] {
@@ -154,6 +174,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
     big: `${o.festivalName} ${o.nextEdition}`,
     sub: cap?.outro ?? "Presale-ul e deschis.",
     ...aiMark(cap?.outro),
+    summary: summaryOf(s, persona, o.festivalName),
   });
 
   return out;
