@@ -3,7 +3,7 @@
 import { PERSONAS } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/types";
-import { localHHMM } from "@/lib/festival";
+import { FESTIVAL_BRAND, localHHMM } from "@/lib/festival";
 import type { MoshSessionStats } from "@/lib/mosh/session";
 import { plural } from "@/lib/crew";
 
@@ -170,7 +170,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
             ? `La „${m.song.title}" – ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
             : m.song?.artist
               ? `În timpul setului ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
-              : (cap?.mosh ??
+              : (cap?.mosh || // gol = textul AI nu e pentru vârful ăsta (demo cu vârf live): textul local
                 (m.source === "video"
                   ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
                   : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`)),
@@ -213,12 +213,17 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
     badge: ai?.personaLine ? "text generat cu AI" : undefined,
   });
 
+  // D3: ultimul slide spune MEREU presale-ul. Caption-ul AI („ne vedem la anul…”) stă înaintea liniei fixe, nu în locul
+  // ei; dacă AI-ul pomenește el presale-ul (poate greși data/ediția), rămâne doar linia fixă. OutroScene (L2) desenează
+  // `sub` întreg, deci ambele propoziții ajung pe proiector și în PNG.
+  const presale = `Presale-ul pentru ${o.nextEdition || FESTIVAL_BRAND.nextEdition} e deschis.`;
+  const aiOutro = cap?.outro?.trim() && !/presale/i.test(cap.outro) ? cap.outro.trim() : null;
   out.push({
     key: "outro",
     title: "Ne vedem la anul",
     big: `${o.festivalName} ${o.nextEdition}`,
-    sub: cap?.outro ?? "Presale-ul e deschis.",
-    ...aiMark(cap?.outro),
+    sub: aiOutro ? `${aiOutro}${/[.!?…]$/.test(aiOutro) ? "" : "."} ${presale}` : presale,
+    ...aiMark(aiOutro),
     summary: summaryOf(s, persona, o.festivalName),
   });
 
