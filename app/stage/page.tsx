@@ -89,7 +89,10 @@ export default function StagePage() {
     }, REBROADCAST_MS);
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
-      if (e.key === "o" || e.key === "O") setOperator((v) => !v);
+      if (e.key === "o" || e.key === "O") {
+        e.preventDefault(); // altfel „o” ajunge în câmpul care primește focus
+        setOperator((v) => !v);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
