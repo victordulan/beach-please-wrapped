@@ -1,6 +1,10 @@
 // Calculele dashboard-ului (issue #10), pure, ca să le putem testa și explica la întrebările juriului.
 
-/** Câți prieteni aduce fiecare share: click-uri pe invitații / story-uri distribuite. null când nu avem share-uri. */
+/**
+ * Câți prieteni aduce fiecare share: click-uri pe invitații / story-uri distribuite. null când nu avem share-uri.
+ * NU se afișează pe dashboard (13 dec): QR-ul din imaginea distribuită și invitațiile au trasee diferite, iar
+ * invite_click nu prinde scanările QR-ului, deci raportul ar subestima/amesteca două canale.
+ */
 export function kFactor(inviteClicks: number, storiesShared: number): number | null {
   return storiesShared > 0 ? inviteClicks / storiesShared : null;
 }

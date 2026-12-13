@@ -4,7 +4,7 @@
 // Cerul de aurora se mișcă lent, soarele urcă și se aprinde odată cu progresul, inelele (vinil + cadran) se rotesc,
 // pașii se aprind pe rând, iar procentul numără în sus. La „gata” (etapa textelor) pornește o singură explozie de lumină.
 // Performanță: doar transform/opacity pe câteva straturi, gradiente fără blur; prefers-reduced-motion = static.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Horizon } from "@/components/brand/Horizon";
 import { displayFont, Screen } from "@/components/wrapped/ui";
 import { isIOSDevice } from "@/lib/inApp";
@@ -39,17 +39,22 @@ const PHASE_SPAN: Record<Progress["phase"], [number, number]> = {
 const preparingText = () =>
   isIOSDevice() ? "iPhone pregătește pozele…" : "Telefonul pregătește pozele…";
 
-/** Cifra urcă lin spre țintă (contor), fără să coboare. */
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(cb: () => void) {
+  const mq = window.matchMedia?.(REDUCE_QUERY);
+  mq?.addEventListener?.("change", cb);
+  return () => mq?.removeEventListener?.("change", cb);
+}
+const readReduced = () => !!window.matchMedia?.(REDUCE_QUERY).matches;
+
+/** Cifra urcă lin spre țintă (contor), fără să coboare. Cu prefers-reduced-motion: direct ținta, fără animație. */
 function useTicker(target: number) {
+  const reduced = useSyncExternalStore(subscribeReduced, readReduced, () => false);
   const [v, setV] = useState(0);
   const cur = useRef(0);
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      cur.current = target;
-      setV(target);
+    if (reduced) {
+      cur.current = target; // ținta se afișează derivat (mai jos), fără setState în efect
       return;
     }
     let raf = 0;
@@ -66,8 +71,8 @@ function useTicker(target: number) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return v;
+  }, [target, reduced]);
+  return reduced ? target : v;
 }
 
 const CSS = `

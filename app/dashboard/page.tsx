@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import sim from "@/data/dashboard-sim.json";
 import { FESTIVAL, FESTIVAL_BRAND } from "@/lib/festival";
 import { AftrLogo } from "@/components/brand/Logo";
-import { compact, kFactor, reachValue } from "@/lib/dashboard";
+import { compact, reachValue } from "@/lib/dashboard";
 import { eventCountsStatus } from "@/lib/events";
 import {
   deltaSince,
@@ -252,7 +252,8 @@ export default function DashboardPage() {
   const { counts, unique, base } = live;
   const d = base ? deltaSince(counts, base.counts) : null;
   const du = base ? deltaSince(unique, base.unique) : null;
-  const k = kFactor(counts.invite_click ?? 0, counts.story_shared ?? 0);
+  // K-factor ascuns (noaptea de 13 dec): QR-ul din imaginea distribuită și invitațiile au trasee diferite, iar
+  // invite_click nu numără scanările QR-ului, deci raportul invite_click / story_shared n-ar fi onest.
 
   // Festivalul întreg: doar simulare, fără să adunăm cifrele reale (altfel „Simulat” ar minți).
   const reach = reachValue(sim.storiesShared, sim.avgStoryViews, sim.cpmUsdLow, sim.cpmUsdHigh);
@@ -353,7 +354,7 @@ export default function DashboardPage() {
                 )}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-5 lg:gap-x-0">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4 lg:gap-x-0">
               <LiveStat
                 label={live.sim ? "Wrapped-uri" : "Wrapped-uri reale"}
                 value={real(counts.wrapped_generated ?? 0)}
@@ -375,11 +376,6 @@ export default function DashboardPage() {
                 label="Click-uri pe presale"
                 value={real(counts.presale_click ?? 0)}
                 delta={deltaOf(d, "presale_click")}
-              />
-              <LiveStat
-                label="K-factor"
-                value={!live.hasData ? real(0) : k === null ? "—" : k.toFixed(2).replace(".", ",")}
-                explain="Câți prieteni aduce fiecare share."
               />
             </div>
           </section>
