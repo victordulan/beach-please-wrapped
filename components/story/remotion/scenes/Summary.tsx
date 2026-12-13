@@ -18,7 +18,7 @@ import { PERSONAS } from "@/lib/ai/personas";
 import { AURA_BLOOM } from "@/lib/aura";
 import { alpha, BRAND as B, dName, dNum, HEAT, MIX, TYPE } from "@/lib/brand";
 import { countAt, EASE, fadeAt, springAt } from "@/lib/motion";
-import { framesOf } from "@/lib/quizFlow";
+import { framesOf, minutesSourceRo } from "@/lib/quizFlow";
 import { deRo } from "@/lib/ro";
 import type { PersonaId } from "@/lib/types";
 import { Beat, fitName, Line, Tag } from "../kit";
@@ -533,7 +533,7 @@ export function SummaryScene({ slide, x }: SceneProps) {
             <div style={{ position: "absolute", ...rel(IN_X, L.tagY) }}>
               <Beat at={TAG_AT} y={12}>
                 <Tag kind="estimat" color={B.white}>
-                  Minute estimate din orele pozelor.
+                  {`Minute ${minutesSourceRo(x.source)}.`}
                 </Tag>
               </Beat>
             </div>

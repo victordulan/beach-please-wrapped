@@ -106,6 +106,26 @@ export type StoryExtras = {
     /** demo + vârf de festival: eticheta „Simulat” */
     simulated: boolean;
   };
+  /**
+   * „Scena ta”: timpul în zona scenelor, din intervale (GPS, simulare GPS sau scanări). Câmpul există ⇔ sunt vizite
+   * valide ⇔ cardul apare. Textele vin gata făcute din lib/stageCard.ts (fără artiști, fără „poze”).
+   */
+  stage?: {
+    /** scena dominantă sau „La egalitate” */
+    hero: string;
+    /** „1h 10m în zona scenelor” */
+    totalLine: string;
+    /** câte un rând pe scenă, în ordinea minutelor; share = proporția din timpul atribuit (0..1) */
+    rows: { name: string; label: string; share: number; top: boolean }[];
+    /** propoziția din date (local, fără AI) */
+    line: string;
+    /** „Estimare GPS”, „Simulare GPS”, „Scanări simulate” */
+    sourceLabel: string;
+    /** notă opțională (ex. diferența dintre timpul în zonă și minutele la concerte, ambiguitate) */
+    note?: string;
+  };
+  /** Sursa poveștii fără poze: schimbă etichetele „din orele pozelor” (Minutes, Top5, Summary). Lipsă = poze. */
+  source?: "photos" | "ticket" | "gps" | "replay";
   /** Chip-urile de pe persona: doar reguli adevărate, regula persona-ului întâi (own). Max 3. */
   personaFacts?: { label: string; own: boolean }[];
 };

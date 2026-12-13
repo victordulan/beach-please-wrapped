@@ -7,6 +7,7 @@ export * from "./Quiz";
 export * from "./Sets";
 export * from "./Top5";
 export * from "./Ontime";
+export * from "./Stage";
 export * from "./FirstLast";
 export * from "./Golden";
 export * from "./Night";

@@ -14,6 +14,7 @@ import { capRo, deRo, durLong, durShort, fmtInt, unitRo, weekdayRo } from "@/lib
 import { Bars, Beat, Eyebrow, Field, Hero, heroNumSize, Line, Spot, Tag } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
 import type { SceneProps } from "./shared";
+import { minutesSourceRo } from "@/lib/quizFlow";
 
 // ── Cadranul: 60 de gradații (o „secundă” pe gradație), centrul în afara ecranului, la dreapta eroului ──────────
 const DIAL = { cx: 1090, cy: 560, r: 310, minor: 22, major: 46, degPerFrame: 0.2 }; // 6°/s: o gradație pe secundă
@@ -327,7 +328,7 @@ export function MinutesScene({ c, x }: SceneProps) {
       )}
       <div style={{ position: "absolute", left: PAD, top: kicker ? TAG_Y : KICKER_Y }}>
         <Beat at={T.tag} y={12}>
-          <Tag kind="estimat" color={ink}>Estimat din orele pozelor, set cu set.</Tag>
+          <Tag kind="estimat" color={ink}>{x.source && x.source !== "photos" ? `Minute ${minutesSourceRo(x.source)}.` : "Estimat din orele pozelor, set cu set."}</Tag>
         </Beat>
       </div>
     </AbsoluteFill>
