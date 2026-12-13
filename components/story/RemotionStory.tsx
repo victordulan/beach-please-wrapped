@@ -841,6 +841,9 @@ export default function RemotionStory({
               compositionHeight={STORY_H}
               fps={FPS}
               autoPlay
+              // D1 (03:30): fără gest pe pagină (QR, reîncărcare) AudioContext-ul Remotion rămâne suspendat și autoPlay
+              // stătea pe cadrul 0. Povestea n-are media Remotion (muzica e StoryMusic, Web Audio), deci pornim mut.
+              initiallyMuted
               loop={false}
               moveToBeginningWhenEnded={false}
               clickToPlay={false}

@@ -20,6 +20,7 @@ import { type AftrSession, parseAftrSession } from "@/lib/aftrSession";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 import { buildIntervalStory, buildTicketIntervalStory } from "@/lib/gpsStory";
+import { SIMULATED_REF } from "@/lib/simulated";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
 import { pickWrappedPeak, type WrappedPeak } from "@/lib/moshRef";
 import { type StageTimeSummary, stageTimeOfSession, stageTimeOfTicket } from "@/lib/stageTime";
@@ -100,7 +101,7 @@ export default function TicketPage() {
     try {
       history.replaceState(null, "", ticketHref(location.href, t.ticket.code));
     } catch {}
-    if (firstOpenOfTicket(t.ticket.code, store("session"))) track("wrapped_generated", "ticket");
+    if (firstOpenOfTicket(t.ticket.code, store("session"))) track("wrapped_generated", SIMULATED_REF); // biletele sunt simulate: /dashboard le scade (n_demo)
   }
 
   function startTicket() {
@@ -175,7 +176,7 @@ export default function TicketPage() {
     try {
       history.replaceState(null, "", ticketHref(location.href, t.ticket.code));
     } catch {}
-    if (firstOpenOfTicket(t.ticket.code, store("session"))) track("wrapped_generated", "ticket");
+    if (firstOpenOfTicket(t.ticket.code, store("session"))) track("wrapped_generated", SIMULATED_REF); // biletele sunt simulate: /dashboard le scade (n_demo)
   }
 
   useEffect(() => {
