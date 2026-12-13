@@ -312,6 +312,9 @@ export default function DashboardPage() {
   const [view, setView] = useState<"panou" | "artisti">("panou");
   const [simMode, setSimMode] = useState<boolean | null>(null);
   useEffect(() => setSimMode(new URLSearchParams(window.location.search).has("sim")), []); // eslint-disable-line react-hooks/set-state-in-effect
+  // Victor, 13 dec: „Top 10 moshpit-uri” (simulat) doar la /dashboard?top10, ca să-l vadă înainte să decidă; implicit ascuns
+  const [top10, setTop10] = useState(false);
+  useEffect(() => setTop10(new URLSearchParams(window.location.search).has("top10")), []); // eslint-disable-line react-hooks/set-state-in-effect
   const heat = useSongHeat(simMode === false);
 
   useEffect(() => {
@@ -573,6 +576,29 @@ export default function DashboardPage() {
                 </p>
               </div>
             </div>
+
+            {/* ?top10: clasamentul simulat al pit-urilor, mic, sub proiecție (data/dashboard-sim.json) */}
+            {top10 && (
+              <div className="mt-4 min-w-0" aria-label="Top 10 moshpit-uri, simulat">
+                <h3 className="flex items-center gap-2 text-[clamp(13px,1.6vh,16px)] font-semibold text-white/75">
+                  Top 10 moshpit-uri <SimChip />
+                </h3>
+                <ol className="mt-1 grid grid-cols-1 gap-x-5 sm:grid-cols-2 lg:grid-cols-5">
+                  {sim.topMoshes.slice(0, 10).map((m, i) => (
+                    <li
+                      key={`${m.artist}-${m.title}`}
+                      className="flex min-w-0 items-baseline justify-between gap-2 border-t border-white/[0.09] py-[3px] text-[clamp(11px,1.4vh,14px)] text-white/70"
+                    >
+                      <span className="min-w-0 truncate" title={`${m.title} de ${m.artist} (simulat)`}>
+                        <span className="mr-1.5 inline-block w-[2ch] text-right text-white/45 tabular-nums">{i + 1}</span>
+                        <b className="font-semibold text-white/85">{m.title}</b> <span className="text-white/50">· {m.artist}</span>
+                      </span>
+                      <span className="font-black text-white/80 tabular-nums">{m.score}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </section>
         </>
       )}

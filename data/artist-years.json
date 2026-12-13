@@ -1,0 +1,2544 @@
+{
+ "_note": "Ani de lansare pentru „vârsta muzicală” (surse publice: Wikipedia, Discogs, Deezer/Spotify via musicmetricsvault/kworb, Genius, presă; 13 dec 2026). debut = prima lansare notabilă; hits = 3–5 piese cunoscute cu anul lansării; coreYear = mediana anilor din hits (rotunjit în sus); null = necunoscut, nu inventat. songs = anul original al pieselor din setlists.json (lipsesc cele nelansate/negăsite). confidence low = DJ/act local cu identitate sau ani neverificați.",
+ "artists": {
+  "Dulka": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.radioimpuls.ro/miercuri-8-iulie-incepe-beach-please-2026-cine-sunt-artistii-care-vor-face-show-pe-scenele-de-la-costinesti-programul-pe-zile-si-ore-20536340",
+    "https://api.deezer.com/artist/12365188/albums"
+   ],
+   "note": "identity not confirmed (Essence opener); a 'DULKA' on Deezer has singles from 2024 (Namemiki) and 2026 but no link to the festival act"
+  },
+  "Iorga": {
+   "debut": 2024,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "Floare la Rever (Iorga Edit)",
+     "year": 2024
+    },
+    {
+     "title": "Coloana Infinita (Iorga Remix)",
+     "year": 2024
+    },
+    {
+     "title": "La Sovata (Iorga Remix)",
+     "year": 2025
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://api.deezer.com/artist/95289012/albums",
+    "https://zilesinopti.ro/evenimente/beach-please-party-nibiru-erika-isac/"
+   ],
+   "note": "Bucharest DJ/producer known for 'Romanian Edits' (edits of old Romanian songs, first EPs late 2024); years are of his edits, originals are decades older"
+  },
+  "Vanilla": {
+   "debut": 2025,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "PRIETENA TA",
+     "year": 2025
+    },
+    {
+     "title": "TRECI PESTE",
+     "year": 2026
+    },
+    {
+     "title": "DEUCESS",
+     "year": 2026
+    },
+    {
+     "title": "CAND VINE NOAPTEA",
+     "year": 2025
+    },
+    {
+     "title": "FATA DIN FAVELA",
+     "year": 2025
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://kworb.net/spotify/artist/1fofiypUoSWqYH2i4frmHn.html",
+    "https://api.deezer.com/artist/333623861/albums",
+    "https://soundcharts.com/pt/song/2cd6f3f7-721b-4b22-bb1c-164e853ca146"
+   ],
+   "note": "Romanian VANILLA (not the US/UK acts of same name); first release PRIETENA TA feat. Dj Nattan (Apr 2025); DEUCESS is Berechet feat. Vanilla"
+  },
+  "DJ Na-No (DJ Nano)": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.romaniaexperience.com/?p=6873",
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli",
+    "https://viberate.com/artist/na-no"
+   ],
+   "note": "Lineups list him as 'DJ Nano (6ix9ine DJ)' (tour DJ); no verifiable bio/debut found. A Constanta remixer 'NA-NO' exists on Viberate but is not confirmed to be the same person."
+  },
+  "Lazy Ed": {
+   "debut": 2016,
+   "coreYear": 2026,
+   "hits": [
+    {
+     "title": "Mă sună nebunele",
+     "year": 2026
+    },
+    {
+     "title": "Mor după tine",
+     "year": 2026
+    },
+    {
+     "title": "Taj Mahal",
+     "year": 2026
+    },
+    {
+     "title": "Îmi place când",
+     "year": 2025
+    },
+    {
+     "title": "Balans",
+     "year": 2026
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://kworb.net/spotify/artist/23l5vFzRRC5iUKVCH2eb4T.html",
+    "https://api.deezer.com/artist/52253372/albums"
+   ],
+   "note": "earliest single on Deezer 2016 (Mileniu 4); breakthrough 2025-2026"
+  },
+  "DJ Lucian": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Generic DJ name; no identifiable profile tied to the festival."
+  },
+  "Killa Fonic": {
+   "debut": 2013,
+   "coreYear": 2021,
+   "hits": [
+    {
+     "title": "Niciun Glonț Nu Doare Cât Dragostea",
+     "year": 2021
+    },
+    {
+     "title": "Cum Am Știut",
+     "year": 2022
+    },
+    {
+     "title": "Brasileira",
+     "year": 2022
+    },
+    {
+     "title": "Miami Bici",
+     "year": 2020
+    },
+    {
+     "title": "Bambolina",
+     "year": 2019
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Killa_Fonic",
+    "https://www.musicmetricsvault.com/artists/killa-fonic/20SBqzpuFoymhieHTNHUgl",
+    "https://kworb.net/spotify/artist/20SBqzpuFoymhieHTNHUgl.html"
+   ],
+   "note": "debut = mixtape Lord de cartier (2013)"
+  },
+  "Șatra B.E.N.Z.": {
+   "debut": 2015,
+   "coreYear": 2018,
+   "hits": [
+    {
+     "title": "Prietena ta",
+     "year": 2023
+    },
+    {
+     "title": "OU, OU",
+     "year": 2023
+    },
+    {
+     "title": "Dubai",
+     "year": 2018
+    },
+    {
+     "title": "Adidasii",
+     "year": 2018
+    },
+    {
+     "title": "Vise de Peste",
+     "year": 2015
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/satra-benz/3ZxemCGQmRuqoBPhQP5Gut",
+    "https://kworb.net/spotify/artist/3ZxemCGQmRuqoBPhQP5Gut.html",
+    "https://en.wikipedia.org/wiki/Killa_Fonic"
+   ],
+   "note": "Romanian trap group founded 2015 (O.$.O.D., 2015); Dubai/Adidasii years are Spotify release dates (O.$.O.D. II era, possibly 2017 on YouTube); older YouTube-only hits not chart-tracked"
+  },
+  "Albert NBN": {
+   "debut": 2020,
+   "coreYear": 2023,
+   "hits": [
+    {
+     "title": "Terorist",
+     "year": 2023
+    },
+    {
+     "title": "BETO DANCE",
+     "year": 2023
+    },
+    {
+     "title": "BETO",
+     "year": 2020
+    },
+    {
+     "title": "M6",
+     "year": 2020
+    },
+    {
+     "title": "Victoria",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/albertnbn/33CSqdyro89aOFiZb5fU5U",
+    "https://kworb.net/spotify/artist/33CSqdyro89aOFiZb5fU5U.html",
+    "https://www.gandul.ro/diverse/showbiz/cate-clase-are-de-fapt-albert-nbn-trapperul-se-afla-in-mijlocul-unui-scandal-monstru-20575517"
+   ],
+   "note": "AlbertNbn; debut M6 (with MGK666, charted Sep 2020) / BETO (Oct 2020)"
+  },
+  "DJ Lucky": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Generic DJ name; no identifiable profile found."
+  },
+  "Petre Ștefan": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/petre-stefan",
+    "https://last.fm/music/Petre+Stefan/Direct+din+Tei"
+   ],
+   "note": "assumed Bucharest hip-hop/trap artist (albums Direct din Tei, Centaur 2022 per Viberate); 3 slots incl. late-night could mean DJ sets; no dated hits"
+  },
+  "Rava & Friends": {
+   "debut": 2020,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "IN LIPSA TA",
+     "year": 2022
+    },
+    {
+     "title": "BULIBA$HA",
+     "year": 2021
+    },
+    {
+     "title": "Regina Nopții",
+     "year": 2022
+    },
+    {
+     "title": "MAZDA",
+     "year": 2024
+    },
+    {
+     "title": "BELLY DANCE",
+     "year": 2023
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/rava/6ocuMBOl5OFS3AViv3DnG6",
+    "https://kworb.net/spotify/artist/6ocuMBOl5OFS3AViv3DnG6.html"
+   ],
+   "note": "Rava's own set with guests; reuses Rava entry data"
+  },
+  "Hriscu": {
+   "debut": null,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "GAIA",
+     "year": 2025
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://soundcharts.com/en/artist/541be56f-26b5-4b3e-bed7-e43e2941d4ec",
+    "https://www.viberate.com/artist/hriscu"
+   ],
+   "note": "Assumed Hriscu = rapper/trap artist from Bacau. Top tracks Nu Promit, Ocupat (w/ Tomz), HALADIT, Ultima Data, Nivele have unknown years; only GAIA (2025) dated (also De La Fum 2025, Scrapes 2024)."
+  },
+  "DJ Oldskull": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "No profile found."
+  },
+  "ApolloRed1": {
+   "debut": 2024,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "The Way Life Goes",
+     "year": 2024
+    },
+    {
+     "title": "Favorite Plug",
+     "year": 2024
+    },
+    {
+     "title": "RedFlag (feat. Nine Vicious)",
+     "year": 2025
+    },
+    {
+     "title": "Drug Love Demo 2",
+     "year": 2025
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.udiscovermusic.com/news/apollored1-africa/",
+    "https://www.hotnewhiphop.com/997418-demon-heart-radio-apollored1",
+    "https://udiscovermusic.com/news/apollored1-ar1-vs-the-world"
+   ],
+   "note": "Atlanta, first YVL (Playboi Carti) signee; 'gained traction early 2024'; RedFlag year from Tantrum EP listing (2025), less certain; possibly older SoundCloud releases"
+  },
+  "Roza (IHATEROZA)": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.radioimpuls.ro/program-pe-ore-beach-please-2026-day-1-cine-sunt-artistii-care-vor-face-show-astazi-9-iulie-la-nibiru-playboi-carti-urca-pe-main-stage-20536665"
+   ],
+   "note": "identity not found; streaming 'Roza' profiles are Belgian/Israeli/German acts, not this Romanian act"
+  },
+  "prettifun": {
+   "debut": 2022,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "Feel Like Uzi",
+     "year": 2024
+    },
+    {
+     "title": "Ice Cream",
+     "year": 2024
+    },
+    {
+     "title": "YCDL",
+     "year": 2025
+    },
+    {
+     "title": "Famous",
+     "year": 2025
+    },
+    {
+     "title": "Moon and the Stars",
+     "year": 2026
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Prettifun",
+    "https://en.wikipedia.org/wiki/Funhouse_(Prettifun_album)",
+    "https://www.hotnewhiphop.com/1006672-pretti-loves-u-2-prettifun",
+    "https://thefader.com/2026/08/20/prettifun-interview-pretti-loves-u-2-ycdl-rage"
+   ],
+   "note": "years verified (Wikipedia); hit selection is a guess, no stream counts found ('Moon and the Stars' called his #1 song in 2026). Also known as producer of Che's 'Miley Cyrus' (2024)"
+  },
+  "RYAA": {
+   "debut": 2023,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "SIMPLU",
+     "year": 2023
+    },
+    {
+     "title": "Toxic",
+     "year": 2024
+    },
+    {
+     "title": "Girl on Girl",
+     "year": 2024
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/ryaa",
+    "https://api.deezer.com/artist/166950507/albums"
+   ],
+   "note": "Romanian R&B singer; first single SIMPLU (with Exploit, Trippydadrippy, Feb 2023); small streams"
+  },
+  "DJ Woody": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.wikipedia.org/wiki/DJ_Woody"
+   ],
+   "note": "Only well-known DJ Woody is the UK turntablist (Woody Madera); no link to the festival confirmed, not assumed."
+  },
+  "Gheboasă": {
+   "debut": 2021,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "DĂ-I ȚIGANCA",
+     "year": 2022
+    },
+    {
+     "title": "Dacă n-ai bani",
+     "year": 2022
+    },
+    {
+     "title": "Habibi",
+     "year": 2022
+    },
+    {
+     "title": "Inimă de aur",
+     "year": 2022
+    },
+    {
+     "title": "Baba",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/gheboasa/2hFnOlH9Dg8zJFWwaODCWJ",
+    "https://kworb.net/spotify/artist/2hFnOlH9Dg8zJFWwaODCWJ.html",
+    "https://api.deezer.com/artist/109809842/albums"
+   ],
+   "note": "first single Strada (Feb 2021); breakthrough 2022"
+  },
+  "xaviersobased": {
+   "debut": 2020,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "Patchmade",
+     "year": 2022
+    },
+    {
+     "title": "Special",
+     "year": 2024
+    },
+    {
+     "title": "love hate",
+     "year": 2024
+    },
+    {
+     "title": "40 (with Evilgiane & Nettspend)",
+     "year": 2024
+    },
+    {
+     "title": "iPhone 16",
+     "year": 2026
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Xaviersobased",
+    "https://www.hotnewhiphop.com/974159-xaviersobased-debut-album",
+    "https://hypebeast.com/2025/8/xaviersobased-once-more-ep-osamason-stream",
+    "https://www.thefader.com/2026/02/03/7-more-xaviersobased-songs-you-need-in-your-life"
+   ],
+   "note": "Wikipedia says active since 2016, earliest listed releases are 2020 EPs; hits ranking is by press/TikTok mentions, not stream counts"
+  },
+  "U-Gin": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/u-gin"
+   ],
+   "note": "Possibly Romanian house producer U-Gin (L'appuntamento remix, Ti Amo) per Viberate; no release years found."
+  },
+  "DZWS & Lucawts": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Duo not found online (also spelled 'Lucavits' in one schedule)."
+  },
+  "Erika Isac": {
+   "debut": 2022,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "Macarena",
+     "year": 2024
+    },
+    {
+     "title": "Femei în Parlament",
+     "year": 2024
+    },
+    {
+     "title": "Industry Plant",
+     "year": 2024
+    },
+    {
+     "title": "Ratat",
+     "year": 2024
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://hotnews.ro/?p=15881",
+    "https://evz.ro/erika-isac-macarena-piesa-controversata.html",
+    "https://www.viberate.com/artist/erika-isac-1"
+   ],
+   "note": "breakthrough Macarena (14 Feb 2024); debut 2022 = album '11' per Viberate only (unverified); Ratat is with Delia"
+  },
+  "Mentol": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/mentol",
+    "https://mentol.bandcamp.com/music"
+   ],
+   "note": "Possibly Mentol, Brasov-based remix/cover producer (Beautiful Life, Cheri Cheri Lady covers); no release years found."
+  },
+  "Alex Velea": {
+   "debut": 2004,
+   "coreYear": 2012,
+   "hits": [
+    {
+     "title": "Ce ți-aș face (Selecta)",
+     "year": 2005
+    },
+    {
+     "title": "Don't Say It's Over",
+     "year": 2010
+    },
+    {
+     "title": "Minim doi",
+     "year": 2012
+    },
+    {
+     "title": "Din vina ta",
+     "year": 2014
+    },
+    {
+     "title": "Arde-mă baby",
+     "year": 2020
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://ro.wikipedia.org/wiki/Alex_Velea"
+   ],
+   "note": "active since 2004 per ro.wiki; first solo album Yamasha 2006"
+  },
+  "Nemzzz": {
+   "debut": 2018,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "Elevate",
+     "year": 2021
+    },
+    {
+     "title": "2MS",
+     "year": 2022
+    },
+    {
+     "title": "DILEMMA (feat. Central Cee)",
+     "year": 2025
+    },
+    {
+     "title": "COLD",
+     "year": 2025
+    },
+    {
+     "title": "GEEKIN",
+     "year": 2026
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Nemzzz",
+    "https://music.apple.com/us/artist/nemzzz/1434427948",
+    "https://hotnewhiphop.com/778437-nemzzz-lil-yachty-new-song-its-us"
+   ],
+   "note": "UK rapper from Manchester; debut = 'Youngest in Charge (Freestyle)' 2018, breakout 'Elevate' Oct 2021"
+  },
+  "Serr": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "No profile found (also spelled 'Ser')."
+  },
+  "DJ Cash (Young Thug DJ)": {
+   "debut": 2019,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.revolt.tv/2021/9/28/22698605/young-thug-dj-cash-interview"
+   ],
+   "note": "Memphis-born, Atlanta-based tour DJ; Young Thug's DJ since May 2019 (DJing ~7-8 years as of 2021 per Revolt). No own releases."
+  },
+  "Arias": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://zilesinopti.ro/evenimente/arias-epic-society-2/"
+   ],
+   "note": "Possibly Bucharest female DJ 'Arias' (Epic Society listing); unconfirmed, no releases."
+  },
+  "Tussin": {
+   "debut": 2019,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "Ora 6",
+     "year": 2022
+    },
+    {
+     "title": "Sensibil La Lumina",
+     "year": 2022
+    },
+    {
+     "title": "Ce Intrari Avem",
+     "year": 2022
+    },
+    {
+     "title": "FREEZING COLD",
+     "year": 2023
+    },
+    {
+     "title": "COLDBOYS",
+     "year": 2023
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/tussin/5DcOHhTZVih46OXGXHeSGb",
+    "https://kworb.net/spotify/artist/5DcOHhTZVih46OXGXHeSGb.html",
+    "https://api.deezer.com/artist/72701552/albums"
+   ],
+   "note": "first single Rechinii (Aug 2019); debut album Căpitanul (Feb 2022); FREEZING COLD is Robi feat. Tussin"
+  },
+  "Nano": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.romaniaexperience.com/?p=6873"
+   ],
+   "note": "Ambiguous: may duplicate DJ Nano (6ix9ine DJ) or be a different act; nothing verifiable."
+  },
+  "La Familia": {
+   "debut": 1997,
+   "coreYear": 2002,
+   "hits": [
+    {
+     "title": "Tupeu de borfaș",
+     "year": 1999
+    },
+    {
+     "title": "Vorbe",
+     "year": 2000
+    },
+    {
+     "title": "Zi de zi",
+     "year": 2003
+    },
+    {
+     "title": "Foame de bani",
+     "year": 2004
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://ro.wikipedia.org/wiki/La_Familia"
+   ],
+   "note": "formed 1996, first album Băieți de cartier 1997; hits chosen from wiki-highlighted singles, not stream counts"
+  },
+  "MoonSound": {
+   "debut": null,
+   "coreYear": 2023,
+   "hits": [
+    {
+     "title": "Always and Forever",
+     "year": 2023
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://www.economica.net/?p=642400",
+    "https://viberate.com/artist/moonsound",
+    "https://shazam.com/artist/moonsound/959682126"
+   ],
+   "note": "Assumed Bucharest deep-house producer MoonSound (300k+ monthly listeners in Jan 2023; album Bipolar Love 2023). Hit list is a dated single, not verified as top track."
+  },
+  "Badd G": {
+   "debut": 2021,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "FATA DIN FAVELA",
+     "year": 2025
+    },
+    {
+     "title": "Ban pe Ban",
+     "year": 2025
+    },
+    {
+     "title": "Arunca-ma La Lei",
+     "year": 2025
+    },
+    {
+     "title": "UP",
+     "year": 2026
+    },
+    {
+     "title": "Nu mă lasă în pace",
+     "year": 2026
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://kworb.net/spotify/artist/6E6YfcufPi0NVJqJqV6zBl.html",
+    "https://api.deezer.com/artist/188876687/albums",
+    "https://www.musicmetricsvault.com/artists/badd-g/6E6YfcufPi0NVJqJqV6zBl"
+   ],
+   "note": "formerly BaddGyal; first credit NBN4L with AlbertNbn (Mar 2021); solo singles from Oct 2022"
+  },
+  "YNY Sebi": {
+   "debut": 2021,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "Tarabanele",
+     "year": 2022
+    },
+    {
+     "title": "Lamborghini",
+     "year": 2024
+    },
+    {
+     "title": "Habibi",
+     "year": 2022
+    },
+    {
+     "title": "CUM SE MIȘCĂ",
+     "year": 2022
+    },
+    {
+     "title": "Dame Tu Cosita Mamacita",
+     "year": 2025
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/yny-sebi/5BUJV1dbGNb61hYPK6rhtM",
+    "https://kworb.net/spotify/artist/5BUJV1dbGNb61hYPK6rhtM.html"
+   ],
+   "note": "first releases 2021 (Hadad, Enzo Ferrari); CUM SE MIȘCĂ is Rava feat. YNY Sebi, Habibi with Gheboasă"
+  },
+  "OG Eastbull": {
+   "debut": 2017,
+   "coreYear": 2020,
+   "hits": [
+    {
+     "title": "Contactu",
+     "year": 2019
+    },
+    {
+     "title": "Contactu II",
+     "year": 2020
+    },
+    {
+     "title": "Bella giornata",
+     "year": 2018
+    },
+    {
+     "title": "Panamera",
+     "year": 2020
+    },
+    {
+     "title": "Toata Romania",
+     "year": 2021
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://api.deezer.com/artist/11343792/albums",
+    "https://www.last.fm/pl/music/OG+EASTBULL/+similar"
+   ],
+   "note": "Romanian-Italian rapper (Italian/Romanian lyrics, collabs Nane, Theo Rose, M.G.L.); first singles Oct 2017; years from Deezer release dates"
+  },
+  "DJ Andi": {
+   "debut": 2011,
+   "coreYear": 2011,
+   "hits": [
+    {
+     "title": "Happiness",
+     "year": 2011
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/dj-andi",
+    "https://last.fm/music/DJ+Andi+&+Aida/+wiki"
+   ],
+   "note": "Assumed Romanian DJ Andi (Kiss FM Romania host; Happiness feat. Stella, 4 the 1st Time feat. Aida). 2011 releases per Viberate; earlier work possible."
+  },
+  "IDK": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://zilesinopti.ro/evenimente/beach-please-festival-2026/",
+    "https://www.radioimpuls.ro/program-pe-ore-beach-please-2026-day-1-cine-sunt-artistii-care-vor-face-show-astazi-9-iulie-la-nibiru-playboi-carti-urca-pe-main-stage-20536665"
+   ],
+   "note": "identity unresolved: lineup lists plain 'IDK' with no description. Slots (Main 04:20 after Albert NBN/Badd G/YNY Sebi, plus Essence 02:00 between ROBI and Killa Fonic) look like a Romanian late-night act/DJ, not the US rapper IDK (Jason Mills). If it is the US rapper, his key years would be 2017-2019, but this was not verified"
+  },
+  "Bad & Boujee": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://api.deezer.com/artist/72701552/albums",
+    "https://www.radioimpuls.ro/miercuri-8-iulie-incepe-beach-please-2026-cine-sunt-artistii-care-vor-face-show-pe-scenele-de-la-costinesti-programul-pe-zile-si-ore-20536340"
+   ],
+   "note": "ambiguous: 90-min Essence opener, likely a party/DJ set brand; Tussin has a 2026 track 'BAD & BOUJEE' (and Migos' 2016 song) but no evidence of the act's identity"
+  },
+  "Calinacho": {
+   "debut": 2019,
+   "coreYear": 2023,
+   "hits": [
+    {
+     "title": "ultima noapte de dragoste",
+     "year": 2023
+    },
+    {
+     "title": "Lipsa Ta",
+     "year": 2022
+    },
+    {
+     "title": "Seara Mea",
+     "year": 2021
+    },
+    {
+     "title": "Uneori",
+     "year": 2025
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/calinacho/050D4ZE1dXVfLSrQADtEu3",
+    "https://kworb.net/spotify/artist/050D4ZE1dXVfLSrQADtEu3.html",
+    "https://api.deezer.com/artist/54509572/albums"
+   ],
+   "note": "first charted song Nu Stiu (2019), album PPC (Jan 2020)"
+  },
+  "DIZO": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/dizo"
+   ],
+   "note": "Only 'DIZO' found is a Romanian YouTube creator (~217k subs, hip-hop tagged) with no Spotify releases; identity unconfirmed."
+  },
+  "Serotone": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://music.apple.com/us/artist/serotone/1438511151"
+   ],
+   "note": "No Romanian act found; an Apple Music 'Serotone' artist exists but is unconfirmed."
+  },
+  "Marko Glass & Bvcovia": {
+   "debut": 2020,
+   "coreYear": 2021,
+   "hits": [
+    {
+     "title": "Glide",
+     "year": 2021
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/marko-glass",
+    "https://www.albumoftheyear.org/user/sebzilla/ratings/release-date/5/"
+   ],
+   "note": "duo: joint EPs BANDO (2020), BANDO 3 (2022), single Glide (2021); Marko Glass active since 2018; his top tracks (TYLA, Tipa Noua) undated"
+  },
+  "Churo & Farcas": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Duo not found (also spelled Churro/Forcas)."
+  },
+  "Rich Amiri": {
+   "debut": 2019,
+   "coreYear": 2023,
+   "hits": [
+    {
+     "title": "ONE CALL",
+     "year": 2023
+    },
+    {
+     "title": "AINT NOTHING",
+     "year": 2023
+    },
+    {
+     "title": "OUTTA THERE",
+     "year": 2023
+    },
+    {
+     "title": "CODEINE CRAZY",
+     "year": 2023
+    },
+    {
+     "title": "KEEP IT COOL",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Rich_Amiri",
+    "https://codamusic.me/artists/rich-amiri",
+    "https://music.apple.com/us/artist/rich-amiri/1488752057",
+    "https://www.hotnewhiphop.com/952029-grit-grace-rich-amiri"
+   ],
+   "note": "debut single 'Duwap' end of 2019; ONE CALL released 2023 (Ghetto Fabulous), charted Hot 100 in 2024"
+  },
+  "Arkan (Arkanian)": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/arkanian"
+   ],
+   "note": "Viberate lists Arkanian as a Bucharest hip-hop artist with no details; no release years found."
+  },
+  "JELEEL!": {
+   "debut": 2018,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "DIVE IN!",
+     "year": 2021
+    },
+    {
+     "title": "JELEEL JUICE!",
+     "year": 2021
+    },
+    {
+     "title": "UNCIVILIZED! (GO!)",
+     "year": 2022
+    },
+    {
+     "title": "SHOTS! (feat. Denzel Curry)",
+     "year": 2022
+    },
+    {
+     "title": "RHUDE GYAL!",
+     "year": 2025
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Jeleel",
+    "https://music.apple.com/us/artist/jeleel/1334860468",
+    "https://www.thefader.com/2022/07/12/song-you-need-jeleels-uncivilized-go-is-all-you-need-to-wake-up-this-morning"
+   ],
+   "note": "first singles 2018 ('Glo Up'); breakout 'DIVE IN!' 2021 (Apple shows 2017 on the single, Wikipedia says 2021)"
+  },
+  "Puya": {
+   "debut": 1997,
+   "coreYear": 2012,
+   "hits": [
+    {
+     "title": "Undeva-n Balkani",
+     "year": 2009
+    },
+    {
+     "title": "Maidanez",
+     "year": 2012
+    },
+    {
+     "title": "Strigă!",
+     "year": 2014
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://ro.wikipedia.org/wiki/Puya",
+    "https://stirileprotv.ro/show-buzz/muzica/puya-este-pe-locul-1-cu-undeva-n-balkani.html"
+   ],
+   "note": "debut = first La Familia album 1997; first solo album 2008"
+  },
+  "Ski Mask the Slump God": {
+   "debut": 2016,
+   "coreYear": 2017,
+   "hits": [
+    {
+     "title": "Catch Me Outside",
+     "year": 2017
+    },
+    {
+     "title": "BabyWipe",
+     "year": 2017
+    },
+    {
+     "title": "Take a Step Back",
+     "year": 2016
+    },
+    {
+     "title": "Nuketown",
+     "year": 2018
+    },
+    {
+     "title": "Faucet Failure",
+     "year": 2018
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Ski_Mask_the_Slump_God",
+    "https://en.wikipedia.org/wiki/Ski_Mask_the_Slump_God_discography",
+    "https://en.wikipedia.org/wiki/You_Will_Regret"
+   ],
+   "note": "debut = Drown in Designer mixtape 2016"
+  },
+  "Remy Lewbel": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Not found (also spelled 'Remy Lebel')."
+  },
+  "ROBI": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Generic name; no profile tied to the festival."
+  },
+  "Yeat": {
+   "debut": 2018,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "Get Busy",
+     "year": 2021
+    },
+    {
+     "title": "Money So Big",
+     "year": 2021
+    },
+    {
+     "title": "Talk",
+     "year": 2022
+    },
+    {
+     "title": "IDGAF (Drake)",
+     "year": 2023
+    },
+    {
+     "title": "Breathe",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Yeat_discography",
+    "https://en.wikipedia.org/wiki/Up_2_Me",
+    "https://en.wikipedia.org/wiki/ADL_(album)",
+    "https://en.wikipedia.org/wiki/Lyfe_(EP)"
+   ],
+   "note": "debut = Deep Blue Strips EP 2018; 'Back Home' assumed ADL 2026 version (with Joji), not AftërLyfe 2023"
+  },
+  "IAN x Azteca": {
+   "debut": 2018,
+   "coreYear": 2019,
+   "hits": [
+    {
+     "title": "Nefiu",
+     "year": 2018
+    },
+    {
+     "title": "Bag Un Blunt",
+     "year": 2018
+    },
+    {
+     "title": "Player",
+     "year": 2019
+    },
+    {
+     "title": "Pala Mande",
+     "year": 2020
+    },
+    {
+     "title": "Sigur Dar Incet",
+     "year": 2020
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/azteca/5ysOQVQHHU9GJZBKmZMRHv",
+    "https://api.deezer.com/artist/60253/albums",
+    "https://api.deezer.com/artist/250474/albums"
+   ],
+   "note": "duo: joint IAN & Azteca tracks (Player also feat. Nane); member data consistent with IAN and Azteca entries"
+  },
+  "Oscar": {
+   "debut": 2018,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "Toxic",
+     "year": 2022
+    },
+    {
+     "title": "Antetokounmpo",
+     "year": 2022
+    },
+    {
+     "title": "Ok Okey",
+     "year": 2018
+    },
+    {
+     "title": "Secrete",
+     "year": 2020
+    },
+    {
+     "title": "Fantasy",
+     "year": 2025
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/oscar/6dKPNkSEQOrRRvZz63Y47F",
+    "https://kworb.net/spotify/artist/6dKPNkSEQOrRRvZz63Y47F.html",
+    "https://api.deezer.com/artist/72794972/albums"
+   ],
+   "note": "Romanian trap Oscar; debut = first singles 2018 (Neon, Ok Okey); a 2017 EP 'Stefan' on Deezer may be his or another Oscar"
+  },
+  "New Era": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Generic name; no profile found."
+  },
+  "Rava": {
+   "debut": 2020,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "IN LIPSA TA",
+     "year": 2022
+    },
+    {
+     "title": "BULIBA$HA",
+     "year": 2021
+    },
+    {
+     "title": "Regina Nopții",
+     "year": 2022
+    },
+    {
+     "title": "MAZDA",
+     "year": 2024
+    },
+    {
+     "title": "BELLY DANCE",
+     "year": 2023
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/rava/6ocuMBOl5OFS3AViv3DnG6",
+    "https://kworb.net/spotify/artist/6ocuMBOl5OFS3AViv3DnG6.html"
+   ],
+   "note": "RAVA (Bucharest trap); debut single Giulesti Crangasi (Dec 2020), debut album BULIBA$HA (Dec 2021)"
+  },
+  "Close Vibe": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "No profile found."
+  },
+  "Playboi Carti": {
+   "debut": 2017,
+   "coreYear": 2020,
+   "hits": [
+    {
+     "title": "Magnolia",
+     "year": 2017
+    },
+    {
+     "title": "Shoota",
+     "year": 2018
+    },
+    {
+     "title": "Sky",
+     "year": 2020
+    },
+    {
+     "title": "Stop Breathing",
+     "year": 2020
+    },
+    {
+     "title": "Evil J0rdan",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Music_(Playboi_Carti_album)"
+   ],
+   "note": "debut = 2017 self-titled mixtape/Magnolia (SoundCloud activity earlier); MUSIC pre-release singles dated by first drop (HBA Dec 2023, Evil J0rdan Jan 2024, K Pop Mar 2024)"
+  },
+  "Balkan": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.euronews.ro/articole/beach-please-2026-bilete-line-up-program-pe-zile-check-in-reguli"
+   ],
+   "note": "Generic name; no profile found."
+  },
+  "Deyu": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/deyu-music"
+   ],
+   "note": "Only match is 'Deyu Music' (RO electronic/dance, Viberate) - unconfirmed; also spelled 'Devu' in one schedule."
+  },
+  "AdelinMM": {
+   "debut": 2025,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "OVO",
+     "year": 2025
+    },
+    {
+     "title": "CATWALK",
+     "year": 2025
+    },
+    {
+     "title": "SELFWASH",
+     "year": 2025
+    },
+    {
+     "title": "MDS",
+     "year": 2026
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.albumoftheyear.org/user/sebzilla/ratings/single/release-date/3/",
+    "https://www.viberate.com/artist/adelinmm"
+   ],
+   "note": "debut = earliest found (LP MONEYMAKER Jun 2025); OVO = TikTok breakout; top Spotify track IZABEL MARANT undated"
+  },
+  "DJ Nasa": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://soundcharts.com/en/artist/d12da76c-e36e-11e9-9d91-549f35161576",
+    "https://viberate.com/artist/dj-nasa"
+   ],
+   "note": "Assumed Romanian DJ NASA (Dragoș Zaharia, Galați), DJ/producer in CTC / Facem Records crew; known tracks Strada Mea, Ce Crezi Tu, Instinct, 3zei but no release years found"
+  },
+  "Amuly": {
+   "debut": 2019,
+   "coreYear": 2020,
+   "hits": [
+    {
+     "title": "60 De Zile",
+     "year": 2019
+    },
+    {
+     "title": "Sensibil La Lumina",
+     "year": 2022
+    },
+    {
+     "title": "Ora 6",
+     "year": 2022
+    },
+    {
+     "title": "Aripi",
+     "year": 2020
+    },
+    {
+     "title": "Dala Dumla",
+     "year": 2020
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/amuly/03eZ4y8baXNaR68hpkkDoq",
+    "https://www.viberate.com/artist/amuly"
+   ],
+   "note": "debut = earliest top-streamed track (May 2019); dates from Spotify metadata"
+  },
+  "Cezar Guna": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://globalrecords.com/our-artists/cezar-guna/"
+   ],
+   "note": "Global Records alt R&B/hip-hop artist (b. 1996, Alexandria); titles Cerculete, Nino Nino, Aici si Acum, GATTI listed but no years found"
+  },
+  "Babasha": {
+   "debut": 2022,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "Păi Naa",
+     "year": 2024
+    },
+    {
+     "title": "Baklava",
+     "year": 2024
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.antena3.ro/show/babasha-manelist-impartit-tara-in-doua-concert-coldplay-712580.html",
+    "https://lyricsraag.com/pai-naa-babasha-ministerul-manelelor-translation/",
+    "https://www.viberate.com/artist/songs/babasha-top-songs"
+   ],
+   "note": "Vlad Babașa (b. 2002, Bacău); debut = single 'Cum Am Știut' 2022 per iTunes snippet; Baklava (with GYA) year inferred from June 2024 press; other top tracks (Nu răsăriți stele, Sheik Yo Body, Cât vrei tu) undated; first album Atipic 2025"
+  },
+  "Lucas": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://zilesinopti.ro/nibiru/"
+   ],
+   "note": "Generic name; no Beach Please/Nibiru DJ named Lucas identified"
+  },
+  "Tomi Marfă": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/tomi-marfa"
+   ],
+   "note": "hip-hop/trap from Arad; best-known track 'Valuri' but no release dates found"
+  },
+  "INNA": {
+   "debut": 2008,
+   "coreYear": 2009,
+   "hits": [
+    {
+     "title": "Hot",
+     "year": 2008
+    },
+    {
+     "title": "Amazing",
+     "year": 2009
+    },
+    {
+     "title": "Déjà Vu",
+     "year": 2009
+    },
+    {
+     "title": "Sun Is Up",
+     "year": 2010
+    },
+    {
+     "title": "Cola Song",
+     "year": 2014
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Inna_discography",
+    "https://en.wikipedia.org/wiki/Crazy_Sexy_Wild",
+    "https://dancingastronaut.com/2023/05/r3hab-and-inna-team-up-on-new-dance-pop-smash-rock-my-body/"
+   ]
+  },
+  "Deliric x Silent Strike": {
+   "debut": 2016,
+   "coreYear": 2016,
+   "hits": [
+    {
+     "title": "$Efu",
+     "year": 2016
+    },
+    {
+     "title": "Maine",
+     "year": 2016
+    },
+    {
+     "title": "Independent",
+     "year": 2016
+    },
+    {
+     "title": "Azi",
+     "year": 2019
+    },
+    {
+     "title": "Am Visat Ca Schimbam Lumea",
+     "year": 2019
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://ro.wikipedia.org/wiki/Deliric",
+    "https://www.musicmetricsvault.com/artists/deliric/357du2352LkLWerYcY49WY"
+   ],
+   "note": "duo: joint albums 2016/2019/2025; hits = Deliric top Spotify tracks dated to DxSS I (6 Jul 2016) and DxSS II era (2019); Deliric solo active since 1999"
+  },
+  "Sebbastian": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.mixcloud.com/DjayS3bastian/"
+   ],
+   "note": "Could not identify an artist spelled 'Sebbastian'; possibly a Romanian DJ (e.g. DJ S3bastian / Midi Culture) but unconfirmed"
+  },
+  "B.U.G. Mafia": {
+   "debut": 1995,
+   "coreYear": 2001,
+   "hits": [
+    {
+     "title": "Pantelimonu' petrece",
+     "year": 1996
+    },
+    {
+     "title": "Lumea e a mea",
+     "year": 1998
+    },
+    {
+     "title": "Poezie de stradă",
+     "year": 2001
+    },
+    {
+     "title": "Românește",
+     "year": 2003
+    },
+    {
+     "title": "Să cânte trompetele",
+     "year": 2014
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://ro.wikipedia.org/wiki/B.U.G._Mafia"
+   ]
+  },
+  "Vlad Flueraru": {
+   "debut": 2019,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://vladflueraru-dalvee.bandcamp.com",
+    "https://zilesinopti.ro/evenimente/vlad-flueraru-expirat-3/"
+   ],
+   "note": "Târgu Mureș rapper/producer, Facem Records; INS.PIRAT on Bandcamp Jan 2019; albums VF AISBERGULUI (Jan 2023), frateso lu flui (Jan 2025); 'Strada Mea' best-known but undated"
+  },
+  "Manuel Riva": {
+   "debut": 2016,
+   "coreYear": 2018,
+   "hits": [
+    {
+     "title": "Mhm Mhm",
+     "year": 2016
+    },
+    {
+     "title": "Sacred Touch",
+     "year": 2017
+    },
+    {
+     "title": "Miami",
+     "year": 2018
+    },
+    {
+     "title": "What Mama Said",
+     "year": 2019
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Manuel_Riva",
+    "https://en.wikipedia.org/wiki/Miami_(Manuel_Riva_song)"
+   ],
+   "note": "Debut as Manuel Riva solo (2016); earlier active in duo Deepcentral (2008-2013)"
+  },
+  "Vlad Dobrescu": {
+   "debut": 2013,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.allmusic.com/album/fiare-noi-mw0004469746",
+    "https://adevarul.ro/showbiz/muzica/video-vlad-dobrescu-membru-ctc-la-adevarul-live-1635901.html"
+   ],
+   "note": "CTC member (since 1999); debut = first solo album În Sfârșit 2013; Fiare Noi Dec 2024; no dated hit tracks"
+  },
+  "Quavo": {
+   "debut": 2013,
+   "coreYear": 2017,
+   "hits": [
+    {
+     "title": "Bad and Boujee",
+     "year": 2016
+    },
+    {
+     "title": "Congratulations",
+     "year": 2016
+    },
+    {
+     "title": "MotorSport",
+     "year": 2017
+    },
+    {
+     "title": "Stir Fry",
+     "year": 2017
+    },
+    {
+     "title": "Walk It Talk It",
+     "year": 2018
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Migos_discography",
+    "https://en.wikipedia.org/wiki/Rocket_Power_(album)",
+    "https://hypebeast.com/2025/2/quavo-trappa-rappa-single-music-video-stream"
+   ],
+   "note": "Migos member; debut = Versace (2013) breakthrough (Migos first mixtape Juug Season 2011)"
+  },
+  "N'Amour": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [],
+   "note": "No artist named N'Amour found"
+  },
+  "DOC": {
+   "debut": 2002,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/doc/6pWa7vRheyK4dmNJ2cg0gA",
+    "https://sonichits.com/video/Doc/Eu"
+   ],
+   "note": "DOC = CTC / Facem Records rapper (active since 1997); debut = CTC EP 2002 (CTC debut album 2005); no dated solo hits found"
+  },
+  "Dansen": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.soundbetter.com/profiles/616692-dansen"
+   ],
+   "note": "Possibly Romania-based house producer 'Dansen' (SoundBetter profile); no releases/years verified"
+  },
+  "Future": {
+   "debut": 2011,
+   "coreYear": 2020,
+   "hits": [
+    {
+     "title": "March Madness",
+     "year": 2015
+    },
+    {
+     "title": "Mask Off",
+     "year": 2017
+    },
+    {
+     "title": "Life Is Good",
+     "year": 2020
+    },
+    {
+     "title": "Wait for U",
+     "year": 2022
+    },
+    {
+     "title": "Like That",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Future_singles_discography"
+   ],
+   "note": "debut = first singles/mixtapes 2011 (Tony Montana)"
+  },
+  "Maximilian": {
+   "debut": 2002,
+   "coreYear": 2013,
+   "hits": [
+    {
+     "title": "Sophie",
+     "year": 2011
+    },
+    {
+     "title": "Domnișoare",
+     "year": 2013
+    },
+    {
+     "title": "Maxim, am spus!!!",
+     "year": 2013
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://ro.wikipedia.org/wiki/Maximilian_(cântăreț)",
+    "https://soundcharts.com/en/artist/11e81bbc-e24e-35a0-a021-a0369fe50396"
+   ],
+   "note": "Assumed Romanian rapper Maximilian (Claudiu Husaru, Bacău); debut = Mahsat album Laboratoru' 2002 (solo debut album 2008). Popular 'Doina'/'Didaia' years not verified, omitted"
+  },
+  "Lucian Bărbulescu": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/lucian-barbulescu"
+   ],
+   "note": "Romanian tech house DJ per Viberate (plays Royal Class); no releases/years found"
+  },
+  "IAN": {
+   "debut": 2018,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "Timeout",
+     "year": 2019
+    },
+    {
+     "title": "60 De Zile",
+     "year": 2019
+    },
+    {
+     "title": "Urgențe",
+     "year": 2022
+    },
+    {
+     "title": "La san",
+     "year": 2022
+    },
+    {
+     "title": "Lumea asta",
+     "year": 2022
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/ian/0GoJXmDr5UBG8ValCZe4om",
+    "https://kworb.net/spotify/artist/0GoJXmDr5UBG8ValCZe4om.html",
+    "https://api.deezer.com/artist/60253/albums"
+   ],
+   "note": "first singles Sep 2018; Timeout/60 de zile from Slayer era 2019 (Timeout re-peaked on charts 2023); Voodoo album 2022"
+  },
+  "Che": {
+   "debut": 2021,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "Miley Cyrus",
+     "year": 2024
+    },
+    {
+     "title": "Pizza Time",
+     "year": 2024
+    },
+    {
+     "title": "Mannequin",
+     "year": 2025
+    },
+    {
+     "title": "Dior Leopard",
+     "year": 2025
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Che_(rapper)",
+    "https://en.wikipedia.org/wiki/Rest_in_Bass",
+    "https://m.soundcloud.com/che/popular-tracks",
+    "https://www.hotnewhiphop.com/896518-che-love-mkb-stream"
+   ],
+   "note": "Atlanta rage rapper Che (Chase Mitchell); hits picked from SoundCloud play counts; Kittens/Tattoos/14 HAHAHA LOL dated 2026 from Fully Loaded EP / SoundCloud relative age"
+  },
+  "Andrew Maze": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/andrew-maze-official",
+    "https://viberate.com/artist/andrew-maze"
+   ],
+   "note": "Ambiguous: Romanian 'Andrew Maze Official' (house; Cheeky remix 2024) vs Russian Andrew Maze; identity not pinned"
+  },
+  "Sheck Wes": {
+   "debut": 2017,
+   "coreYear": 2019,
+   "hits": [
+    {
+     "title": "Mo Bamba",
+     "year": 2017
+    },
+    {
+     "title": "Live Sheck Wes",
+     "year": 2017
+    },
+    {
+     "title": "Enzo",
+     "year": 2019
+    },
+    {
+     "title": "Gang Gang",
+     "year": 2019
+    },
+    {
+     "title": "FE!N",
+     "year": 2023
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Sheck_Wes",
+    "https://en.wikipedia.org/wiki/JackBoys_2"
+   ],
+   "note": "Mo Bamba first released 2017 (single/album 2018)"
+  },
+  "Tony One": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/tony-one"
+   ],
+   "note": "Possibly Romanian hip-hop/trap artist Tony One (Viberate: 'Sistem Otoman'); unconfirmed, no years"
+  },
+  "DJ Vndrei": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [],
+   "note": "No artist DJ Vndrei found"
+  },
+  "Azteca": {
+   "debut": 2018,
+   "coreYear": 2020,
+   "hits": [
+    {
+     "title": "Nefiu",
+     "year": 2018
+    },
+    {
+     "title": "Bag Un Blunt",
+     "year": 2018
+    },
+    {
+     "title": "Pala Mande",
+     "year": 2020
+    },
+    {
+     "title": "Sigur Dar Incet",
+     "year": 2020
+    },
+    {
+     "title": "A Â",
+     "year": 2022
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/azteca/5ysOQVQHHU9GJZBKmZMRHv",
+    "https://kworb.net/spotify/artist/5ysOQVQHHU9GJZBKmZMRHv.html"
+   ],
+   "note": "Andrew-Edward Nedelcu (Romanian trap), debut single Molly with NANE (2018); many hits are joint with IAN"
+  },
+  "DJ Undoo": {
+   "debut": 2000,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.vice.com/ro/article/dj-undoo-nu-va-mai-face-niciodata-scratch-in-beci/",
+    "https://www.cevaromanesc.com/red-bull-thre3style-world-finals-w-dj-undoo-in-toronto-nov-4-9/",
+    "https://encoremusicians.com/DJ-Undoo"
+   ],
+   "note": "Romanian DJ/turntablist Alexandru Mihăilă (Bucharest); on the decks since 2000, co-founded Hades Records 2004, Red Bull Thre3style 2013; debut = start as DJ"
+  },
+  "Ursaru & Madatorricelli": {
+   "debut": 2022,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "Gagica-ta (Golden Cypher)",
+     "year": 2025
+    },
+    {
+     "title": "Ponte Pa Mi",
+     "year": 2025
+    },
+    {
+     "title": "Hai tu Maria",
+     "year": 2025
+    },
+    {
+     "title": "CATEL",
+     "year": 2025
+    },
+    {
+     "title": "Nebunatica",
+     "year": 2026
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://kworb.net/spotify/artist/3bxxzWVZpk4rfuuQUESsAy.html",
+    "https://www.musicmetricsvault.com/artists/madatorricelli/4y2uMVYqHq7SlTTfBQpdsJ",
+    "https://api.deezer.com/artist/98535572/albums",
+    "https://api.deezer.com/artist/299295421/albums"
+   ],
+   "note": "duo: joint Gagica-ta (Golden Cypher, 2025) + top solo hits of both; debut = Ursaru's first single (2022); Madatorricelli debuted Oct 2025"
+  },
+  "Supernova": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://viberate.com/artist/supernova-202"
+   ],
+   "note": "Assumed Romanian alt hip-hop artist supernOva (played Beach Please/Electric Castle per Viberate); no release years found"
+  },
+  "M.G.L.": {
+   "debut": 2023,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "Voila",
+     "year": 2024
+    }
+   ],
+   "confidence": "low",
+   "sources": [
+    "https://www.albumoftheyear.org/user/sebzilla/ratings/5/",
+    "https://shazam.com/artist/mgl/1492754137"
+   ],
+   "note": "M.G.L. = Mătăsaru George Leonard, Romanian trapper, Erika Isac's partner; debut = LP HANNIBAL LECTER 2023 (earliest found, may not be first); Voila is with Erika Isac"
+  },
+  "DJ Moon (Ken Carson DJ)": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://readdork.com/credits/dj-moon",
+    "https://last.fm/event/4878817+More+Chaos+Tour"
+   ],
+   "note": "Ken Carson's tour DJ (More Chaos Tour 2025); producer/mixing credits mostly with Playboi Carti; start year not verified"
+  },
+  "Bergh C": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [],
+   "note": "No artist named Bergh C found"
+  },
+  "Tania": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://zilesinopti.ro/evenimente/beach-please-festival-2026/"
+   ],
+   "note": "Listed on BP 2026 lineup (zilesinopti) but generic name; identity not pinned"
+  },
+  "Nouă Unșpe (911)": {
+   "debut": 2022,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "ZODIAC",
+     "year": 2024
+    },
+    {
+     "title": "REGINA",
+     "year": 2024
+    },
+    {
+     "title": "Bonnie & Clyde",
+     "year": 2022
+    },
+    {
+     "title": "SPUNE-MI",
+     "year": 2024
+    },
+    {
+     "title": "ANGELINA JOLIE",
+     "year": 2025
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.musicmetricsvault.com/artists/noua-unspe/1fYKCWegShlSGe4yATnpdp",
+    "https://lyricsraag.com/cocaina-sex-studio-54-translation/"
+   ],
+   "note": "solo trap artist (Alexandru Ghinea, Global Records, alias 911); debut = earliest top track Bonnie & Clyde (Nov 2022); album STUDIO 54 Dec 2025"
+  },
+  "Lexi (DJ Lexi)": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://zilesinopti.ro/?p=136412"
+   ],
+   "note": "Romanian DJ Lexi, resident at Kruhnen Musik Halle (zilesinopti 2019 article); no start year"
+  },
+  "HVNDS": {
+   "debut": 2016,
+   "coreYear": 2017,
+   "hits": [
+    {
+     "title": "Șatra se întoarce",
+     "year": 2017
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.vice.com/ro/article/solistul-trupei-care-a-pus-satra-benz-pe-muzica-rock/",
+    "https://events.musicofourdesire.com/artist/hvnds"
+   ],
+   "note": "Romanian alt-metal/urban-rock band (Radu Câmpeanu); first material Sept 2016; hit = remake with Șatra B.E.N.Z.; later hits not verified"
+  },
+  "SoFaygo": {
+   "debut": 2018,
+   "coreYear": 2021,
+   "hits": [
+    {
+     "title": "Knock Knock",
+     "year": 2019
+    },
+    {
+     "title": "Off the Map",
+     "year": 2020
+    },
+    {
+     "title": "MP5",
+     "year": 2021
+    },
+    {
+     "title": "Hell Yeah",
+     "year": 2022
+    },
+    {
+     "title": "MM3",
+     "year": 2025
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/SoFaygo",
+    "https://vmagazine.com/article/sofaygo-back-in-the-mix-and-feeling-the-love/",
+    "https://www.hotnewhiphop.com/960334-mania-sofaygo",
+    "https://en.wikipedia.org/wiki/Pink_Heartz"
+   ]
+  },
+  "Andrew Dum": {
+   "debut": null,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "Glamorous",
+     "year": 2025
+    },
+    {
+     "title": "Les Djinns (Andrew Dum Remix)",
+     "year": 2025
+    },
+    {
+     "title": "Changes",
+     "year": 2025
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.ravejungle.com/2025/04/04/andrew-dum-les-djinns-remix/",
+    "https://dancingastronaut.com/2025/06/andrew-dum-releases-new-single-changes-with-eran-hersh-featuring-alina-eremia/",
+    "https://www.mixgraph.io/artists/andrew-dum"
+   ],
+   "note": "Romanian melodic/Afro house producer; Glamorous w/ Eran Hersh (Armada), Changes w/ Eran Hersh & Alina Eremia; debut year not found"
+  },
+  "Tyla": {
+   "debut": 2019,
+   "coreYear": 2024,
+   "hits": [
+    {
+     "title": "Water",
+     "year": 2023
+    },
+    {
+     "title": "Truth or Dare",
+     "year": 2023
+    },
+    {
+     "title": "Jump",
+     "year": 2024
+    },
+    {
+     "title": "Push 2 Start",
+     "year": 2024
+    },
+    {
+     "title": "Chanel",
+     "year": 2025
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Tyla_(South_African_singer)"
+   ]
+  },
+  "Alb Who": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [],
+   "note": "No artist named Alb Who found"
+  },
+  "Blanco": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://www.viberate.com/artist/blanco-873",
+    "https://audiomack.com/blanc0b0urne/album/blancomat"
+   ],
+   "note": "Ambiguous name (Italian/UK/Romanian Blanco); likely Romanian rapper Blanco (album BLANCOMAT 2022) but unverified, no hit years"
+  },
+  "Don Toliver": {
+   "debut": 2017,
+   "coreYear": 2022,
+   "hits": [
+    {
+     "title": "No Idea",
+     "year": 2019
+    },
+    {
+     "title": "After Party",
+     "year": 2020
+    },
+    {
+     "title": "Too Many Nights",
+     "year": 2022
+    },
+    {
+     "title": "No Pole",
+     "year": 2023
+    },
+    {
+     "title": "Bandit",
+     "year": 2024
+    }
+   ],
+   "confidence": "high",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Don_Toliver_discography",
+    "https://en.wikipedia.org/wiki/Octane_(Don_Toliver_album)",
+    "https://en.wikipedia.org/wiki/Hardstone_Psycho",
+    "https://en.wikipedia.org/wiki/Nitrous_(album)"
+   ]
+  },
+  "Candyboii": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://events.musicofourdesire.com/artist/candyboii",
+    "https://viberate.com/artist/candyboii"
+   ],
+   "note": "Romanian trap/plugg artist (aka Candyboiishawty); tracks like Kylie Jenner, ##autist but no release years found"
+  },
+  "HrisQ": {
+   "debut": 2019,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [
+    "https://de.ra.co/dj/hrisq",
+    "https://m.soundcloud.com/hrisq"
+   ],
+   "note": "Iași DJ/producer Alex Hriscu; first RA-listed event 2019 used as debut"
+  },
+  "Azteca & Sârba & Ray": {
+   "debut": 2018,
+   "coreYear": 2025,
+   "hits": [
+    {
+     "title": "Surf N Turf",
+     "year": 2025
+    },
+    {
+     "title": "Forrest Gump",
+     "year": 2025
+    },
+    {
+     "title": "Brainrot",
+     "year": 2025
+    },
+    {
+     "title": "Lollipop",
+     "year": 2026
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://www.viberate.com/artist/sarba-449",
+    "https://www.viberate.com/artist/ray-447",
+    "https://api.deezer.com/artist/50406362/albums"
+   ],
+   "note": "collab: joint tracks from Sarba's album Asylum (2025) feat. Azteca/Ray, Lollipop (Sarba, Azteca, M.G.L., 2026); low streams - debut = Azteca's (2018); for crowd-known songs see Azteca entry"
+  },
+  "Homixide Gang (HXG)": {
+   "debut": 2021,
+   "coreYear": 2023,
+   "hits": [
+    {
+     "title": "5unna",
+     "year": 2021
+    },
+    {
+     "title": "Lifestyle",
+     "year": 2022
+    },
+    {
+     "title": "Uzi Work",
+     "year": 2023
+    },
+    {
+     "title": "R50",
+     "year": 2024
+    },
+    {
+     "title": "5G",
+     "year": 2025
+    }
+   ],
+   "confidence": "medium",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Homixide_Gang",
+    "https://deezer.com/album/797402411",
+    "https://albumblitz.com/homixide-gang-homixide-lifestyle",
+    "https://www.hotnewhiphop.com/729154-homixide-gang-5th-amndmnt-album"
+   ],
+   "note": "hit ranking based on press mentions (5unna/Lifestyle/Uzi Work called most-streamed), not exact Spotify counts"
+  },
+  "Daniel Lupaș": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [],
+   "note": "No DJ named Daniel Lupaș found"
+  },
+  "Tania Nova": {
+   "debut": null,
+   "coreYear": null,
+   "hits": [],
+   "confidence": "low",
+   "sources": [],
+   "note": "No artist named Tania Nova found"
+  }
+ },
+ "songs": {
+  "d3-main-0445": {
+   "POP OUT": 2025,
+   "Stop Breathing": 2020,
+   "HBA": 2023,
+   "EVIL J0RDAN": 2024,
+   "LIKE WEEZY": 2025,
+   "FE!N (Travis Scott)": 2023,
+   "K POP": 2024,
+   "Sky": 2020,
+   "Rockstar Made": 2020,
+   "Shoota": 2018,
+   "TOXIC": 2025,
+   "Timeless (The Weeknd)": 2024,
+   "CARNIVAL (¥$)": 2024,
+   "R.I.P": 2018,
+   "Type Shit (Future & Metro Boomin)": 2024,
+   "ILoveUIHateU": 2020
+  },
+  "d3-main-0100": {
+   "Purpose General": 2026,
+   "Turban": 2021,
+   "Talk": 2022,
+   "ORCHESTRATË": 2024,
+   "Breathe": 2024,
+   "IM YEAT": 2025,
+   "OH I DID": 2025,
+   "On tha linë": 2022,
+   "THE BELL": 2025,
+   "Hëavyweight": 2023,
+   "Sorry Bout That": 2021,
+   "Gët Busy": 2021,
+   "Poppin": 2022,
+   "Rendezvous (Don Toliver)": 2026,
+   "Griddlë": 2026,
+   "Flawlëss": 2022,
+   "Swërved It": 2021,
+   "COMË N GO": 2025,
+   "DOG HOUSE (Drake)": 2025,
+   "Martian": 2026,
+   "Monëy so big": 2021,
+   "Out thë way": 2022,
+   "If We Being Rëal": 2024,
+   "Back Home": 2026,
+   "IDGAF (Drake)": 2023
+  },
+  "d3-main-2335": {
+   "Shibuya": 2024,
+   "BabyWipe": 2017,
+   "LIFE IS SHORT": 2016,
+   "Off the Wall! (XXXTENTACION)": 2017,
+   "H2O": 2017,
+   "Freddy Vs Jason (XXXTENTACION)": 2015,
+   "R.I.P Roach": 2017,
+   "Nuketown": 2018,
+   "Jocelyn Flores (XXXTENTACION)": 2017,
+   "SAD! (XXXTENTACION)": 2018,
+   "Legends (Juice WRLD)": 2018,
+   "Faucet Failure": 2018,
+   "BreakTheRules!": 2026,
+   "Take a Step Back": 2016,
+   "Look at Me! (XXXTENTACION)": 2015,
+   "Catch Me Outside": 2017
+  },
+  "d4-main-0120": {
+   "Ran To Atlanta": 2026,
+   "TEFLON DON": 2024,
+   "I'M DAT NIGGA": 2022,
+   "LIL DEMON": 2024,
+   "Superhero (Heroes & Villains)": 2022,
+   "Bugatti": 2013,
+   "New Level": 2015,
+   "Fuck Up Some Commas": 2014,
+   "712PM": 2022,
+   "Stick Talk": 2015,
+   "Way 2 Sexy": 2021,
+   "Love Me": 2013,
+   "Drankin N Smokin": 2020,
+   "Same Damn Time": 2012,
+   "Thought It Was a Drought": 2015,
+   "Low Life": 2016,
+   "March Madness": 2015,
+   "Relationship": 2017,
+   "Mask Off": 2017,
+   "Type Shit": 2024,
+   "Like That": 2024,
+   "WAIT FOR U": 2022,
+   "Wicked": 2016,
+   "Fried (She a Vibe)": 2024,
+   "Too Much Sauce": 2016
+  },
+  "d4-main-2325": {
+   "HAAVIN": 2026,
+   "Trappa Rappa": 2025,
+   "HOTEL LOBBY (Unc & Phew)": 2022,
+   "Hannah Montana": 2013,
+   "Deadz": 2017,
+   "Handsome and Wealthy": 2014,
+   "Fight Night": 2014,
+   "Ice Tray": 2017,
+   "MotorSport": 2017,
+   "Kelly Price": 2017,
+   "Pick Up the Phone": 2016,
+   "Narcos": 2018,
+   "Pure Water": 2019,
+   "Stir Fry": 2017,
+   "Walk It Talk It": 2018,
+   "Bad and Boujee": 2016,
+   "Congratulations": 2016
+  },
+  "d4-main-0250": {
+   "Million Dollar Mansion": 2026,
+   "Promoting Violence": 2026,
+   "DIRTY SPRITE": 2025,
+   "RIRI": 2025,
+   "KING OF ROCK": 2025,
+   "MAKE OUT WITH MY CHOPPA": 2025,
+   "Love (MKB)": 2025,
+   "DIOR LEOPARD": 2025,
+   "Nosferatu": 2026,
+   "SERVE DA BA$$": 2025,
+   "MONSTER": 2025,
+   "Kittens": 2026,
+   "MARCELINE": 2025,
+   "WHATS LOVE": 2025,
+   "DIE HARD": 2025,
+   "ON FLEEK": 2025,
+   "FREAK NEEK": 2025,
+   "Tattoos": 2026,
+   "BA$$": 2025,
+   "14 HAHAHA LOL": 2026
+  },
+  "d4-main-0350": {
+   "Enzo": 2019,
+   "GANG GANG": 2019,
+   "FE!N": 2023,
+   "MM3 (cu SoFaygo)": 2025,
+   "ILMB": 2025,
+   "Stick": 2022,
+   "Live Sheck Wes": 2017,
+   "NO BYSTANDERS": 2018,
+   "Mo Bamba": 2017,
+   "VELOUR": 2025
+  },
+  "d4-main-2105": {
+   "Hot": 2008,
+   "Sun Is Up": 2010,
+   "Amazing": 2009,
+   "Deja Vu": 2009,
+   "Spre Mare": 2013,
+   "Tu și Eu": 2012,
+   "Striga! (Puya)": 2014,
+   "7 zile (Florian Rus)": 2025,
+   "Caliente": 2012,
+   "Queen Of My Castle": 2024,
+   "Rock My Body": 2023,
+   "Cola Song": 2014
+  },
+  "d5-main-2305": {
+   "IS IT": 2025,
+   "Water": 2023
+  },
+  "d5-main-0105": {
+   "E85": 2026,
+   "OPPOSITE": 2026,
+   "Secondhand": 2026,
+   "NO COMMENTS": 2025,
+   "Rendezvous": 2026,
+   "ATM": 2026,
+   "Call Back": 2026,
+   "Cardigan": 2020,
+   "Smoke (cu SoFaygo, reluată)": 2021,
+   "Body": 2026,
+   "Gemstone": 2026,
+   "FIELD TRIP": 2024,
+   "BANDIT": 2024,
+   "Excavator": 2026,
+   "TORE UP": 2024,
+   "FWU": 2025,
+   "2 MUCH $": 2026,
+   "No Pole": 2023,
+   "Too Many Nights": 2022,
+   "After Party": 2020,
+   "CAN'T SAY": 2018,
+   "4X4": 2024,
+   "Sweet Home": 2026
+  },
+  "d5-main-2130": {
+   "Hell Yeah": 2022,
+   "MM3": 2025,
+   "CONTEST": 2025,
+   "Bankrolls": 2025,
+   "OUTSIDE": 2025,
+   "BACK IN THE MIX": 2025,
+   "Satellite": 2025,
+   "EXTREME": 2025,
+   "Smoke": 2021,
+   "Knock Knock": 2019,
+   "Off the Map": 2020,
+   "MONSTER": 2025
+  },
+  "d5-main-0235": {
+   "Versus": 2026,
+   "MADNESS": 2026,
+   "5G": 2025,
+   "RedRum": 2026,
+   "REDRAG": 2025,
+   "VILLAIN": 2025,
+   "Uzi Work": 2023,
+   "Lifestyle": 2022,
+   "PC5": 2025,
+   "ROAD RAGE!": 2023,
+   "Holler!": 2021,
+   "Drakon !": 2022,
+   "5unna": 2021
+  },
+  "d2-main-2320": {
+   "COLD": 2025,
+   "PTSD": 2024,
+   "IT'S US": 2024,
+   "ATM": 2024,
+   "8PM": 2025,
+   "L's": 2024,
+   "Spinnin (ONEFOUR)": 2024,
+   "PRINCE OF THE SCENE": 2026,
+   "Elevate": 2021,
+   "MONEY AND VIBES": 2023,
+   "DILEMMA": 2025,
+   "GEEKIN": 2026,
+   "KILLIN EM": 2026,
+   "ART": 2025,
+   "2MS": 2022
+  },
+  "d3-main-2015": {
+   "OUTTA THERE": 2023,
+   "COUNT MY BANDZ": 2024,
+   "Paranoid": 2025,
+   "AMIRI TRENDSETTER": 2024,
+   "CODEINE CRAZY": 2023,
+   "In & Out": 2025,
+   "Lights Out": 2025,
+   "MADONNA & RIHANNA": 2024,
+   "AINT NOTHING": 2023,
+   "ONE CALL": 2023,
+   "KEEP IT COOL": 2024
+  },
+  "d3-main-2115": {
+   "DIVE IN!": 2021,
+   "UNCIVILIZED! (GO!)": 2022,
+   "SHOTS!": 2022,
+   "RHUDE GYAL!": 2025
+  },
+  "d2-main-2030": {
+   "Dat Shit Fr": 2026,
+   "Special": 2024,
+   "Skrap": 2026,
+   "Tony Hawk": 2026,
+   "what zit tooya": 2024,
+   "she omd onna low": 2025,
+   "Minute": 2026,
+   "Walk to me": 2025,
+   "Harajuku": 2026,
+   "Zelle You": 2026,
+   "ion kno": 2025,
+   "Softer": 2024,
+   "iPhone 16": 2026,
+   "worth it": 2025,
+   "red snapper": 2025,
+   "love hate": 2024,
+   "Need Me": 2024,
+   "Party At My Place": 2026,
+   "MANNEQUIN (Che)": 2025
+  },
+  "d2-main-1930": {
+   "Moon and the Stars": 2026,
+   "Dead First": 2024,
+   "Scene": 2026,
+   "Feel Like Uzi": 2024,
+   "Unfazed": 2025,
+   "Famous": 2025,
+   "Bbyangl": 2024,
+   "Ice Cream": 2024,
+   "YCDL": 2025,
+   "Last Wish": 2025
+  },
+  "d2-main-1840": {
+   "Where im @": 2026,
+   "Pink!": 2026,
+   "Drive uP": 2026,
+   "OnYohead!": 2026,
+   "ARP my bitch": 2026,
+   "Codeine Shower": 2026,
+   "Shell": 2026,
+   "Geeked up": 2026,
+   "More Time": 2026,
+   "Set you free": 2026
+  }
+ }
+}

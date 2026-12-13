@@ -114,6 +114,24 @@ export type StoryExtras = {
    * Doar din răspunsul AI (lib/storyExtras aiMomentsOf): fără AI, câmpul lipsește și cardul nu apare.
    */
   aiMoments?: string[];
+
+  // ── 13 dec: cardurile „Vârsta ta muzicală” (musicage) și „Crew: cu cine ai stat cel mai mult” (crewtop) ──
+  /**
+   * Vârsta muzicală (lib/musicAge): anul mediu al pieselor din seturile tale, ponderat cu minutele (data/artist-years.json).
+   * Poarta: ≥ 3 seturi cu an. `sets` = punctele de pe axa anilor (an rotunjit, minute).
+   */
+  musicAge?: {
+    age: number;
+    year: number;
+    era: string;
+    sets: { artist: string; year: number; minutes: number }[];
+    oldest: { artist: string; year: number };
+    newest: { artist: string; year: number };
+  };
+  /** Top oamenii cu care ai stat cel mai mult (lib/crewTime; în demo, porecle fictive). desc, 1–5; label = „9h 40m”. */
+  crewTop?: { name: string; minutes: number; label: string }[];
+  /** Fără crew sau fără ping-uri: cardul crewtop devine invitația „Fă-ți crew-ul…” (→ /crew). Ignorat când e crewTop. */
+  crewInvite?: boolean;
 };
 
 export type SceneProps = { slide: SlideData; c: SlideColors; x: StoryExtras; duration: number };

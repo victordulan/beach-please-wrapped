@@ -11,12 +11,14 @@ import { clamp, PAD, useReducedMotion } from "./primitives";
 import {
   AiMomentsScene,
   ClockScene,
+  CrewTopScene,
   FirstLastScene,
   GoldenScene,
   IntroScene,
   MinutesScene,
   MomentsScene,
   MoshScene,
+  MusicAgeScene,
   NightScene,
   OntimeScene,
   OutroScene,
@@ -41,6 +43,7 @@ const SCENES: Record<string, ComponentType<SceneProps>> = {
   quiz: QuizScene,
   sets: SetsScene,
   top5: Top5Scene,
+  musicage: MusicAgeScene, // 13 dec: vârsta muzicală
   ontime: OntimeScene,
   firstlast: FirstLastScene,
   golden: GoldenScene,
@@ -49,6 +52,7 @@ const SCENES: Record<string, ComponentType<SceneProps>> = {
   mosh: MoshScene,
   wristband: WristbandScene,
   moments: MomentsScene,
+  crewtop: CrewTopScene, // 13 dec: crew-ul, cu cine ai stat cel mai mult
   aimoments: AiMomentsScene, // juriu, 13 dec: „Festivalul tău, povestit de AI”
   persona: PersonaScene,
   summary: SummaryScene,
@@ -68,8 +72,22 @@ export function timeline(slides: SlideData[]) {
 /** `brand: false` = fără linia de brand (chrome-ul o ascunde unde ar ieși pe jumătate de sub rândul de butoane). */
 export type WrappedProps = { slides: SlideData[]; extras: StoryExtras; brand?: boolean };
 
-/** „Wrapped · {festival} {ediție}” (spec §2.3): linia de brand de pe fiecare card, pentru capturi curate. */
-export function brandLineText(x: Pick<StoryExtras, "festival" | "edition">): string {
+/**
+ * Mosh → Wrapped (/wrapped?demo&from=mosh): story-ul e demo, dar cardul mosh are recordul REAL de pe telefon
+ * (vârf live azi / altă zi / clip, deci nu „Simulat”). Pe cardul ăsta capsula și linia de brand nu spun „date fictive”.
+ */
+export function isRealMoshOnDemo(x: Pick<StoryExtras, "demo" | "mosh">): boolean {
+  return !!x.demo && !!x.mosh && x.mosh.variant !== "empty" && x.mosh.simulated === false;
+}
+
+/** Nota de pe cardul mosh cu record real în demo (în locul lui „date simulate”). */
+export const REAL_MOSH_NOTE = "record real";
+
+/**
+ * „Wrapped · {festival} {ediție}” (spec §2.3): linia de brand de pe fiecare card, pentru capturi curate.
+ * `key` = cardul: pe „mosh” cu record real în demo, nota devine „record real” (nu „date simulate”).
+ */
+export function brandLineText(x: Pick<StoryExtras, "festival" | "edition"> & Partial<Pick<StoryExtras, "demo" | "mosh">>, key?: string): string {
   const name = (x.festival ?? "").trim();
   const edition = (x.edition ?? "").trim();
   if (!name) return "";
@@ -77,7 +95,8 @@ export function brandLineText(x: Pick<StoryExtras, "festival" | "edition">): str
   // notă rămâne ultima parte (marcajul demo), ca linia (Inter 600 36 pe 936 px) să încapă fără „…”
   const cut = name.indexOf(" · ");
   const head = cut > 0 ? name.slice(0, cut) : name;
-  const note = cut > 0 ? name.slice(cut + 3).split(" · ").pop() : "";
+  const real = key === "mosh" && isRealMoshOnDemo(x);
+  const note = cut > 0 ? (real ? REAL_MOSH_NOTE : name.slice(cut + 3).split(" · ").pop()) : real ? REAL_MOSH_NOTE : "";
   const withEd = `${head}${edition && !head.endsWith(edition) && !name.endsWith(edition) ? ` ${edition}` : ""}`;
   return `Wrapped · ${withEd}${note ? ` · ${note}` : ""}`;
 }
@@ -178,7 +197,7 @@ function ActiveCard({ list, extras, brand }: { list: readonly Card[]; extras: St
   return (
     <Sequence key={`${a.key}-${a.k}`} name={a.key} from={a.start} durationInFrames={a.frames}>
       <C slide={a.slide} c={card.c} x={extras} duration={a.frames} />
-      {brand && <BrandLine text={brand} card={card} />}
+      {brand && <BrandLine text={a.key === "mosh" ? brandLineText(extras, "mosh") : brand} card={card} />}
       {card.sunCue && <SunCue color={card.sunCue} frames={a.frames} />}
     </Sequence>
   );

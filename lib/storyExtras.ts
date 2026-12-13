@@ -1,11 +1,13 @@
 // WrappedStats → datele în plus pe care le cer machetele (orele seturilor, bara zilei, recap-ul de pe outro) și
 // câmpurile design-v2 (docs/design-v2.md). Regula v2: câmpul există ⇔ poarta lui de date trece ⇔ cardul apare.
 // Nume de festival sau artiști nu se scriu aici: vin din WrappedStats și din data/ (Art. 9.1).
+import artistYears from "@/data/artist-years.json";
 import titleBlocklist from "@/data/title-blocklist.json";
 import { PERSONAS } from "@/lib/ai/personas";
 import { plural } from "@/lib/crew";
 import { DEMO } from "@/lib/demo";
 import { FESTIVAL, FESTIVAL_BRAND, festivalDay, inWindow, localHHMM, OFFSET_MS } from "@/lib/festival";
+import { musicAgeOf, type YearsData } from "@/lib/musicAge";
 import { rankArtists } from "@/lib/rank";
 import { calendarAt, capRo, dateAtRo, dateRo, deRo, fmtDec, weekdayAtRo, weekdayRo } from "@/lib/ro";
 import { slotById } from "@/lib/timetable";
@@ -73,6 +75,7 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     moshToday: moshTodayOf(m, today),
     mosh: moshOf(s, today),
     personaFacts: personaFactsOf(s, persona),
+    musicAge: musicAgeOf(s.sets, artistYears as unknown as YearsData) ?? undefined,
     edition: FESTIVAL_BRAND.edition || undefined,
     nextEdition: FESTIVAL_BRAND.nextEdition || undefined,
   };
@@ -563,4 +566,19 @@ export function aiMomentsOf(ai: { moments?: readonly unknown[] } | null | undefi
     .filter((m) => m.length > 0 && m.length <= AI_MOMENT_MAX)
     .slice(0, 3);
   return out.length >= 2 ? out : undefined;
+}
+
+// ── 13 dec: cardul „Crew: cu cine ai stat cel mai mult” (crewtop) ──
+
+/**
+ * Lista crew-ului pentru card: doar cei cu minute > 0, descrescător, cel mult 5, cu eticheta „9h 40m”.
+ * Goală → undefined (fără listă; cardul arată invitația dacă e `crewInvite`).
+ */
+export function crewTopOf(list: readonly { name: string; minutes: number }[] | null | undefined): StoryExtras["crewTop"] {
+  const rows = (list ?? [])
+    .filter((r) => r && typeof r.name === "string" && r.name.trim() && Number.isFinite(r.minutes) && r.minutes > 0)
+    .map((r) => ({ name: r.name.trim(), minutes: Math.round(r.minutes) }))
+    .sort((a, b) => b.minutes - a.minutes)
+    .slice(0, 5);
+  return rows.length ? rows.map((r) => ({ ...r, label: durShort(r.minutes) })) : undefined;
 }

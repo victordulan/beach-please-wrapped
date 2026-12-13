@@ -19,7 +19,7 @@ import { barGaps, cardAria, EMPHASIS, expandStory, fitStory, hasNightGuess, hold
 import { chromeOf, deckTheme, type Edge, lookIndexAt } from "@/lib/slideTheme";
 import type { SlideData } from "@/lib/types";
 import { GUESS_OPT, QUIZ_OPT, type StoryExtras } from "./remotion/scenes";
-import { FPS, STORY_H, STORY_W, timeline, WrappedComposition } from "./remotion/WrappedComposition";
+import { FPS, isRealMoshOnDemo, STORY_H, STORY_W, timeline, WrappedComposition } from "./remotion/WrappedComposition";
 
 /** Cardul curent, pentru rândul de jos (StoryScreen alege butoanele după el). */
 export type StoryCard = {
@@ -968,7 +968,8 @@ export default function RemotionStory({
                   className="sx-ink inline-flex h-6 items-center rounded-full px-2.5 text-[12px] leading-none font-semibold tracking-[-0.005em] whitespace-nowrap"
                   style={{ background: "var(--sx-cap-bg)", color: "var(--sx-cap-fg)" }}
                 >
-                  Demo · date fictive
+                  {/* Mosh → Wrapped: pe cardul mosh e recordul real de pe telefon, restul story-ului e demo */}
+                  {key === "mosh" && isRealMoshOnDemo(base) ? "Record real · restul demo" : "Demo · date fictive"}
                 </span>
               )}
               <span className="flex-1" />

@@ -90,7 +90,8 @@ export default function StoryScreen({
   onClose: () => void;
   /** #31 §4 (C1): venit din /crew/COD → pe ultimul card, „Vezi cu cine ai stat cel mai mult” */
   crewCode?: string | null;
-  /** Wrapped-ul demo (date fictive): capsula „Demo · date fictive” în chrome (intră în extras.demo) */
+  /** Wrapped-ul demo (date fictive): capsula „Demo · date fictive” în chrome (intră în extras.demo); pe cardul mosh cu
+   *  recordul real (from=mosh), capsula devine „Record real · restul demo” (isRealMoshOnDemo) */
   demo?: boolean;
   /** Jury (13 dec): cheia cardului de pe care pornește story-ul animat (ex. "mosh", venit din Mosh Mode); înapoi merge */
   startKey?: string | null;
@@ -210,6 +211,16 @@ export default function StoryScreen({
         <Icon d={PLANE} />
       </button>
     );
+    // cardul crew fără crew / fără ping-uri = invitația: principalul duce la /crew
+    if (c.key === "crewtop" && !ex?.crewTop?.length)
+      return (
+        <>
+          <Link href="/crew" data-primary className={PRIMARY}>
+            <Label>Fă-ți crew-ul</Label>
+          </Link>
+          {saveBtn}
+        </>
+      );
     if (c.key === "outro") {
       // #31 §4: din crew → înapoi la crew e principalul; presale-ul rămâne, ca iconiță
       if (crewCode)

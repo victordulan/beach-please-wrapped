@@ -290,15 +290,15 @@ describe("fix-uri fx1 (review wrapped)", () => {
     minutes,
   });
 
-  it("juriu 13 dec: un singur clasament (minute) → rezumatul, quiz-ul și Top 5 de pe ecran au același #1, și cu un set din lineup", () => {
-    // decizia lui Victor: după minute peste tot (un set din lineup are minutele slotului: e tot o estimare, ca restul)
+  it("juriu 13 dec: un singur clasament → rezumatul, quiz-ul și Top 5 de pe ecran au același #1, și cu un set din lineup", () => {
+    // Victor, 13 dec: „seturile cu poze primele”: setul din lineup (0 poze) vine după cele cu poze, chiar cu mai multe minute
     const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 55, 20, 1), set("Puya", 70, 0, 2), set("Tyla", 40, 6, 3)] };
     const slides = buildSlides(st, "front_row_warrior", null, opts);
     const sum = slides.find((s) => s.key === "outro")?.summary;
-    expect(sum?.topSets).toEqual(["Puya", "Yeat", "Tyla"]);
+    expect(sum?.topSets).toEqual(["Yeat", "Tyla", "Puya"]);
     const q = slides.find((s) => s.key === "sets")?.quiz;
-    expect(q && q.options[q.answer]).toBe("Puya");
-    // #1 fără poze: textul seturilor nu pretinde nimic despre el
+    expect(q && q.options[q.answer]).toBe("Yeat");
+    // setul fără poze: textul seturilor nu pretinde nimic despre el
     expect(slides.find((s) => s.key === "sets")?.sub ?? "").not.toContain("Puya");
   });
 

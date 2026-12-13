@@ -66,6 +66,7 @@ export const ORDER = [
   "quiz",
   "sets",
   "top5",
+  "musicage",
   "ontime",
   "stage",
   "firstlast",
@@ -76,6 +77,7 @@ export const ORDER = [
   "mosh",
   "wristband",
   "moments",
+  "crewtop",
   "aimoments",
   "persona",
   "summary",
@@ -84,9 +86,9 @@ export const ORDER = [
 
 /** Actele poveștii (barele de progres au goluri mai mari între acte). Cheile necunoscute țin de actul cardului dinainte. */
 export const ACT_OF: Record<string, 1 | 2 | 3 | 4> = {
-  intro: 1, minutes: 1, quiz: 1, sets: 1, top5: 1, ontime: 1, stage: 1,
+  intro: 1, minutes: 1, quiz: 1, sets: 1, top5: 1, musicage: 1, ontime: 1, stage: 1,
   firstlast: 2, golden: 2, night: 2, clock: 2,
-  crowd: 3, mosh: 3, wristband: 3, moments: 3, aimoments: 3,
+  crowd: 3, mosh: 3, wristband: 3, moments: 3, crewtop: 3, aimoments: 3,
   persona: 4, summary: 4, outro: 4,
 };
 
@@ -165,6 +167,8 @@ export const CARD_FRAMES: Record<string, number> = {
   quiz: QUIZ_FRAMES,
   sets: 165,
   top5: 210,
+  // 13 dec: vârsta muzicală (ruleta cifrei f12–f40, axa anilor f50–f95, liniile f100–f120; restul = timp de citit)
+  musicage: 195,
   ontime: 150,
   stage: 135,
   firstlast: 135,
@@ -175,6 +179,8 @@ export const CARD_FRAMES: Record<string, number> = {
   mosh: 195,
   wristband: 150,
   moments: 165,
+  // 13 dec: crew-ul (#5 → #2 pe rând, #1 erou la f84, minutele numără până la ~f110) sau invitația
+  crewtop: 195,
   // juriu, 13 dec: 2–3 propoziții scrise de AI, care intră pe rând (f15, f60, f105); restul cardului e timp de citit
   aimoments: 285,
   persona: 225,
@@ -237,6 +243,9 @@ const VIRTUAL: Record<string, (x: Partial<StoryExtras>) => boolean> = {
   clock: (x) => x.clock != null,
   // doar momentele scrise de AI (verificate pe server); fără AI nu există card, nu scriem noi „AI” local
   aimoments: (x) => Array.isArray(x.aiMoments) && x.aiMoments.length >= 2,
+  // 13 dec: vârsta muzicală (≥ 3 seturi cu an, lib/musicAge) și crew-ul (listă sau invitație)
+  musicage: (x) => !!x.musicAge && Number.isFinite(x.musicAge.age) && x.musicAge.sets?.length >= 3,
+  crewtop: (x) => (Array.isArray(x.crewTop) && x.crewTop.length >= 1) || x.crewInvite === true,
 };
 const RANK: Record<string, number> = Object.fromEntries(ORDER.map((k, i) => [k, i]));
 
@@ -339,6 +348,17 @@ export function cardAria(
     case "aimoments": {
       const m = (x.aiMoments ?? []).map(dot);
       body = `Festivalul tău, povestit de AI.${m.length ? ` ${m.join(" ")}` : ""} Text generat cu AI din cifrele tale.`;
+      break;
+    }
+    case "musicage": {
+      const a = x.musicAge;
+      body = a ? `Vârsta ta muzicală: ${a.age} ${unitRo(a.age, "an", "ani")}, după anii pieselor din seturile tale. Cel mai vechi: ${a.oldest.artist}, ${a.oldest.year}. Cel mai nou: ${a.newest.artist}, ${a.newest.year}.` : plain();
+      break;
+    }
+    case "crewtop": {
+      const t = x.crewTop;
+      if (t?.length) body = `Crew-ul tău. Cel mai mult ai stat cu ${t[0].name}, ${t[0].label}.${t.length > 1 ? ` Apoi: ${t.slice(1).map((r) => `${r.name}, ${r.label}`).join("; ")}.` : ""}${x.demo ? " Date fictive." : ""}`;
+      else body = "Fă-ți crew-ul și află cu cine ai stat cel mai mult.";
       break;
     }
     case "persona":

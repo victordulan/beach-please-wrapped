@@ -24,7 +24,8 @@ import { FESTIVAL } from "@/lib/festival";
 import { preloadFaceDetector } from "@/lib/media/signals";
 import { bestMoshPeak, loadMoshPeaks } from "@/lib/mosh/sessions";
 import { buildSlides } from "@/lib/slides";
-import { aiMomentsOf, buildStoryExtras } from "@/lib/storyExtras";
+import { expandStory, MAX_CARDS, ORDER } from "@/lib/quizFlow";
+import { aiMomentsOf, buildStoryExtras, crewTopOf } from "@/lib/storyExtras";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
@@ -74,6 +75,8 @@ export default function WrappedPage() {
   const [demoStory, setDemoStory] = useState(false);
   // Jury (13 dec): venit din Mosh Mode („Vezi recordul în Wrapped”) → story-ul pornește direct pe cardul mosh
   const [startKey, setStartKey] = useState<string | null>(null);
+  // decizia 4 (13 dec): rularea demo curentă; răspunsul AI venit în fundal pentru o rulare veche se ignoră
+  const demoRun = useRef(0);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
@@ -113,41 +116,107 @@ export default function WrappedPage() {
     const peak = real && real.score >= 1 ? real : null;
     const run = demoGalleryRun(Math.random, { peak });
     const st = run.stats;
+    const runId = ++demoRun.current; // un demo nou (sau închis) = răspunsul AI întârziat al celui vechi se ignoră
+    const local = personaFromStats(st, NO_FACES);
+    // 13 dec: crew-ul FICTIV al cardului crewtop (porecle din data/, minute aleatorii la fiecare rulare)
+    const crewTop = crewTopOf(run.crewTop);
+    /**
+     * Pune story-ul pe ecran (late = false) sau îl actualizează cu textul AI venit în fundal (late = true, din Mosh
+     * Mode). La actualizare: persona rămâne cea locală (cardurile deja văzute nu se schimbă), iar textele AI intră doar
+     * pe cardurile la care omul n-a ajuns încă (`ahead`); cardul AI se inserează după cel curent, deci player-ul nu sare.
+     */
+    let shown: { slides: SlideData[]; extras: StoryExtras } | null = null;
+    // decizia 4: din Mosh Mode lăsăm de la început un loc liber în bugetul de 14 carduri pentru cardul AI (care vine
+    // în fundal): cardul opțional pe care bugetul l-ar tăia atunci (clock → ontime → firstlast → golden) iese de acum,
+    // altfel tăietura ar cădea pe un card dinaintea celui curent și player-ul ar sări
+    const FIELD: Record<string, keyof StoryExtras> = { clock: "clock", ontime: "ontime", firstlast: "firstLast", golden: "golden" };
+    let omit: (keyof StoryExtras)[] | null = null;
+    const show = (
+      ai: Awaited<ReturnType<typeof fetchWrappedAI>> | null,
+      late: boolean,
+      ahead: (key: string) => boolean = () => true,
+      keep: (next: { slides: SlideData[]; extras: StoryExtras }) => boolean = () => true,
+    ) => {
+      // ca în fluxul real: persona AI (primește badge-ul rulării ca sugestie), altfel cea locală. Mosh Pit Menace
+      // rămâne legat de scor (≥ 85, personaFromStats): dacă AI-ul îl dă sau îl ia contrar scorului, rămâne persona
+      // locală, iar replica AI (scrisă pentru celălalt badge) cade pe textul local.
+      const fits = !!ai && (ai.persona === "mosh_pit_menace") === (local === "mosh_pit_menace") && (!late || ai.persona === local);
+      const persona = fits && ai ? ai.persona : local;
+      const slideAI = demoSlideAI(ai, false);
+      // „” = replica n-a trecut verificarea faptelor pe server (/api/analyze): textul local, fără eticheta AI
+      const checked = slideAI && (!fits || !slideAI.personaLine) ? { ...slideAI, personaLine: null } : slideAI;
+      const aiText =
+        checked && late
+          ? {
+              personaLine: ahead("persona") ? checked.personaLine : null,
+              captions: checked.captions && (Object.fromEntries(Object.entries(checked.captions).filter(([k]) => ahead(k))) as typeof checked.captions),
+            }
+          : checked;
+      // juriu, 13 dec: momentele concrete scrise de AI (cardul „Festivalul tău, povestit de AI”), doar dacă au venit
+      const aiMoments = ahead("aimoments") ? aiMomentsOf(ai) : undefined;
+      const next = {
+        // eticheta în pastila fiecărui slide
+        extras: { ...buildStoryExtras(st, persona, DEMO_FESTIVAL_LABEL), ...(aiMoments ? { aiMoments } : {}), ...(crewTop ? { crewTop } : {}) },
+        slides: buildSlides(st, persona, aiText, {
+          festivalName: DEMO.festivalName,
+          nextEdition: DEMO.nextEdition,
+          badges: run.badges.night,
+          otherBadges: run.badges.other,
+          wristband: run.wristband, // demo = un festivalier complet, cu brățara conectată (cifre aleatorii)
+        }),
+      };
+      if (fromMosh && !omit) {
+        const all = expandStory(next.slides, next.extras).slides.map((sl) => sl.key);
+        const room = new Set(expandStory(next.slides, next.extras, MAX_CARDS - 1).slides.map((sl) => sl.key));
+        // tot ce bugetul de 13 n-ar păstra iese (și cardurile tăiate deja: altfel ar reveni când iese altul)
+        omit = all.length >= MAX_CARDS ? Object.keys(FIELD).filter((k) => !room.has(k)).map((k) => FIELD[k]) : [];
+      }
+      for (const f of omit ?? []) delete next.extras[f];
+      if (!keep(next)) return persona;
+      shown = next;
+      setExtras(next.extras);
+      setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
+      setSlides(next.slides);
+      return persona;
+    };
+    track("wrapped_generated", "demo");
+    // Textul AI pe statisticile fictive ale rulării (anonime, doar cifre): fiecare demo are altele, deci fără cache.
+    const askAI = (waitMs?: number) =>
+      demoAI("bpw.demoAI.run", () => fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)), { storage: null, ...(waitMs ? { waitMs } : {}) });
+
+    if (fromMosh) {
+      // Victor, 13 dec (decizia 4): din Mosh Mode story-ul pornește IMEDIAT, cu textul local; AI-ul vine în fundal și
+      // intră doar dacă omul n-a ajuns încă la cardul AI (altfel inserarea ar muta cardurile de sub el).
+      const persona = show(null, false);
+      setStartKey(peak ? "mosh" : null);
+      crewAfterWrapped(st, persona, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
+      setPhase("story");
+      void askAI(30_000).then((ai) => {
+        if (!ai || demoRun.current !== runId) return;
+        const now = document.querySelector("[data-story-root]")?.getAttribute("data-card") ?? "";
+        const rank = (k: string) => (ORDER as readonly string[]).indexOf(k);
+        const cur = rank(now);
+        if (cur < 0 || cur >= rank("aimoments")) return; // a ajuns deja (sau nu știm unde e): rămâne textul local
+        // cardurile până la cel curent (inclusiv) trebuie să rămână aceleași: bugetul de 14 ar putea tăia unul de
+        // dinainte când intră cardul AI, iar atunci player-ul ar sări pe alt card → rămâne textul local
+        const keys = (x: { slides: SlideData[]; extras: StoryExtras }) => expandStory(x.slides, x.extras).slides.map((sl) => sl.key);
+        show(ai, true, (k) => rank(k) > cur, (next) => {
+          if (!shown) return false;
+          const a = keys(shown);
+          const i = a.indexOf(now);
+          const b = keys(next);
+          return i >= 0 && a.slice(0, i + 1).join() === b.slice(0, i + 1).join();
+        });
+      });
+      return;
+    }
+
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
-    track("wrapped_generated", "demo");
-    const local = personaFromStats(st, NO_FACES);
-    // Textul AI pe statisticile fictive ale rulării (anonime, doar cifre): fiecare demo are altele, deci fără cache.
     // Îl așteptăm până la 9 s (lib/demoAI.ts); fără net sau peste buget, persona locală.
-    const ai = await demoAI(
-      "bpw.demoAI.run",
-      () => fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
-      { storage: null },
-    );
-    // ca în fluxul real: persona AI (primește badge-ul rulării ca sugestie), altfel cea locală. Mosh Pit Menace
-    // rămâne legat de scor (≥ 85, personaFromStats): dacă AI-ul îl dă sau îl ia contrar scorului, rămâne persona
-    // locală, iar replica AI (scrisă pentru celălalt badge) cade pe textul local.
-    const fits = !!ai && (ai.persona === "mosh_pit_menace") === (local === "mosh_pit_menace");
-    const persona = fits && ai ? ai.persona : local;
-    const slideAI = demoSlideAI(ai, false);
-    // „” = replica n-a trecut verificarea faptelor pe server (/api/analyze): textul local, fără eticheta AI
-    const aiText = slideAI && (!fits || !slideAI.personaLine) ? { ...slideAI, personaLine: null } : slideAI;
-    // juriu, 13 dec: momentele concrete scrise de AI (cardul „Festivalul tău, povestit de AI”), doar dacă au venit
-    const aiMoments = aiMomentsOf(ai);
-    // eticheta în pastila fiecărui slide
-    setExtras({ ...buildStoryExtras(st, persona, DEMO_FESTIVAL_LABEL), ...(aiMoments ? { aiMoments } : {}) });
-    setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
+    const persona = show(await askAI(), false);
     setStartKey(peak ? "mosh" : null);
     crewAfterWrapped(st, persona, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
-    setSlides(
-      buildSlides(st, persona, aiText, {
-        festivalName: DEMO.festivalName,
-        nextEdition: DEMO.nextEdition,
-        badges: run.badges.night,
-        otherBadges: run.badges.other,
-        wristband: run.wristband, // demo = un festivalier complet, cu brățara conectată (cifre aleatorii)
-      }),
-    );
     setPhase("story");
   }
 
@@ -267,7 +336,13 @@ export default function WrappedPage() {
         onStatus: setStatus,
       });
       // juriu, 13 dec: + momentele AI (cardul „Festivalul tău, povestit de AI”), doar când AI-ul le-a scris
-      setExtras({ ...buildStoryExtras(out.stats, out.persona, META.festivalName), ...(out.aiMoments ? { aiMoments: out.aiMoments } : {}) });
+      // 13 dec: fără ping-uri de locație (loadCrewPings, încă fără backend GPS), cardul crew-ului e invitația spre /crew;
+      // venit dintr-un crew (crewBack), fără invitație: omul are deja crew
+      setExtras({
+        ...buildStoryExtras(out.stats, out.persona, META.festivalName),
+        ...(out.aiMoments ? { aiMoments: out.aiMoments } : {}),
+        ...(crewBack ? {} : { crewInvite: true }),
+      });
       setDemoStory(false); // c1: poze sau „Fără poze” (ambele trec pe aici) → numele simplu, ca înainte
       setStartKey(null); // Wrapped-ul real pornește mereu de la primul card
       crewAfterWrapped(out.stats, out.persona); // Crew: payload local + intrare în fundal

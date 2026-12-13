@@ -5,6 +5,7 @@
 // Doar demo-ul trece pe aici; Wrapped-ul din poze, cel fără poze și cel din bilet rămân neatinse.
 // Jury (13 dec), „Vezi recordul în Wrapped” din Mosh Mode: același demo aleatoriu, dar cu vârful REAL de pe telefon
 // (opts.peak) ca topMosh, iar badge-ul de festivalier ales consecvent cu scorul lui (≥ 85 = Mosh Pit Menace).
+import demoCrewNames from "@/data/demo-crew-names.json";
 import { personaFromStats } from "@/lib/ai/personas";
 import { demoSetBounds } from "@/lib/demo";
 import { MAIN_STAGE_ID, OFFSET_MS } from "@/lib/festival";
@@ -141,7 +142,60 @@ function ok(stats: WrappedStats, plan: Plan): boolean {
   return personaFromStats(stats, NO_FACES) === plan.persona;
 }
 
+/** Câți prieteni are crew-ul demo: 1–5, mai ales 3–5 (5% / 10% / 25% / 30% / 30%). */
+const CREW_SIZE_W = [0.05, 0.1, 0.25, 0.3, 0.3] as const;
+
+/**
+ * Crew-ul FICTIV al cardului crewtop (doar „Vezi un Wrapped demo”): 1–5 porecle distincte din data/demo-crew-names.json
+ * și minute împreună plauzibile: multiplu de 5 (ferestrele din lib/crewTime), distincte, descrescătoare, primul între
+ * 25% și 55% din `totalMin` (timpul rulării la festival), niciunul peste el. Fluxurile reale nu trec pe aici.
+ */
+export function demoCrewTop(rng: Rng, totalMin: number): { name: string; minutes: number }[] {
+  const total = Math.max(30, Math.floor(Number.isFinite(totalMin) ? totalMin : 0));
+  let u = rng();
+  let n = 1;
+  for (let k = 0; k < CREW_SIZE_W.length; k++) {
+    if (u < CREW_SIZE_W[k]) {
+      n = k + 1;
+      break;
+    }
+    u -= CREW_SIZE_W[k];
+    n = k + 1;
+  }
+  const pool = [...demoCrewNames.names];
+  const names: string[] = [];
+  while (names.length < n && pool.length) names.push(pool.splice(randInt(rng, 0, pool.length - 1), 1)[0]);
+  const out: { name: string; minutes: number }[] = [];
+  let prev = Math.floor((total * (0.25 + 0.3 * rng())) / 5) * 5 + 5;
+  for (const name of names) {
+    // fiecare următor: 55–92% din cel dinainte, rotunjit la 5 și strict mai mic
+    const cap = prev - 5;
+    if (cap < 5) break;
+    const want = out.length === 0 ? cap : Math.floor((prev * (0.55 + 0.37 * rng())) / 5) * 5;
+    out.push({ name, minutes: Math.max(5, Math.min(cap, want)) });
+    prev = out[out.length - 1].minutes;
+  }
+  return out;
+}
+
+/** Timpul rulării la festival (minute): pe fiecare zi, de la prima la ultima poză datată. */
+function festivalMinutes(items: CapturedMedia[]): number {
+  const byDay = new Map<number, [number, number]>();
+  for (const m of items) {
+    if (!m.capturedAt) continue;
+    const t = m.capturedAt.getTime();
+    const day = Math.floor((t + OFFSET_MS - 6 * 3600_000) / 86_400_000); // ziua de festival trece de miezul nopții
+    const r = byDay.get(day);
+    byDay.set(day, r ? [Math.min(r[0], t), Math.max(r[1], t)] : [t, t]);
+  }
+  let sum = 0;
+  for (const [a, b] of byDay.values()) sum += (b - a) / MIN;
+  return Math.round(sum);
+}
+
 export type DemoGalleryRun = {
+  /** Crew-ul fictiv al cardului crewtop (porecle din data/, minute aleatorii). */
+  crewTop: { name: string; minutes: number }[];
   stats: WrappedStats;
   badges: { night: string[]; other: string[] };
   wristband: { entries: number; topUps: number; topSpend: string };
@@ -169,6 +223,7 @@ export function demoGalleryRun(rng: Rng = Math.random, opts: DemoGalleryOptions 
   const days = stats.daysPresent.length;
   return {
     stats,
+    crewTop: demoCrewTop(rng, festivalMinutes(g.media)),
     badges: splitBadges(stats, dated),
     wristband: { entries: randInt(rng, days, days * 2 + 2), topUps: randInt(rng, 1, 6), topSpend: pick(rng, SPEND) },
   };

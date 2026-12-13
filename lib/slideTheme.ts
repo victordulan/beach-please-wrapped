@@ -186,6 +186,8 @@ const RAW: Record<string, Def> = {
   mosh: night(),
   wristband: plum(),
   moments: deep(), // nu night: tipul (persona) de după el începe pe night
+  musicage: night(B.lime), // 13 dec: vârsta muzicală, după top5 (care se termină pe magenta); punctele lime
+  crewtop: mist(), // 13 dec: crew-ul, între momente (deep) și cardul AI (plum)
   aimoments: plum(), // cardul AI (juriu, 13 dec): stă înaintea tipului; nu night, ca persona să înceapă pe night
   // Persona: întuneric până la dezvăluire (plum când cardul dinainte se termină pe night), apoi aura (deckTheme).
   persona: night(B.pink),

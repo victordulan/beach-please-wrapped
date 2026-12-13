@@ -86,13 +86,14 @@ const keys = (r: { slides: SlideData[] }) => r.slides.map((x) => x.key);
 const at = (k: string) => ORDER.indexOf(k as (typeof ORDER)[number]);
 
 describe("design-v2: ORDER și actele (spec §5)", () => {
-  it("ordinea canonică din spec: 19 carduri (+ aimoments, juriu 13 dec), fiecare o singură dată", () => {
+  it("ordinea canonică din spec: 21 de carduri (+ aimoments, juriu 13 dec; + musicage și crewtop, 13 dec), fiecare o singură dată", () => {
     expect([...ORDER]).toEqual([
       "intro",
       "minutes",
       "quiz",
       "sets",
       "top5",
+      "musicage",
       "ontime",
       "stage",
       "firstlast",
@@ -103,6 +104,7 @@ describe("design-v2: ORDER și actele (spec §5)", () => {
       "mosh",
       "wristband",
       "moments",
+      "crewtop",
       "aimoments",
       "persona",
       "summary",
@@ -422,6 +424,7 @@ describe("design-v2: timeline (Series: tăieturi, fără suprapunere)", () => {
       quiz: 135,
       sets: 165,
       top5: 210,
+      musicage: 195,
       ontime: 150,
       stage: 135,
       firstlast: 135,
@@ -432,6 +435,7 @@ describe("design-v2: timeline (Series: tăieturi, fără suprapunere)", () => {
       mosh: 195,
       wristband: 150,
       moments: 165,
+      crewtop: 195,
       aimoments: 285,
       persona: 225,
       summary: 150,
