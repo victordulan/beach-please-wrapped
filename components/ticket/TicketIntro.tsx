@@ -5,7 +5,9 @@
 import Link from "next/link";
 import { AftrLogo } from "@/components/brand/Logo";
 import { Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import { StageTimeTable } from "@/components/ticket/StagePreview";
 import { plural } from "@/lib/crew";
+import type { StageView } from "@/lib/stageView";
 import { scanRows, SIMULATED_LABEL, type TicketWrapped } from "@/lib/ticketWrapped";
 
 const MAX_ROWS = 6;
@@ -13,10 +15,13 @@ const MAX_ROWS = 6;
 export default function TicketIntro({
   ticket,
   festivalName,
+  stage,
   onStart,
 }: {
   ticket: TicketWrapped;
   festivalName: string;
+  /** B: „Timp pe scene” din scanările simulate (lib/stageView.ts); lipsă = doar lista de scanări */
+  stage?: StageView;
   onStart: () => void;
 }) {
   const rows = scanRows(ticket.scans);
@@ -40,10 +45,11 @@ export default function TicketIntro({
         </div>
         <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
           {plural(rows.length, "scanare", "scanări")} la intrarea în scene, în {plural(days, "zi", "zile")}. Le-am pus
-          lângă program: {plural(sets, "set", "seturi")}, exact.{" "}
+          lângă program: {plural(sets, "set", "seturi")}.{" "}
           <b className="font-semibold text-white">Fără poze, fără aplicație.</b>
         </p>
-        <ul className="edge rounded-[20px] bg-[#0B1B45]" aria-label="Scanările brățării">
+        {stage && <StageTimeTable view={stage} />}
+        <ul className={`edge rounded-[20px] bg-[#0B1B45] ${stage ? "hidden" : ""}`} aria-label="Scanările brățării">
           {rows.slice(0, MAX_ROWS).map((r, k) => (
             <li
               key={`${r.day}-${r.from}-${k}`}

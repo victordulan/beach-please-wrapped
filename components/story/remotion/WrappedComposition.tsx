@@ -26,6 +26,7 @@ import {
   QuizScene,
   type SceneProps,
   SetsScene,
+  StageScene,
   type StoryExtras,
   SummaryScene,
   Top5Scene,
@@ -45,6 +46,7 @@ const SCENES: Record<string, ComponentType<SceneProps>> = {
   top5: Top5Scene,
   musicage: MusicAgeScene, // 13 dec: vârsta muzicală
   ontime: OntimeScene,
+  stage: StageScene,
   firstlast: FirstLastScene,
   golden: GoldenScene,
   night: NightScene,

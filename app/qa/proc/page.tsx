@@ -1,15 +1,18 @@
 "use client";
 
 // QA (aruncabil): ecranul de procesare cu progres simulat. ?g = etapa textelor, ?p = pregătire iPhone.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
 import type { Progress } from "@/lib/wrapped/flow";
 
+// ?g / ?p se citesc din URL la randare (nu cu setState în efect); query-ul nu se schimbă cât stă pagina deschisă
+const subscribeNever = () => () => {};
+const readSearch = () => window.location.search;
+
 export default function QaProc() {
   const [p, setP] = useState<Progress>({ phase: "times", done: 0, total: 48 });
-  const [mode, setMode] = useState("");
+  const mode = useSyncExternalStore(subscribeNever, readSearch, () => "");
   useEffect(() => {
-    setMode(window.location.search);
     const t = window.setInterval(() => {
       setP((x) => {
         if (x.phase === "times") return x.done >= 48 ? { phase: "signals", done: 0, total: 48 } : { ...x, done: x.done + 3 };

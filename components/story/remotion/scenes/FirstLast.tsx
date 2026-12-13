@@ -15,7 +15,7 @@ import { unitRo } from "@/lib/ro";
 import { slotById } from "@/lib/timetable";
 import { Beat, Eyebrow, Field, fitName, Hero, Line, Tag } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
-import { ESTIMATE_NOTE, type SceneProps } from "./shared";
+import { estimateNote, type SceneProps } from "./shared";
 
 const W = 1080;
 const AXIS_W = W - 2 * PAD; // 936
@@ -286,7 +286,7 @@ export function FirstLastScene({ c, x }: SceneProps) {
       {/* Seturile din poze sunt estimate după ora lor (cele din lineup au deja „Ora din program” lângă nume) */}
       {(x.atConcerts ?? 0) > 0 && (
         <Beat at={AT.kicker + 6} y={12} style={{ position: "absolute", left: PAD, top: n > 0 ? 1514 : 1420 }}>
-          <Tag kind="estimat" color={ink}>{ESTIMATE_NOTE}</Tag>
+          <Tag kind="estimat" color={ink}>{estimateNote(x)}</Tag>
         </Beat>
       )}
     </AbsoluteFill>

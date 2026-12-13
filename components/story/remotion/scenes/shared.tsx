@@ -5,6 +5,7 @@ import { BRAND as B, FONT_TEXT } from "@/lib/brand";
 import { clamp } from "../primitives";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
+import { ESTIMATE_NOTE, sourceNote } from "@/lib/estimateNote";
 
 /** Date în plus față de SlideData, ca să umplem machetele (ore, cronologie, recap). Fără nume în componente. */
 export type StoryExtras = {
@@ -106,6 +107,26 @@ export type StoryExtras = {
     /** demo + vârf de festival: eticheta „Simulat” */
     simulated: boolean;
   };
+  /**
+   * „Scena ta”: timpul în zona scenelor, din intervale (GPS, simulare GPS sau scanări). Câmpul există ⇔ sunt vizite
+   * valide ⇔ cardul apare. Textele vin gata făcute din lib/stageCard.ts (fără artiști, fără „poze”).
+   */
+  stage?: {
+    /** scena dominantă sau „La egalitate” */
+    hero: string;
+    /** „1h 10m în zona scenelor” */
+    totalLine: string;
+    /** câte un rând pe scenă, în ordinea minutelor; share = proporția din timpul atribuit (0..1) */
+    rows: { name: string; label: string; share: number; top: boolean }[];
+    /** propoziția din date (local, fără AI) */
+    line: string;
+    /** „Estimare GPS”, „Simulare GPS”, „Scanări simulate” */
+    sourceLabel: string;
+    /** notă opțională (ex. diferența dintre timpul în zonă și minutele la concerte, ambiguitate) */
+    note?: string;
+  };
+  /** Sursa poveștii fără poze: schimbă etichetele „din orele pozelor” (Minutes, Top5, Summary). Lipsă = poze. */
+  source?: "photos" | "ticket" | "gps" | "replay";
   /** Chip-urile de pe persona: doar reguli adevărate, regula persona-ului întâi (own). Max 3. */
   personaFacts?: { label: string; own: boolean }[];
   /**
@@ -150,8 +171,9 @@ export const festivalOnly = (festival?: string) => (festival ?? "").split(" · "
  * cântau mai multe scene). Cu poze la concerte: „Estimat după ora pozelor.”; fără (seturi din lineup, bilet): „Estimat”.
  * Același text și pe PNG-uri (lib/share.ts, ESTIMATE_NOTE).
  */
-export const ESTIMATE_NOTE = "Estimat după ora pozelor.";
-export const estimateNote = (x: Pick<StoryExtras, "atConcerts">): string => ((x.atConcerts ?? 0) > 0 ? ESTIMATE_NOTE : "Estimat");
+export { ESTIMATE_NOTE };
+export const estimateNote = (x: Pick<StoryExtras, "atConcerts" | "source">): string =>
+  sourceNote(x.source) ?? ((x.atConcerts ?? 0) > 0 ? ESTIMATE_NOTE : "Estimat");
 
 export const nums = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
 export const isNum = (s: string) => /^\d+([.,]\d+)?$/.test(s);

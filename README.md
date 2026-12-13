@@ -56,6 +56,7 @@ Securitatea tabelelor (limite pe IP și pe telefon, `track_event`): `supabase/ha
 - **Claude Opus 5.5, premiile găștii** (`/api/crew-awards`, același tipar): membrii pleacă redenumiți M1…Mn, doar cu cifre, fără porecle, coduri sau artiști. Fiecare premiu e verificat pe telefon contra datelor; textul e marcat „✦ text generat cu AI”.
 - **Claude Opus 5.5, raportul pentru artist de pe `/label`** (`/api/label-brief`, același tipar, F4): pleacă doar cifre pe piesă (telefoane, medie, vârf, secunde), cu piesele numite #1, #2…; titlurile le pune înapoi laptopul. Orice eșec duce la un rezumat local, fără AI. Textul AI e marcat „✦ Generat cu AI din date anonime”. Detalii mai jos, la „Song Heat”.
 - **THE DROP** (`/drop`, F1) nu face niciun apel la AI.
+- **Claude Opus 5.5, cardul „Festivalul tău, povestit de AI”** (același apel `/api/analyze`, fără cerere în plus): Claude scrie 2–3 momente concrete, câte o propoziție, din cifrele anonime trimise (zi și oră, artist din program, minutele de la un set, scorul de mosh și piesa). **Serverul verifică fiecare moment** (`lib/ai/moments.ts`, `checkLine`): un moment trece doar dacă fiecare cifră, oră, zi, artist și titlu din el apare în datele utilizatorului. Momentele inventate dispar, iar sub 2 momente adevărate cardul nu mai apare (nu scriem local text „de AI”). Aceeași verificare se aplică replicii tipului de festivalier. Cardul poartă marcajul „✦ AI” și subtitlul „Scris de AI din cifrele tale, fără poze.”
 - **Wrapped din bilet** (`/bilet`) nu face niciun apel la AI: textele lui au fost generate dinainte cu Claude din statisticile anonime ale profilurilor simulate și sunt marcate „text generat cu AI”.
 - **MediaPipe Face Detector** (Google, model BlazeFace short range): rulează **pe telefon**, nu pe server. Numără fețele (selfie / grup) și le blurează înainte de orice trimitere.
 - **Conținutul generat cu AI e marcat** (Art. 9.2): fiecare slide cu text scris de AI are eticheta „✦ text generat cu AI”, pe ecran și în imaginea salvată.
@@ -96,6 +97,8 @@ Securitatea tabelelor (limite pe IP și pe telefon, `track_event`): `supabase/ha
 | Crew demo (`DEMO42`) | `data/crew-demo.json` | **Date fictive** (porecle inventate, seturi din program). |
 | Badge-uri | `data/badges.json` | Ferestre de timp alese de noi. |
 | Bilete demo (13 coduri, 6 profiluri) | `data/tickets-demo.json` | **Date simulate**: scanări la intrarea în scene inventate pe programul real. Textele `ai` sunt generate cu Claude din statisticile anonime și marcate. |
+| Simulare GPS (`/bilet` → „Simulare GPS (exemplu)”) | `data/aftr-simulare-gps.json` | **Date simulate**: un traseu inventat de noi, în formatul sesiunii AFTR v1 (`source: "replay"`), cu 3 vizite într-o seară din program: Main Stage 22:40–23:00, Essence Stage 23:10–23:30, Main Stage 23:40–00:10. Orele sunt alese de noi ca să cadă peste seturi reale din `data/bp2026-timetable.json`; nu vin de la nicio persoană sau telefon. Fără coordonate. |
+| Sesiuni AFTR de test | `tests/fixtures/aftr/*.json` | **Date de test**: exporturi ale aplicației iOS din Simulator (poziții simulate, fără coordonate în fișier) și cazuri invalide pentru parser. Doar pentru Vitest. |
 | Artiști (tab-ul din dashboard) | `data/artists-sim.json` | **Date simulate** (`scripts/gen-artists.mjs`, seed fix). |
 | Pachetul de poze demo | `data/demo-pack-plan.json` | Planul pozelor de test pentru telefonul de demo: ore puse pe seturi reale din program. |
 | Numele festivalului | `data/festival.json` | Singurul loc cu numele festivalului și link-ul de presale (Art. 9.1). |
@@ -155,6 +158,25 @@ Fluxul: cartonaș sau email după festival → `GET /t/{token}` → `307 /bilet?
 - **Set de date:** `data/tickets-demo.json`, fictiv (Art. 9.5). Conține 13 coduri (J1–J3 juriu, T1–T10 evaluatori) pe 6 profiluri. Textele din `ai` sunt generate cu Claude din statisticile anonime ale profilului și apar marcate „text generat cu AI” (Art. 9.2). Fișierul nu conține nume de festival sau de artiști.
 - **Etichetare:** fiecare slide și fiecare PNG distribuit poartă „exemplu · date simulate” în footer.
 - **AI:** fluxul din bilet nu face niciun apel la `/api/analyze`.
+
+## Scena ta: timpul pe scene din aplicația iOS sau din Simularea GPS (AFTR B)
+
+- **Ce arată:** „Timp pe scene” în `/bilet` (minute în zona fiecărei scene, total, intrări și ieșiri) și cardul **„Scena ta”** în Wrapped (scena dominantă, cu un profil scurt: „Fidel scenei”, „Bumerang”…). Logica e în `lib/stageTime.ts`, `lib/stageView.ts`, `lib/stageStory.ts` și `lib/gpsStory.ts`, fără DOM și fără rețea.
+- **De unde vin datele**, pe două drumuri, ambele locale:
+  - **„Importă sesiunea AFTR”:** fișierul JSON v1 exportat de aplicația iOS „Mod festival” (`{ version: 1, source, festivalId, visits: [{ stageId, in, out }] }`). `lib/aftrSession.ts` îl validează strict: maxim 100 KB și 2000 de vizite, ore ISO cu fus orar explicit, doar scenele din `data/`, fără câmpuri în plus. Fișierul e citit în browser și ținut doar în memoria paginii; nu se salvează și nu se urcă.
+  - **„Simulare GPS (exemplu)”:** `data/aftr-simulare-gps.json` (rândul din „Seturi de date”). E marcată pe ecran și în imaginile salvate ca „Simulare GPS” / „exemplu”. Venit din pit (`/bilet?sesiune=…`), e butonul principal, ca un jurat fără cartonaș să ajungă la Wrapped cu scorul lui.
+- **Ce pleacă de pe telefon:** nicio vizită, oră, coordonată sau scenă. Nimic din sesiunea AFTR nu ajunge la server, la AI sau în link. Pleacă doar evenimentele anonime obișnuite (`wrapped_generated`, `story_shared`, `presale_click`), iar cele din simulare și din biletele simulate au ref-ul `"demo"` (`storyTrackRef` în `lib/simulated.ts`), deci dashboard-ul le scade (`event_counts.n_demo`). „Scena ta” și „Timp pe scene” nu fac niciun apel la AI.
+- **De ce minutele sunt estimări:** o vizită spune doar că telefonul a fost în zona unei scene între două ore, nu că omul a stat cu fața la scenă. „La concerte” numără doar minutele din vizite care se suprapun cu seturile din program; restul rămâne „în zona scenei”. Pe ecran și în PNG scrie sursa: „Minute estimate din GPS.” / „din simularea GPS.” / „din scanări simulate.”. Fișierul importat nu e o dovadă de prezență sau de bilet, și asta scrie sub butonul de import.
+- **Scorul din Mosh în Wrapped:** după o sesiune, „Vezi scorul în Wrapped” duce la `/bilet?sesiune=<ref aleator>`. Scorul nu e în URL: ref-ul cheamă vârful salvat local (`bpw.moshRefs`, `lib/moshRef.ts`) și îl pune pe cardul Mosh.
+- Teste: `tests/aftr-session.test.ts`, `tests/stage-time.test.ts`, `tests/gps-story.test.ts`, `tests/simulated-ref.test.ts`, `tests/share-estimate.test.ts`, `tests/ticket-from-pit.test.ts`.
+
+## Aplicația iOS „Mod festival” (prototip, ramura `aftr/ios`, folderul `ios/`)
+
+- **Ce e:** un prototip SwiftUI care, cu acordul utilizatorului, estimează timpul petrecut în zona fiecărei scene și exportă doar intervalele (JSON v1, de mai sus), pe care le importi în `/bilet`. Detalii, pași de rulare și proba pe telefon: `ios/README.md`.
+- **Framework-uri Apple, fără dependențe externe:** SwiftUI, CoreLocation (`CLLocationUpdate.liveUpdates`, `CLServiceSession`, `CLBackgroundActivitySession`, `CLMonitor` pentru regiuni), Foundation, UIKit, XCTest (teste unitare). Motorul de vizite (`StageEngine`) e cel testat în `gps-demo/`.
+- **Fără AI și fără rețea:** aplicația nu face nicio cerere; are doar două linkuri care deschid site-ul în Safari (`/wrapped`, `/bilet`).
+- **Ce rămâne pe telefon:** starea minimă și vizitele, în `Library/Application Support/AFTR/` (protejate, excluse din backup). Traseul (pozițiile) nu se salvează. La Stop, la expirare sau la retragerea accesului se șterg centrul zonei și starea motorului; rămân doar intervalele, până le ștergi din aplicație.
+- **Stare:** verificat doar în Simulatorul iOS cu poziții simulate (37 de teste XCTest trec). **Fundal pe iPhone real neverificat.** Coordonatele oficiale ale scenelor lipsesc, așa că modul festival real e dezactivat; merge zona de test.
 
 ## Premiile găștii (F14): `/api/crew-awards`
 

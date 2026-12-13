@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import sim from "@/data/dashboard-sim.json";
 import { FESTIVAL, FESTIVAL_BRAND } from "@/lib/festival";
 import { AftrLogo } from "@/components/brand/Logo";
-import { compact, kFactor, reachValue } from "@/lib/dashboard";
+import { compact, reachValue } from "@/lib/dashboard";
 import { eventCountsStatus } from "@/lib/events";
 import {
   deltaSince,
@@ -332,7 +332,8 @@ export default function DashboardPage() {
   const { counts, unique, base } = live;
   const d = base ? deltaSince(counts, base.counts) : null;
   const du = base ? deltaSince(unique, base.unique) : null;
-  const k = kFactor(counts.invite_click ?? 0, counts.story_shared ?? 0);
+  // K-factor ascuns (noaptea de 13 dec): QR-ul din imaginea distribuită duce la /wrapped fără `ref`, deci
+  // invite_click nu numără scanările QR-ului și raportul invite_click / story_shared n-ar fi onest. kFactor rămâne în lib/dashboard.
 
   // Festivalul întreg: doar simulare, fără să adunăm cifrele reale (altfel „Simulat” ar minți).
   const reach = reachValue(sim.storiesShared, sim.avgStoryViews, sim.cpmUsdLow, sim.cpmUsdHigh);
@@ -363,7 +364,6 @@ export default function DashboardPage() {
         ? "Cifre simulate, pentru repetiție fără baza de date."
         : "Totaluri reale, fără demo-uri. Se actualizează la 5 s.";
 
-  const kLine = live.hasData && k !== null ? `Fiecare share aduce ${dec(k)} prieteni (K-factor).` : "Câți prieteni aduce fiecare share: K-factor.";
 
   // clasamentul pit-ului: real din Song Heat; la ?sim, primele 3 din simulare, marcate
   const heatRows =
@@ -471,7 +471,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="min-w-0">
-                <LiveLine label="Story-uri distribuite" value={real(counts.story_shared ?? 0)} delta={deltaOf(d, "story_shared")} hint={kLine} />
+                <LiveLine label="Story-uri distribuite" value={real(counts.story_shared ?? 0)} delta={deltaOf(d, "story_shared")} />
                 <LiveLine
                   label="Au intrat în pit"
                   value={real(unique.mosh_join ?? 0)}

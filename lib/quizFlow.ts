@@ -238,6 +238,7 @@ const VIRTUAL: Record<string, (x: Partial<StoryExtras>) => boolean> = {
   minutes: (x) => x.minutes != null,
   top5: (x) => Array.isArray(x.top5) && x.top5.length >= 3,
   ontime: (x) => x.ontime != null,
+  stage: (x) => x.stage != null && Array.isArray(x.stage.rows) && x.stage.rows.length > 0,
   firstlast: (x) => x.firstLast != null,
   golden: (x) => x.golden != null,
   clock: (x) => x.clock != null,
@@ -280,6 +281,22 @@ export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>, 
   return { slides: kept.map((t) => t.sl), orig: kept.map((t) => t.orig) };
 }
 
+/**
+ * De unde vin minutele la concerte, pentru etichete și cititoare de ecran: pozele (implicit), scanările simulate
+ * ale brățării sau intervalele GPS (reale sau simulate). Fluxurile fără poze nu spun „din orele pozelor”.
+ */
+/** Eticheta ultimei ore din noapte, după sursă: poze → „Ultima poză”, bilet → „Ai plecat la”, GPS → „Ultima ieșire”. */
+export function lastLabelRo(source: StoryExtras["source"]): string {
+  return source === "ticket" ? "Ai plecat la" : source === "gps" || source === "replay" ? "Ultima ieșire" : "Ultima poză";
+}
+
+export function minutesSourceRo(source?: StoryExtras["source"]): string {
+  if (source === "ticket") return "estimate din scanările simulate ale brățării";
+  if (source === "gps") return "estimate din intervalele GPS";
+  if (source === "replay") return "estimate din simularea GPS";
+  return "estimate din orele pozelor";
+}
+
 // ── Accesibilitate (spec §7): ce anunță regiunea aria-live la fiecare card ──
 
 /** Numele fără emoji-ul din față („⚡ Mosh Pit Menace” → „Mosh Pit Menace”). */
@@ -310,7 +327,7 @@ export function cardAria(
       break;
     }
     case "minutes":
-      body = x.minutes ? `${fmtInt(x.minutes.total)} ${unitRo(x.minutes.total, "minut", "minute")} la concerte, estimate din orele pozelor.` : plain();
+      body = x.minutes ? `${fmtInt(x.minutes.total)} ${unitRo(x.minutes.total, "minut", "minute")} la concerte, ${minutesSourceRo(x.source)}.` : plain();
       break;
     case "quiz": {
       const q = slide.quiz;
@@ -322,6 +339,11 @@ export function cardAria(
     case "top5": {
       const t = x.top5?.[0];
       body = t ? `Seturile tale de top. Numărul 1: ${t.name}, ${t.label}.` : "Seturile tale de top.";
+      break;
+    }
+    case "stage": {
+      const g = x.stage;
+      body = g ? `Scena ta: ${g.hero}. ${dot(g.totalLine)}${g.line ? ` ${dot(g.line)}` : ""} ${dot(g.sourceLabel)}` : plain();
       break;
     }
     case "ontime":
@@ -339,7 +361,7 @@ export function cardAria(
     case "night": {
       const nt = x.night;
       if (nt && hasNightGuess(x) && st.night == null) body = `${nt.dateLabel}, cea mai lungă zi. La ce oră ai făcut ultima poză? Variante: ${nt.guess!.options.join(", ")}.`;
-      else body = `${plain()}${nt?.to ? ` Ultima poză: ${nt.to}.` : ""}`;
+      else body = `${plain()}${nt?.to ? ` ${lastLabelRo(x.source)}: ${nt.to}.` : ""}`;
       break;
     }
     case "clock":

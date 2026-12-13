@@ -444,13 +444,14 @@ function modelOf(slide: SlideData, x: StoryExtras): Model {
 /** `parts`: artistul și sursa, pe două rânduri (fără „·”) când meta nu încape pe unul. */
 type Head = { kind: "song"; setup: string; name: string; meta: string | null; parts?: readonly [string, string] } | { kind: "statement"; text: string };
 
-function headOf(song: Song | null): Head {
+function headOf(song: Song | null, title?: string): Head {
   if (song?.title) {
     const src = song.exact ? "melodia de pe ecranul mare" : "piesă estimată după program";
     return { kind: "song", setup: "Cel mai tare ai sărit la", name: `„${song.title}”`, meta: `${song.artist} · ${src}`, parts: [song.artist, src] };
   }
   if (song?.artist) return { kind: "song", setup: "Cel mai tare ai sărit în timpul setului", name: song.artist, meta: song.exact ? null : "după programul scenelor" };
-  return { kind: "statement", text: "Cel mai mare mosh al tău." };
+  // B3: scorul sesiunii (nu recordul) vine cu titlul lui; altfel formularea pentru record
+  return { kind: "statement", text: title && title !== "Cel mai mare mosh al tău" ? `${title}.` : "Cel mai mare mosh al tău." };
 }
 
 // ── Măsurători estimate (fără DOM): câte rânduri are un text Inter și cum se rupe numele ───────────────────
@@ -583,7 +584,7 @@ export function MoshScene({ slide, c, x }: SceneProps) {
 
   const ink = c.ink;
   const score = md.score;
-  const head = headOf(md.song);
+  const head = headOf(md.song, slide.title);
   const headY = HEAD_Y + (md.eyebrow && linesOf(md.eyebrow, 40, CONTENT_W - DOT - DOT_GAP) > 1 ? EYEBROW_LINE : 0);
 
   // Beat 1: grupul setup + piesă + meta, centrat pe BEAT1_CENTER (cu 2 rânduri de piesă = pozițiile din spec).

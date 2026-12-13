@@ -1,5 +1,6 @@
 // Story → PNG 1080×1920 desenat direct pe Canvas 2D (nu screenshot din DOM: html-to-image are bug-uri pe Safari).
 import { memoRetry, withTimeout } from "@/lib/async";
+import { ESTIMATE_NOTE, type NoteSource, sourceNote } from "@/lib/estimateNote";
 import { slideTheme } from "@/lib/slideTheme";
 import type { SlideData, WrappedSummary } from "@/lib/types";
 
@@ -54,15 +55,15 @@ export type StoryExtras = {
   estimate?: string;
 };
 
-/** Ca pe ecran (components/story/remotion/scenes/shared.tsx): concertul e o estimare din ora pozelor. */
-export const ESTIMATE_NOTE = "Estimat după ora pozelor.";
+/** Ca pe ecran (components/story/remotion/scenes/shared.tsx): același text, din lib/estimateNote. */
+export { ESTIMATE_NOTE };
 
 /**
  * Nota de pe PNG-uri: doar când Wrapped-ul are poze de la festival (are intro). Fără intro, seturile vin din lineup
  * sau din bilet și nu e nicio „oră a pozelor” de citat.
  */
-export const estimateNoteOf = (slides: SlideData[]): string | undefined =>
-  slides.some((s) => s.key === "intro") ? ESTIMATE_NOTE : undefined;
+export const estimateNoteOf = (slides: SlideData[], source?: NoteSource): string | undefined =>
+  sourceNote(source) ?? (slides.some((s) => s.key === "intro") ? ESTIMATE_NOTE : undefined);
 
 /** Slide-urile care spun la ce concerte ai fost (pe ecran: eticheta „Estimat după ora pozelor.”). */
 const ESTIMATE_KEYS = new Set(["sets"]);
@@ -357,7 +358,8 @@ const STUCK = "stuck" as const;
 const pngOf = (canvas: HTMLCanvasElement) =>
   withTimeout<Blob | null | typeof STUCK>(new Promise((r) => canvas.toBlob(r, "image/png")), BLOB_TIMEOUT_MS, STUCK);
 
-export type StoryBuildDeps = { loadQr?: QrLoader };
+/** source: sursa poveștii (bilet / GPS / simulare GPS), ca nota de pe PNG să fie cea de pe ecran. */
+export type StoryBuildDeps = { loadQr?: QrLoader; source?: NoteSource };
 
 export async function buildStoryFiles(slides: SlideData[], footer = "", deps: StoryBuildDeps = {}): Promise<File[]> {
   // QR-ul pornește odată cu așteptarea fonturilor: în cel mai rău caz ~7 s (nu 3 + 7), apoi PNG-uri fără QR
@@ -371,7 +373,7 @@ export async function buildStoryFiles(slides: SlideData[], footer = "", deps: St
     const ctx = canvas.getContext("2d")!;
     const link = `${location.host}/wrapped`;
     const qr = await qrP;
-    const estimate = estimateNoteOf(slides);
+    const estimate = estimateNoteOf(slides, deps.source);
     const files: File[] = [];
     for (const s of slides) {
       ctx.clearRect(0, 0, STORY_W, STORY_H);

@@ -145,7 +145,7 @@ export function AiMomentsScene({ c, x }: SceneProps) {
         })}
         {last && (
           <Beat at={noteAt} y={12} style={{ marginTop: 40 - ITEM_GAP }}>
-            <p style={{ ...TYPE.floor, color: ink2 }}>Fiecare cifră e verificată cu datele tale.</p>
+            <p style={{ ...TYPE.floor, color: ink2 }}>Cifrele vin din datele tale.</p>
           </Beat>
         )}
       </div>

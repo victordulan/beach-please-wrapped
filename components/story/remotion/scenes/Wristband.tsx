@@ -44,7 +44,6 @@ const SEP_Y = 560; // separatorul punctat (3 px)
 const SEP_END = SEP_Y + 3;
 const THANKS_Y = 970; // „Mulțumim!” (Inter 700 44/1.2 → 1023); ștampila începe la 1054
 const THANKS_ALONE_Y = STAMP.cy - 26; // fără ștampilă (date reale), „Mulțumim!” îi ia locul, centrat pe y 1124
-const FOOT_GAP = 36; // al doilea separator → majuscula lui „Mulțumim!” (același ritm ca restul bonului)
 const ROW_H = 77; // cutia unui rând = linia D-NUM 96 (line-height .8)
 const BASE = 70.5; // linia de bază a rândului, de la vârful lui
 const NUM_CAP = 67; // cât urcă cifrele deasupra liniei de bază

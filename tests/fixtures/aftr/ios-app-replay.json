@@ -1,0 +1,22 @@
+{
+  "festivalId" : "bp2026",
+  "source" : "replay",
+  "version" : 1,
+  "visits" : [
+    {
+      "in" : "2026-07-10T19:40:00Z",
+      "out" : "2026-07-10T20:00:00Z",
+      "stageId" : "main"
+    },
+    {
+      "in" : "2026-07-10T20:10:00Z",
+      "out" : "2026-07-10T20:30:00Z",
+      "stageId" : "essence"
+    },
+    {
+      "in" : "2026-07-10T20:40:00Z",
+      "out" : "2026-07-10T21:10:00Z",
+      "stageId" : "main"
+    }
+  ]
+}

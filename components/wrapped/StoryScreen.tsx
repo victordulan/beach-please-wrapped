@@ -10,6 +10,7 @@ import StoryMusic, { musicBusy, musicCard } from "@/components/story/StoryMusic"
 import StoryPlayer from "@/components/story/StoryPlayer";
 import { deviceId, track } from "@/lib/events";
 import { isInAppBrowser } from "@/lib/inApp";
+import { storyTrackRef } from "@/lib/simulated";
 import { storyFileName } from "@/lib/quizFlow";
 import { buildStoryFiles, canShareFiles, SAVE_HINT, type SaveResult, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
 import type { SlideData } from "@/lib/types";
@@ -79,6 +80,7 @@ export default function StoryScreen({
   onClose,
   crewCode,
   demo,
+  trackRef: trackRefProp,
   startKey,
 }: {
   slideData: SlideData[];
@@ -93,11 +95,17 @@ export default function StoryScreen({
   /** Wrapped-ul demo (date fictive): capsula „Demo · date fictive” în chrome (intră în extras.demo); pe cardul mosh cu
    *  recordul real (from=mosh), capsula devine „Record real · restul demo” (isRealMoshOnDemo) */
   demo?: boolean;
+  /** Ref-ul pentru track() (ex. SIMULATED_REF pe biletele simulate); lipsă = după extras (demo / sursă) sau dispozitivul. */
+  trackRef?: string;
   /** Jury (13 dec): cheia cardului de pe care pornește story-ul animat (ex. "mosh", venit din Mosh Mode); înapoi merge */
   startKey?: string | null;
 }) {
   const slides = useMemo(() => slideData.map((s) => ({ key: s.key, node: <SlideView slide={s} /> })), [slideData]);
   const ex = useMemo(() => (extras ? { ...extras, demo: !!(demo || extras.demo) } : null), [extras, demo]);
+  // #33: în demo și în fluxurile simulate, distribuirile și presale-ul pleacă cu ref-ul „demo”, pe care /dashboard îl scade
+  const trackRef = trackRefProp ?? storyTrackRef(ex);
+  // M1: nota de pe PNG după sursa poveștii (bilet / GPS / simulare GPS), ca pe ecran
+  const noteSource = ex?.source;
 
   // PNG-urile se pregătesc înainte să apară butonul (share-ul trebuie să plece sincron din click).
   const [files, setFiles] = useState<File[]>([]);
@@ -121,7 +129,7 @@ export default function StoryScreen({
       else setTimeout(cb, 300); // Safari: fără requestIdleCallback
     };
     new Promise<void>((r) => window.setTimeout(() => idle(() => r()), 1200))
-      .then(() => (alive ? buildStoryFiles(slideData, `Wrapped · ${festivalName}`) : []))
+      .then(() => (alive ? buildStoryFiles(slideData, `Wrapped · ${festivalName}`, { source: noteSource }) : []))
       .then((f) => {
         if (!alive) return;
         setFiles(f);
@@ -137,7 +145,7 @@ export default function StoryScreen({
     return () => {
       alive = false;
     };
-  }, [slideData, festivalName, say]);
+  }, [slideData, festivalName, say, noteSource]);
 
   // PNG-ul unui card, după nume (dacă un slide a fost sărit, indicii nu mai corespund): slide-urile L1 după indexul
   // original (rezumatul = slides.length, vezi lib/quizFlow), cardurile noi după cheie (wrapped-{key}.png, când există)
@@ -164,7 +172,7 @@ export default function StoryScreen({
     ctl.pause(); // povestea stă cât e deschisă foaia de share
     shareFiles(f, `Wrapped-ul meu de la ${festivalName}`)
       .then((r) => {
-        if (r === "shared") track("story_shared");
+        if (r === "shared") track("story_shared", trackRef);
         if (r === "unsupported") return save(f);
       })
       .finally(ctl.resume);
@@ -229,14 +237,14 @@ export default function StoryScreen({
             <Link href={`/crew/${encodeURIComponent(crewCode)}`} data-primary className={PRIMARY}>
               <Label>Vezi cu cine ai stat cel mai mult</Label>
             </Link>
-            <a href={presaleUrl} target="_blank" rel="noreferrer" aria-label={`Presale ${nextEdition}`} onClick={() => track("presale_click")} className={ICON}>
+            <a href={presaleUrl} target="_blank" rel="noreferrer" aria-label={`Presale ${nextEdition}`} onClick={() => track("presale_click", trackRef)} className={ICON}>
               <Icon d={TICKET} />
             </a>
           </>
         );
       return (
         <>
-          <a href={presaleUrl} target="_blank" rel="noreferrer" data-primary onClick={() => track("presale_click")} className={PRIMARY}>
+          <a href={presaleUrl} target="_blank" rel="noreferrer" data-primary onClick={() => track("presale_click", trackRef)} className={PRIMARY}>
             <Label>Presale {nextEdition}</Label>
             <Icon d={OUT} size={18} />
           </a>

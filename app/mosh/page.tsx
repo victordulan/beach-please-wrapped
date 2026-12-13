@@ -13,6 +13,7 @@ import { deviceId, track } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 import { type MoshBest, moshCardSlide } from "@/lib/moshCard";
 import { isRealMotion } from "@/lib/mosh/motion";
+import { mayBroadcast, motionSample, PIT_CLOSED, type PitGate, pitGate } from "@/lib/mosh/joinGate";
 import {
   endSession,
   formatElapsed,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/mosh/session";
 import { lateSong, leaveOutcome, withEndSong } from "@/lib/mosh/leave";
 import { attachMoshSong, bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
+import { makeMoshRef } from "@/lib/moshRef";
 import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles, warmShareAssets } from "@/lib/share";
@@ -67,6 +69,8 @@ export default function MoshPage() {
   const [best, setBest] = useState<Best | null>(null);
   const [saved, setSaved] = useState(0); // recordul de pe telefonul ăsta, marcat pe scală înainte de pit
   const [result, setResult] = useState<SessionResult | null>(null);
+  // B3: referința locală a vârfului din sesiunea asta, pentru „Vezi scorul în Wrapped” (fără scor în URL)
+  const [wrappedRef, setWrappedRef] = useState<string | null>(null);
   const [pocket, setPocket] = useState(false);
   const [elapsed, setElapsed] = useState(0); // ms în pit, afișat în buzunar (1 Hz)
   const [gapNote, setGapNote] = useState<string | null>(null); // „Ai blocat ecranul: …” după revenire
@@ -89,7 +93,8 @@ export default function MoshPage() {
   // D4: vârful salvat fără melodie așteaptă primul now_playing de după ieșire (SONG_GRACE_MS), fără să blocheze nimic
   const pendingSong = useRef<{ at: Date; leftAt: number; card: Best | null } | null>(null);
   const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
-  const gotEvent = useRef(false);
+  // primul eșantion valid al sesiunii: abia atunci mosh_join și scoruri spre /stage (lib/mosh/joinGate.ts)
+  const gate = useRef<PitGate>(PIT_CLOSED);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const timers = useRef<number[]>([]);
   const noSensorTimer = useRef<number | null>(null);
@@ -199,7 +204,10 @@ export default function MoshPage() {
   const onMotion = useRef((e: DeviceMotionEvent) => {
     // Chrome pe desktop trimite un eveniment cu valori null: nu e senzor, deci nu oprește timer-ul „no-sensor”.
     if (!isRealMotion(e)) return;
-    gotEvent.current = true;
+    const g = motionSample(gate.current, e);
+    gate.current = g.gate;
+    // mosh_join abia acum: fără senzor, cu refuz sau cu date nule nu apare nimeni pe /stage
+    if (g.join && pubCtx.current) track("mosh_join", pubCtx.current.deviceId);
     const t = performance.now();
     const prevT = lastMotionT.current;
     lastMotionT.current = t;
@@ -252,11 +260,10 @@ export default function MoshPage() {
 
   function startLoops() {
     const id = deviceId();
-    track("mosh_join", id);
     lastSent.current = null;
     maxSent.current = null;
     peakSinceSend.current = null;
-    gotEvent.current = false; // review-phones M6 / e2e M8: verificarea „no-sensor” la fiecare intrare în pit
+    gate.current = pitGate(); // review-phones M6 / e2e M8: verificarea „no-sensor” la fiecare intrare în pit
     lastMotionT.current = null;
     session.current = startSession(Date.now());
     lastSampleAt.current = null;
@@ -300,6 +307,7 @@ export default function MoshPage() {
       window.setInterval(() => {
         // review-phones M5: pagina ascunsă (Android ține timer-ele) nu mai trimite scoruri și semne de viață
         if (document.visibilityState === "hidden") return;
+        if (!mayBroadcast(gate.current)) return; // încă niciun eșantion valid: nu apărem pe /stage cu 0
         const sc = scoreToSend(Math.round(shown.current), peakSinceSend.current, maxSent.current);
         const now = Date.now();
         if (!shouldSend(sc, lastSent.current, now - lastSentAt.current, maxSent.current)) return;
@@ -319,7 +327,7 @@ export default function MoshPage() {
       }, SEND_MS),
     );
     noSensorTimer.current = window.setTimeout(() => {
-      if (!gotEvent.current) {
+      if (!gate.current.sampled) {
         stopAll();
         setError("no-sensor");
         setPhase("intro");
@@ -372,6 +380,7 @@ export default function MoshPage() {
 
   function stopAll() {
     window.removeEventListener("devicemotion", onMotion);
+    gate.current = PIT_CLOSED; // eșantioanele întârziate de după ieșire nu mai fac join
     timers.current.forEach((t) => clearInterval(t));
     timers.current = [];
     if (noSensorTimer.current !== null) window.clearTimeout(noSensorTimer.current); // review: nu rămâne agățat la ieșire
@@ -429,7 +438,7 @@ export default function MoshPage() {
     const b = bestRef.current;
     // e2e M2: vârful sesiunii pleacă o dată pe /stage dacă ieșim înainte de tick-ul următor
     const ctx = pubCtx.current;
-    if (b && ctx && b.score > (maxSent.current ?? 0) && document.visibilityState !== "hidden") {
+    if (b && ctx && mayBroadcast(gate.current) && b.score > (maxSent.current ?? 0) && document.visibilityState !== "hidden") {
       maxSent.current = b.score;
       void publishScore({ ...ctx, score: b.score, peakG: b.peakG, at: Date.now() });
     }
@@ -442,6 +451,15 @@ export default function MoshPage() {
       track("mosh_peak");
       saveMoshPeak(out.peak);
     }
+    let ref: string | null = null;
+    if (out.peak && out.peak.score >= 1) {
+      try {
+        ref = makeMoshRef(out.peak.at, localStorage);
+      } catch {
+        ref = null;
+      }
+    }
+    setWrappedRef(ref);
     pendingSong.current = out.awaitSong && out.peak ? { at: out.peak.at, leftAt: Date.now(), card: out.mine } : null;
     setBest(out.record);
     setResult({ score: out.score, stats, newRecord: out.newRecord });
@@ -733,7 +751,7 @@ export default function MoshPage() {
           >
             {crews.length ? "Schimbă numele sau crew-ul" : "Schimbă numele"}
           </button>
-          {hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
+          {hasRecord && !wrappedRef && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
         </div>
 
         <BottomBar>
@@ -757,13 +775,15 @@ export default function MoshPage() {
                     {note}
                   </p>
                 )}
-                {/* Jury (13 dec): demo-ul Wrapped cu recordul REAL de pe telefon, pornit direct pe cardul mosh */}
+                {/* Jury (13 dec): Wrapped-ul cu scorul de pe telefon. B3 (noaptea de 13 dec): după o sesiune cu scor, scorul
+                    SESIUNII ajunge în /bilet printr-o referință locală (fără scor în URL), unde intră cu GPS-ul, simularea
+                    GPS sau biletul; fără sesiune nouă, demo-ul cu recordul real, pornit pe cardul mosh. Un singur buton. */}
                 <Link
-                  href={WRAPPED_FROM_MOSH}
+                  href={wrappedRef ? `/bilet?sesiune=${wrappedRef}` : WRAPPED_FROM_MOSH}
                   onClick={() => haptic()}
                   className="press btn btn-quiet whitespace-nowrap [@media(orientation:landscape)_and_(max-height:500px)]:px-3"
                 >
-                  Vezi recordul în Wrapped
+                  {wrappedRef ? "Vezi scorul în Wrapped" : "Vezi recordul în Wrapped"}
                 </Link>
                 <SecondaryButton
                   onClick={enterPit}
