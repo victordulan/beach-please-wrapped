@@ -26,6 +26,14 @@ const story = (name: string, pick: Parameters<typeof buildIntervalStory>[1]["pic
 const allText = (g: ReturnType<typeof story>["g"]) => JSON.stringify({ slides: g.slides, extras: g.extras });
 
 describe("povestea GPS (exportul Swift)", () => {
+  it("exportul real al aplicației iOS (Simulatorul iPhone, tab „Simulare GPS”) se importă la fel: 70 min, Main 50", () => {
+    const s = summaryOf("ios-app-replay.json");
+    expect(s.totalMinutes).toBe(70);
+    expect(s.stages.find((x) => x.stageId === "main")?.minutes).toBe(50);
+    expect(s.stages.find((x) => x.stageId === "essence")?.minutes).toBe(20);
+    expect(s.setMinutes).toBe(50);
+  });
+
   it("cardul „Scena ta” apare o dată, cu aceeași distribuție ca în previzualizare", () => {
     const { s, g } = story("swift-replay.json");
     const deck = expandStory(g.slides, g.extras);
