@@ -28,6 +28,7 @@ import {
 } from "@/lib/mosh/session";
 import { lateSong, leaveOutcome, withEndSong } from "@/lib/mosh/leave";
 import { attachMoshSong, bestMoshPeak, saveMoshPeak } from "@/lib/mosh/sessions";
+import { makeMoshRef } from "@/lib/moshRef";
 import { scoreToSend, SEND_MS, shouldSend } from "@/lib/mosh/throttle";
 import { type LinkStatus, onNowPlaying, onRealtimeStatus, publishScore } from "@/lib/realtime";
 import { buildStoryFiles, SAVE_HINT, saveToPhotos, shareFiles, warmShareAssets } from "@/lib/share";
@@ -66,6 +67,8 @@ export default function MoshPage() {
   const [best, setBest] = useState<Best | null>(null);
   const [saved, setSaved] = useState(0); // recordul de pe telefonul ăsta, marcat pe scală înainte de pit
   const [result, setResult] = useState<SessionResult | null>(null);
+  // B3: referința locală a vârfului din sesiunea asta, pentru „Vezi scorul în Wrapped” (fără scor în URL)
+  const [wrappedRef, setWrappedRef] = useState<string | null>(null);
   const [pocket, setPocket] = useState(false);
   const [elapsed, setElapsed] = useState(0); // ms în pit, afișat în buzunar (1 Hz)
   const [gapNote, setGapNote] = useState<string | null>(null); // „Ai blocat ecranul: …” după revenire
@@ -432,6 +435,15 @@ export default function MoshPage() {
       track("mosh_peak");
       saveMoshPeak(out.peak);
     }
+    let ref: string | null = null;
+    if (out.peak && out.peak.score >= 1) {
+      try {
+        ref = makeMoshRef(out.peak.at, localStorage);
+      } catch {
+        ref = null;
+      }
+    }
+    setWrappedRef(ref);
     pendingSong.current = out.awaitSong && out.peak ? { at: out.peak.at, leftAt: Date.now(), card: out.mine } : null;
     setBest(out.record);
     setResult({ score: out.score, stats, newRecord: out.newRecord });
@@ -722,7 +734,16 @@ export default function MoshPage() {
           >
             {crews.length ? "Schimbă numele sau crew-ul" : "Schimbă numele"}
           </button>
-          {hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
+          {wrappedRef ? (
+            <a
+              href={`/bilet?sesiune=${wrappedRef}`}
+              className="press flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-white underline decoration-white/40 underline-offset-4"
+            >
+              Vezi scorul în Wrapped
+            </a>
+          ) : (
+            hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>
+          )}
         </div>
 
         <BottomBar>
