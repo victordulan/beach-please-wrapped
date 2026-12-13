@@ -8,6 +8,7 @@ import { DEMO } from "@/lib/demo";
 import { downscaleToJpegBase64, shrinkToJpeg } from "@/lib/media/downscale";
 import { pickCollage, summarizeSignals } from "@/lib/media/signalsPure";
 import { buildSlides } from "@/lib/slides";
+import { aiMomentsOf } from "@/lib/storyExtras";
 import type { CapturedMedia, MoshPeak, PersonaId, PhotoSignals, SetMatch, SlideData, WrappedStats } from "@/lib/types";
 import { type Badge, badgesFor, sample, withDayRange } from "@/lib/wrapped/flow";
 
@@ -30,7 +31,8 @@ export type StoryInput = {
   onStatus?: (s: string) => void;
 };
 
-export type StoryOutput = { slides: SlideData[]; stats: WrappedStats; persona: PersonaId; ai: WrappedAI | null };
+/** `aiMoments`: momentele concrete scrise de AI (cardul „Festivalul tău, povestit de AI”); lipsesc fără AI. */
+export type StoryOutput = { slides: SlideData[]; stats: WrappedStats; persona: PersonaId; ai: WrappedAI | null; aiMoments?: string[] };
 
 const timeout = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
@@ -111,7 +113,8 @@ export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
 
   const persona = ai?.persona ?? localPersona;
   const badges = splitBadges(stats, inp.inWindowMedia);
-  const slides = buildSlides(stats, persona, ai ? { personaLine: ai.personaLine, captions: ai.captions } : null, {
+  // personaLine „” = replica n-a trecut verificarea faptelor pe server: textul local, fără eticheta AI
+  const slides = buildSlides(stats, persona, ai ? { personaLine: ai.personaLine || null, captions: ai.captions } : null, {
     festivalName: META.festivalName,
     nextEdition: META.nextEdition,
     badges: badges.night,
@@ -119,5 +122,6 @@ export async function generateStory(inp: StoryInput): Promise<StoryOutput> {
     collage,
     wristband: inp.wristband ?? null,
   });
-  return { slides, stats, persona, ai };
+  const aiMoments = aiMomentsOf(ai);
+  return { slides, stats, persona, ai, ...(aiMoments ? { aiMoments } : {}) };
 }

@@ -18,13 +18,13 @@ import { PERSONAS } from "@/lib/ai/personas";
 import { AURA_BLOOM } from "@/lib/aura";
 import { alpha, BRAND as B, dName, dNum, HEAT, MIX, TYPE } from "@/lib/brand";
 import { countAt, EASE, fadeAt, springAt } from "@/lib/motion";
-import { framesOf, minutesSourceShortRo } from "@/lib/quizFlow";
+import { framesOf } from "@/lib/quizFlow";
 import { deRo } from "@/lib/ro";
 import type { PersonaId } from "@/lib/types";
 import { Beat, fitName, Line, Tag } from "../kit";
 import { clamp, useReducedMotion } from "../primitives";
 import { AuraField, PERSONA_AURA_T0, PERSONA_BADGE, PersonaHeroBadge } from "./Persona";
-import type { SceneProps } from "./shared";
+import { estimateNote, type SceneProps } from "./shared";
 
 /** Cardul fizic (px de compoziție): night800, rază 56, padding 64. */
 export const SUMMARY_CARD = { x: 48, y: 230, w: 984, h: 1410, r: 56, pad: 64 } as const;
@@ -534,7 +534,7 @@ export function SummaryScene({ slide, x }: SceneProps) {
             <div style={{ position: "absolute", ...rel(IN_X, L.tagY) }}>
               <Beat at={TAG_AT} y={12}>
                 <Tag kind="estimat" color={B.white}>
-                  {`Minute estimate ${minutesSourceShortRo(x.source)}.`}
+                  {estimateNote(x)}
                 </Tag>
               </Beat>
             </div>

@@ -47,7 +47,7 @@ const ledger = () => import("@/lib/ledger");
 const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
 
 describe("AI (lib/ai/client.ts)", () => {
-  it("text: un rând Claude cu 9 câmpuri, id mascat, 0 poze; cererea către server nu conține nicio poreclă", async () => {
+  it("text: un rând Claude cu 10 câmpuri, id mascat, 0 poze; cererea către server nu conține nicio poreclă", async () => {
     vi.stubGlobal("localStorage", Object.assign(fakeStorage(), {}));
     localStorage.setItem("bpw.nickname", "Ana Pop");
     const f = vi.fn(async (_u: string, _i: RequestInit) => json(500, { error: "x" }));
@@ -62,7 +62,7 @@ describe("AI (lib/ai/client.ts)", () => {
     const rows = L.readLedger();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ dest: "claude", kind: "ai_text", photos: 0 });
-    expect(Object.keys(rows[0].fields.stats as object)).toHaveLength(9);
+    expect(Object.keys(rows[0].fields.stats as object)).toHaveLength(10);
     expect(rows[0].fields.deviceId).toBe(L.ID_MASK);
   });
 

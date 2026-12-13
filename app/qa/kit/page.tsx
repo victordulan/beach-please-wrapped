@@ -10,6 +10,7 @@ import { Thumbnail } from "@remotion/player";
 import { useEffect, useState } from "react";
 import { AbsoluteFill } from "remotion";
 import { At } from "@/components/story/remotion/primitives";
+import { ESTIMATE_NOTE } from "@/components/story/remotion/scenes/shared";
 import { AiLabel, Bars, Beat, Capsule, Count, Exit, Eyebrow, Field, Flood, Handoff, Hero, Line, Odometer, Spot, Statement, SunDisc, Tag } from "@/components/story/remotion/kit";
 import { alpha, BRAND as B, dName, MIX, TYPE } from "@/lib/brand";
 import { FESTIVAL_BRAND } from "@/lib/festival";
@@ -106,7 +107,7 @@ function Concerte() {
       </At>
       <At y={1540}>
         <Beat at={122}>
-          <Tag kind="estimat" color={ink}>Estimat din orele pozelor, set cu set.</Tag>
+          <Tag kind="estimat" color={ink}>{ESTIMATE_NOTE}</Tag>
         </Beat>
       </At>
     </AbsoluteFill>
@@ -158,7 +159,7 @@ function Top5() {
       </At>
       <At y={1520}>
         <Beat at={126}>
-          <Tag kind="estimat" color={B.night}>Minute estimate din orele pozelor.</Tag>
+          <Tag kind="estimat" color={B.night}>{ESTIMATE_NOTE}</Tag>
         </Beat>
       </At>
     </AbsoluteFill>

@@ -139,6 +139,7 @@ export default function RemotionStory({
   actions,
   note,
   onClose,
+  startKey,
 }: {
   slides: SlideData[];
   extras: StoryExtras;
@@ -147,6 +148,8 @@ export default function RemotionStory({
   actions?: (card: StoryCard, ctl: StoryControls) => ReactNode;
   note?: StoryNote | null;
   onClose: () => void;
+  /** Jury (13 dec): cardul de pe care pornește povestea (ex. "mosh", din Mosh Mode); fără / necunoscut = primul card */
+  startKey?: string | null;
 }) {
   const player = useRef<PlayerRef>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -174,8 +177,12 @@ export default function RemotionStory({
   const gaps = useMemo(() => barGaps(flow.slides), [flow]);
   const total = tl.length ? tl[tl.length - 1].start + tl[tl.length - 1].frames : 1;
   const guess = hasNightGuess(base);
+  // Cardul de start, fixat la montare (Player-ul citește initialFrame o singură dată). Cardurile de dinainte rămân
+  // în poveste (barele lor pline; înapoi le redă, cu opririle rearmate de go()).
+  const [startIdx] = useState(() => (startKey ? Math.max(0, tl.findIndex((t) => t.key === startKey)) : 0));
+  const startFrame = tl[startIdx]?.start ?? 0;
 
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(startIdx);
   const [answers, setAnswers] = useState<{ quiz: number | null; night: number | null }>({ quiz: null, night: null });
   const [hold, setHold] = useState<string | null>(null); // cheia cardului oprit: quiz / night / persona / summary
   const [revealed, setRevealed] = useState(false); // persona: după tap (sau după 4 s)
@@ -337,8 +344,8 @@ export default function RemotionStory({
   // primul card, înainte de primul cadru (și înainte de fonturi): fără ecran gol, fără benzi de altă culoare
   useLayoutEffect(() => {
     if (rt.current.idx >= 0 || !cards.length) return;
-    applyEdge(cards[0].looks[0].edge, true);
-  }, [cards, applyEdge]);
+    applyEdge((cards[startIdx] ?? cards[0]).looks[0].edge, true);
+  }, [cards, applyEdge, startIdx]);
 
   // ── barele de progres: transform scris direct pe ref-uri, fără re-randare ──
   const paint = useCallback(
@@ -355,6 +362,10 @@ export default function RemotionStory({
     },
     [tl],
   );
+  // pornit de pe alt card (startKey): barele cardurilor sărite sunt pline din primul paint, nu abia la primul cadru
+  useLayoutEffect(() => {
+    if (startIdx > 0 && rt.current.idx < 0) paint(startIdx, startFrame, true);
+  }, [startIdx, startFrame, paint]);
 
   const canPlay = useCallback(() => {
     const r = rt.current;
@@ -789,7 +800,7 @@ export default function RemotionStory({
     ? { k: `n${toast.id}`, text: toast.text, live: true }
     : hint && hold === "summary"
       ? { k: "summary", text: "Atinge ca să continui" }
-      : tip && fontsReady && idx === 0
+      : tip && fontsReady && idx === startIdx
         ? { k: "tip", text: TIP }
         : null;
 
@@ -825,6 +836,7 @@ export default function RemotionStory({
               component={WrappedComposition}
               inputProps={inputProps}
               durationInFrames={total}
+              initialFrame={startFrame}
               compositionWidth={STORY_W}
               compositionHeight={STORY_H}
               fps={FPS}
@@ -841,8 +853,8 @@ export default function RemotionStory({
             />
           ) : (
             // până vin fonturile: culoarea primului cadru și semnul AFTR la 50% (niciodată ecran gol)
-            <div className="grid h-full w-full place-items-center" style={{ background: cards[0]?.cue ?? B.night }}>
-              <span style={{ opacity: 0.5, color: cards[0] ? chromeOf(cards[0].looks[0].edge).ink : B.white }}>
+            <div className="grid h-full w-full place-items-center" style={{ background: cards[startIdx]?.cue ?? B.night }}>
+              <span style={{ opacity: 0.5, color: cards[startIdx] ? chromeOf(cards[startIdx].looks[0].edge).ink : B.white }}>
                 <AftrMark size={56} mark="currentColor" sun="currentColor" />
               </span>
             </div>

@@ -75,16 +75,54 @@ export function imagesProblem(images: string[]): ImagesProblem | null {
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const DAY = /^(luni|marți|miercuri|joi|vineri|sâmbătă|duminică)( noaptea)?$|^azi$/;
+const hhmm = (t: string | null | undefined): string | null => (typeof t === "string" && HHMM.test(t) ? t : null);
+const dayOk = (d: string | null | undefined): string | null => (typeof d === "string" && DAY.test(d) ? d : null);
+
+type Moments = NonNullable<AnalyzeRequest["stats"]["moments"]>;
+
+/**
+ * stats.moments (cardul „Festivalul tău, povestit de AI”): artiștii doar din program, piesa doar din setlist-uri
+ * (`songs`, titluri permise), zilele doar „vineri” / „vineri noaptea” / „azi”, orele doar HH:MM. Un set fără artist
+ * cunoscut sau fără oră dispare; un câmp opțional stricat devine null.
+ */
+function sanitizeMoments(m: Moments, known: ReadonlySet<string>, songs: ReadonlySet<string>): Moments {
+  const art = (a: string | null | undefined) => (typeof a === "string" && known.has(a) ? a : null);
+  const set = <T extends { artist: string; day: string | null; firstPhoto: string }>(t: T | null): T | null =>
+    t && art(t.artist) && hhmm(t.firstPhoto) ? { ...t, day: dayOk(t.day) } : null;
+  const last = m.lastShot && hhmm(m.lastShot.at) ? { ...m.lastShot, day: dayOk(m.lastShot.day), artist: art(m.lastShot.artist) } : null;
+  const ld = m.longestDay ? { ...m.longestDay, day: dayOk(m.longestDay.day), from: hhmm(m.longestDay.from), to: hhmm(m.longestDay.to) } : null;
+  const song = m.mosh && typeof m.mosh.song === "string" && songs.has(m.mosh.song) ? m.mosh.song : null;
+  const mosh = m.mosh
+    ? { ...m.mosh, day: dayOk(m.mosh.day), at: hhmm(m.mosh.at), artist: art(m.mosh.artist), song, songEstimated: song ? m.mosh.songEstimated : false }
+    : null;
+  return {
+    ...m,
+    firstSet: set(m.firstSet),
+    topSets: m.topSets.map((t) => set(t)).filter((t): t is Moments["topSets"][number] => t !== null),
+    lastShot: last,
+    longestDay: ld,
+    mosh,
+  };
+}
+
 /**
  * La Claude pleacă doar valori cunoscute (Art. 9.5, fără prompt injection): artiștii din `sets` și `topArtist`
  * trebuie să fie din program (`known`), `latestShot` doar HH:MM. Restul dispare (topArtist / latestShot → null).
- * Clientul normal trimite exact numele din program, deci pentru el nu se schimbă nimic.
+ * `moments` (opțional): la fel, plus piesele doar din `songs` (titlurile din setlist-uri). Clientul normal trimite
+ * exact numele din program, deci pentru el nu se schimbă nimic.
  */
-export function sanitizeStats(stats: AnalyzeRequest["stats"], known: ReadonlySet<string>): AnalyzeRequest["stats"] {
+export function sanitizeStats(
+  stats: AnalyzeRequest["stats"],
+  known: ReadonlySet<string>,
+  songs: ReadonlySet<string> = new Set(),
+): AnalyzeRequest["stats"] {
+  const { moments, ...rest } = stats;
   return {
-    ...stats,
+    ...rest,
     sets: [...new Set(stats.sets.filter((a) => known.has(a)))],
     topArtist: stats.topArtist !== null && known.has(stats.topArtist) ? stats.topArtist : null,
     latestShot: stats.latestShot !== null && HHMM.test(stats.latestShot) ? stats.latestShot : null,
+    ...(moments ? { moments: sanitizeMoments(moments, known, songs) } : {}),
   };
 }

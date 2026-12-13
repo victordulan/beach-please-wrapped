@@ -1,5 +1,6 @@
 // Punctele 5 și 6 (Victor, 12 dec): „Vezi un Wrapped demo” arată minute și scor de mosh aleatorii, regenerate la
 // fiecare rulare. DEMO (folosit de /qa/story) rămâne fix; fluxurile reale nu trec pe aici.
+import { topArtistOf } from "@/lib/rank";
 import { describe, expect, it } from "vitest";
 import {
   DEMO,
@@ -120,10 +121,11 @@ describe("demoRun: minute aleatorii pe set (punctul 5)", () => {
     }
   });
 
-  it("artistul de top rămâne cel din clasamentul din stats (poze, apoi minute)", () => {
-    const { stats } = demoRun(undefined, seeded(3));
-    const ranked = [...stats.sets].sort((a, b) => b.mediaIds.length - a.mediaIds.length || b.minutes - a.minutes);
-    expect(stats.topArtist).toBe(ranked[0].artist);
+  it("artistul de top = clasamentul comun din lib/rank (minute, apoi poze, apoi numele), ca pe ecran și în PNG", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { stats } = demoRun(undefined, seeded(seed));
+      expect(stats.topArtist, `seed ${seed}`).toBe(topArtistOf(stats.sets));
+    }
   });
 });
 

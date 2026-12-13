@@ -97,4 +97,64 @@ describe("demoGalleryRun", () => {
       expect(typeof wristband.topSpend).toBe("string");
     }
   });
+
+  // Jury (13 dec): „Vezi recordul în Wrapped” din Mosh Mode = demo-ul aleatoriu, dar cu vârful REAL de pe telefon.
+  describe("cu vârful real din Mosh Mode", () => {
+    const now = new Date("2026-12-13T07:40:00Z"); // 09:40 la București
+    const real = (score: number) => ({
+      score,
+      peakG: 3.7,
+      at: new Date("2026-12-13T07:31:00Z"),
+      song: { artist: "Artist pe ecranul mare", title: "Piesa reală", estimated: false },
+      source: "live" as const,
+      session: { measuredMs: 3 * MIN, longestMoshMs: 21_000, waves: 4, peak: score, gaps: [], gapCount: 0 },
+    });
+
+    it("topMosh = exact vârful real (scor, g, oră, melodie, sesiune), nu unul inventat", () => {
+      for (let k = 0; k < 20; k++) {
+        const peak = real(67);
+        const r = demoGalleryRun(seeded(500 + k), { peak });
+        expect(r.stats.topMosh).toBe(peak);
+      }
+    });
+
+    it("≥ 85 → Mosh Pit Menace; sub 85 → niciodată Mosh Pit Menace (persona se leagă de scorul real)", () => {
+      for (let k = 0; k < 30; k++) {
+        expect(personaFromStats(demoGalleryRun(seeded(600 + k), { peak: real(85) }).stats, NO_FACES)).toBe("mosh_pit_menace");
+        expect(personaFromStats(demoGalleryRun(seeded(700 + k), { peak: real(97) }).stats, NO_FACES)).toBe("mosh_pit_menace");
+        expect(personaFromStats(demoGalleryRun(seeded(800 + k), { peak: real(84) }).stats, NO_FACES)).not.toBe("mosh_pit_menace");
+        expect(personaFromStats(demoGalleryRun(seeded(900 + k), { peak: real(12) }).stats, NO_FACES)).not.toBe("mosh_pit_menace");
+      }
+      // sub 85, restul galeriei rămâne aleatoriu: mai multe badge-uri posibile
+      const ps = new Set(Array.from({ length: 60 }, (_, k) => personaFromStats(demoGalleryRun(seeded(1000 + k), { peak: real(50) }).stats, NO_FACES)));
+      expect(ps.size).toBeGreaterThanOrEqual(3);
+    });
+
+    it("restul rămâne demo (seturi fictive), dar cardul mosh e real: „azi”, fără „Simulat”, cu melodia exactă", () => {
+      for (let k = 0; k < 15; k++) {
+        const r = demoGalleryRun(seeded(1100 + k), { peak: real(91) });
+        expect(isDemoStats(r.stats)).toBe(true);
+        const persona = personaFromStats(r.stats, NO_FACES);
+        const ex = buildStoryExtras(r.stats, persona, "Demo", now);
+        expect(ex.mosh?.variant).toBe("today");
+        expect(ex.mosh?.simulated).toBe(false);
+        expect(ex.mosh?.score).toBe(91);
+        expect(ex.mosh?.song?.title).toBe("Piesa reală");
+        expect(ex.mosh?.eyebrow).toMatch(/^Măsurat azi, la 09:31/);
+        const slides = buildSlides(r.stats, persona, null, { festivalName: "Demo", nextEdition: "2027", badges: r.badges.night, otherBadges: r.badges.other, wristband: r.wristband });
+        const mosh = slides.find((s) => s.key === "mosh")!;
+        expect(mosh.big).toBe("91");
+        expect(mosh.moshMore).toEqual({ minutesInPit: 3, longestSec: 21, waves: 4 });
+      }
+    });
+
+    it("un vârf sub 1 (sau null) = demo-ul obișnuit, cu mosh aleatoriu 35–95", () => {
+      for (const peak of [null, real(0)]) {
+        const m = demoGalleryRun(seeded(1200), { peak }).stats.topMosh!;
+        expect(m.score).toBeGreaterThanOrEqual(35);
+        expect(m.score).toBeLessThanOrEqual(95);
+        expect(m.song?.title).not.toBe("Piesa reală");
+      }
+    });
+  });
 });

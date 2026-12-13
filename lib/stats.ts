@@ -1,6 +1,7 @@
 // Statisticile Wrapped (plan, Task 3). Funcție pură: fără fișiere, fără DOM.
 
 import { festivalDay, inWindow, localHHMM, MAIN_STAGE_ID, minutesIntoFestivalDay, OFFSET_MS } from "@/lib/festival";
+import { topArtistOf } from "@/lib/rank";
 import type { CapturedMedia, MoshPeak, SetMatch, ShotLabel, WrappedStats } from "@/lib/types";
 
 const GOLDEN_FROM = 20 * 60; // 20:00
@@ -57,8 +58,8 @@ export function buildWrappedStats(media: CapturedMedia[], matches: SetMatch[], p
     if (!longestDay || hours > longestDay.hours) longestDay = { day, hours };
   }
 
-  const ranked = [...matches].sort((a, b) => b.mediaIds.length - a.mediaIds.length || b.minutes - a.minutes);
-  const topArtist = ranked[0]?.artist ?? null;
+  // același clasament ca Top 5, rezumatul și PNG-urile (lib/rank): minute, apoi poze, apoi numele
+  const topArtist = topArtistOf(matches);
   const mainStageMinutes = matches.filter((s) => s.stageId === MAIN_STAGE_ID).reduce((n, s) => n + s.minutes, 0);
 
   const topMosh = peaks.reduce<MoshPeak | null>((best, p) => (!best || p.score > best.score ? p : best), null);

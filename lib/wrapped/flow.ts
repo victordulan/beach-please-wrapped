@@ -2,6 +2,7 @@
 // Primește funcțiile ca parametri: citirea orei și statisticile vin de la laptopul 2 (Task 3),
 // semnalele și mosh-ul din clipuri de la laptopul 1. Totul rulează pe telefon, fișier cu fișier.
 import { festivalDay } from "@/lib/festival";
+import { matchFromTimes } from "@/lib/timetable";
 import type { CapturedMedia, MoshPeak, PhotoSignals, SetMatch, SetSlot, WrappedStats } from "@/lib/types";
 
 export type PipelineDeps = {
@@ -193,9 +194,56 @@ export function matchFromSlot(slot: SetSlot): SetMatch {
   };
 }
 
-/** „Am ghicit bine?”: scoate ce a debifat omul, adaugă ce a ales din lineup, fără dubluri. */
-export function applyEdits(matches: SetMatch[], removed: Set<string>, added: SetSlot[]): SetMatch[] {
-  const kept = matches.filter((m) => !removed.has(m.slotId));
+/** Schimbările de scenă de pe „Am ghicit bine?”: slotId-ul găsit de noi → setul ales de om, care cânta în același timp. */
+export type SetSwaps = Record<string, SetSlot>;
+
+/**
+ * „sau X pe altă scenă?”: pozele setului făcute cât cânta X trec la X (restul rămân unde erau). Setul rămas fără poze
+ * dispare; dacă X era deja găsit, pozele se adună. Prima/ultima poză și minutele se refac (matchFromTimes).
+ */
+export function applySwaps(matches: SetMatch[], swaps: SetSwaps, media: { id: string; capturedAt: Date | null }[]): SetMatch[] {
+  const entries = Object.entries(swaps).filter(([from, to]) => to && to.id !== from);
+  if (!entries.length) return matches;
+  const times = new Map<string, number>();
+  for (const m of media) if (m.capturedAt && !Number.isNaN(m.capturedAt.getTime())) times.set(m.id, m.capturedAt.getTime());
+  const out = new Map(matches.map((m) => [m.slotId, m]));
+  const items = (m: SetMatch) => m.mediaIds.filter((id) => times.has(id)).map((id) => ({ id, t: times.get(id)! }));
+  let changed = false;
+  for (const [from, to] of entries) {
+    const orig = matches.find((m) => m.slotId === from);
+    const cur = out.get(from);
+    if (!orig || !cur) continue;
+    const [s, e] = [new Date(to.start).getTime(), new Date(to.end).getTime()];
+    const moving = items(orig).filter((i) => i.t >= s && i.t <= e && cur.mediaIds.includes(i.id));
+    if (!moving.length) continue;
+    changed = true;
+    const gone = new Set(moving.map((i) => i.id));
+    const rest = items(cur).filter((i) => !gone.has(i.id));
+    if (rest.length) out.set(from, matchFromTimes({ ...cur, id: cur.slotId }, rest));
+    else out.delete(from);
+    const there = out.get(to.id);
+    out.set(to.id, matchFromTimes(to, [...(there ? items(there) : []), ...moving]));
+  }
+  if (!changed) return matches;
+  return [...out.values()].sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime());
+}
+
+/**
+ * „Am ghicit bine?”: scoate ce a debifat omul, mută pozele pe scena aleasă (swaps), adaugă ce a ales din lineup,
+ * fără dubluri. `media` (id + ora) e nevoie doar pentru swaps.
+ */
+export function applyEdits(
+  matches: SetMatch[],
+  removed: Set<string>,
+  added: SetSlot[],
+  swaps: SetSwaps = {},
+  media: { id: string; capturedAt: Date | null }[] = [],
+): SetMatch[] {
+  const kept = applySwaps(
+    matches.filter((m) => !removed.has(m.slotId)),
+    Object.fromEntries(Object.entries(swaps).filter(([from]) => !removed.has(from))),
+    media,
+  ).slice();
   const have = new Set(kept.map((m) => m.slotId));
   for (const s of added) if (!have.has(s.id)) {
     kept.push(matchFromSlot(s));

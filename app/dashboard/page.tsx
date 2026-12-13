@@ -1,12 +1,15 @@
 "use client";
 
 // Dashboard-ul organizatorului (plan, Task 9 Step 3).
-// Două lumi, separate pe ecran (#28, #30):
-// - cifrele festivalului întreg sunt simulate (data/dashboard-sim.json) și poartă eticheta „Simulat”;
-// - rândul live arată doar evenimente reale: n − n_demo din event_counts (lib/dashboardCounts.ts), la 5 s.
+// Două lumi, separate pe ecran (#28, #30), cu ierarhie clară (juriu: „64.700 simulat domina rezultatele reale”):
+// - sus și mare, cu verde: doar evenimente reale din sală: n − n_demo din event_counts (lib/dashboardCounts.ts)
+//   și clasamentul pe piese din Song Heat (song_heat_agg, ca /label), la 5 s;
+// - jos, mic și neutru: „Proiecție la scara festivalului”, simulată (data/dashboard-sim.json), cu eticheta „Simulat”.
+//   Verdele e rezervat cifrelor reale; nicio cifră simulată nu e verde sau roz.
 // Tasta R (sau ?since=<ts>) ține minte contoarele de acum și arată „+N” de atunci; Esc ascunde diferența.
 // ?sim: rândul live e simulat (marcat), pentru repetiție fără Supabase, ca /battle?sim.
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import sim from "@/data/dashboard-sim.json";
 import { FESTIVAL, FESTIVAL_BRAND } from "@/lib/festival";
@@ -24,6 +27,8 @@ import {
   type Counts,
   type Snapshot,
 } from "@/lib/dashboardCounts";
+import { AGG_COLUMNS, type AggQuery, createPoller, loadSongHeat, type OrderedSong, playOrder, rankSongs } from "@/lib/labelBrief";
+import { supabase } from "@/lib/supabase";
 import ArtistsPanel from "@/components/dashboard/ArtistsPanel";
 import { DISPLAY, fmt, SimChip } from "@/components/dashboard/ui";
 
@@ -159,6 +164,54 @@ function useLive() {
   return { live, mark, clear };
 }
 
+/**
+ * Song Heat real (F4, același view ca /label): piesele din pit, la 5 s, doar cât tab-ul e vizibil.
+ * Fără rândurile din modul test. SQL-ul nerulat → „not_ready” și nu mai întreabă.
+ */
+type Heat = { status: "loading" | "live" | "error" | "not_ready"; songs: OrderedSong[] };
+
+const heatQuery: AggQuery | null = supabase
+  ? (view) => supabase!.from(view).select(AGG_COLUMNS).order("last_at", { ascending: false }).limit(200)
+  : null;
+
+function useSongHeat(enabled: boolean): Heat {
+  const [heat, setHeat] = useState<Heat>({ status: "loading", songs: [] });
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    const p = createPoller({
+      everyMs: REFRESH_MS,
+      visible: () => document.visibilityState === "visible",
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (h) => window.clearTimeout(h as number),
+      run: async () => {
+        const r = await loadSongHeat(heatQuery, false);
+        if (!alive) return false;
+        if (r.status === "ok") {
+          setHeat({ status: "live", songs: rankSongs(playOrder(r.songs)) });
+          return;
+        }
+        if (r.status === "not_ready") {
+          setHeat({ status: "not_ready", songs: [] });
+          return false;
+        }
+        setHeat((h) => ({ ...h, status: h.songs.length ? h.status : "error" })); // trecător: rămân ultimele piese
+      },
+    });
+    p.start();
+    const onVis = () => {
+      if (document.visibilityState === "visible") p.kick();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      alive = false;
+      p.stop();
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [enabled]);
+  return heat;
+}
+
 function Counter({ value, className }: { value: number; className?: string }) {
   const prev = useRef(value);
   const [bump, setBump] = useState(false);
@@ -173,69 +226,93 @@ function Counter({ value, className }: { value: number; className?: string }) {
   }, [value]);
   return (
     <span
-      className={`inline-block tabular-nums transition-all duration-300 motion-reduce:transition-none ${bump ? "text-[#73F94C] motion-safe:scale-110" : ""} ${className ?? ""}`}
+      className={`inline-block origin-left tabular-nums transition-transform duration-300 motion-reduce:transition-none ${bump ? "motion-safe:scale-110" : ""} ${className ?? ""}`}
     >
       {fmt(value)}
     </span>
   );
 }
 
-/** O cifră simulată pe un rând: eticheta (cu „Simulat”) și explicația în stânga, cifra în dreapta. */
-function KpiLine({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+/** „+N” de la reperul tastei R: verde când a crescut. */
+function Delta({ n, className = "" }: { n?: number; className?: string }) {
+  if (n === undefined) return null;
   return (
-    <div className="flex items-center justify-between gap-4 py-2 [&+&]:border-t [&+&]:border-white/[0.09] md:gap-6">
-      <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-white/85">
-          {label}
-          <SimChip />
-        </p>
-        {hint && <p className="text-[12px] text-white/55 md:truncate">{hint}</p>}
-      </div>
-      <p className="shrink-0 text-[28px] leading-none font-black tabular-nums md:text-[34px]" style={DISPLAY}>
-        {children}
-      </p>
-    </div>
+    <span className={`leading-none font-black tabular-nums ${n > 0 ? "text-[#73F94C]" : "text-white/35"} ${className}`} style={DISPLAY}>
+      +{fmt(n)}
+    </span>
   );
 }
 
-/** O cifră reală din rândul live. `delta` = „+N” de la reperul tastei R. */
-function LiveStat({
-  label,
-  value,
-  delta,
-  explain,
-}: {
-  label: string;
-  value: ReactNode;
-  delta?: number;
-  explain?: string;
-}) {
+/** Cifrele reale de lângă erou: eticheta stânga, cifra dreapta, linii subțiri între ele. */
+function LiveLine({ label, value, delta, hint }: { label: string; value: ReactNode; delta?: number; hint?: string }) {
   return (
-    <div className="min-w-0 lg:px-4 lg:first:pl-0 lg:[&+&]:border-l lg:[&+&]:border-white/[0.09]" title={explain}>
-      <p className="text-[15px] leading-snug font-semibold text-white/70">{label}</p>
-      <p className="mt-1 flex items-baseline gap-2">
-        <span className="text-[40px] leading-none font-black text-white md:text-5xl" style={DISPLAY}>
+    <div className="flex items-center justify-between gap-4 py-[clamp(8px,1.4vh,16px)] [&+&]:border-t [&+&]:border-white/[0.1]">
+      <div className="min-w-0">
+        <p className="text-[clamp(16px,2.1vh,22px)] leading-tight font-semibold text-white/85">{label}</p>
+        {hint && <p className="mt-0.5 text-[clamp(12px,1.5vh,15px)] text-white/55">{hint}</p>}
+      </div>
+      <p className="flex shrink-0 items-baseline gap-2">
+        <Delta n={delta} className="text-[clamp(22px,3vh,34px)]" />
+        <span className="text-[clamp(40px,8vh,96px)] leading-none font-black text-white" style={DISPLAY}>
           {value}
         </span>
-        {delta !== undefined && (
-          <span
-            className={`text-[26px] leading-none font-black tabular-nums ${delta > 0 ? "text-[#73F94C]" : "text-white/35"}`}
-            style={DISPLAY}
-          >
-            +{fmt(delta)}
-          </span>
-        )}
       </p>
-      {explain && <p className="mt-1 text-xs text-white/55 lg:truncate">{explain}</p>}
     </div>
   );
 }
 
+/** O piesă din clasamentul pit-ului: real (cu câte telefoane) sau, la ?sim, din data/dashboard-sim.json. */
+function HeatRow({ rank, title, sub, score }: { rank: number; title: string; sub: string; score: string }) {
+  return (
+    <li className="grid grid-cols-[1.6ch_1fr_auto] items-center gap-3 py-[clamp(6px,1.1vh,12px)] [&+&]:border-t [&+&]:border-white/[0.1]">
+      <span className="text-[clamp(20px,2.8vh,30px)] leading-none font-black text-white/40 tabular-nums" style={DISPLAY}>
+        {rank}
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-[clamp(16px,2.1vh,22px)] leading-tight font-bold">{title}</p>
+        <p className="truncate text-[clamp(12px,1.5vh,15px)] text-white/55">{sub}</p>
+      </div>
+      <span className="text-[clamp(32px,5.5vh,64px)] leading-none font-black text-[#73F94C] tabular-nums" style={DISPLAY}>
+        {score}
+      </span>
+    </li>
+  );
+}
+
+const dec = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+const phones = (n: number) => (n === 1 ? "1 telefon" : `${n} ${n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? "de " : ""}telefoane`);
 const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
+/** „12 mii”, „31 mii” → „12–31 mii”; unități diferite rămân întregi. */
+const range = (a: string, b: string) => {
+  const unit = / (mii|mil\.)$/.exec(a)?.[0];
+  return unit && b.endsWith(unit) ? `${a.slice(0, -unit.length)}–${b}` : `${a}–${b}`;
+};
+
+/** Eroul încape în coloana lui și la 4–5 cifre („1.234”): cu cât mai multe cifre, cu atât mai mic. */
+const heroSize = (n: number) => {
+  const len = fmt(n).length;
+  const f = len <= 2 ? 1 : len === 3 ? 0.8 : len <= 5 ? 0.62 : 0.5;
+  return `calc(clamp(110px, 30vh, 340px) * ${f})`;
+};
+
+/** Proiecția simulată: cifră mică, neutră (fără verde, fără roz), cu eticheta sub ea. */
+function SimStat({ value, label, title }: { value: ReactNode; label: string; title?: string }) {
+  return (
+    <div className="min-w-0" title={title}>
+      <p className="text-[clamp(26px,4vh,44px)] leading-none font-black text-white/80 tabular-nums" style={DISPLAY}>
+        {value}
+      </p>
+      <p className="mt-1 text-[clamp(12px,1.6vh,16px)] leading-snug text-white/55">{label}</p>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const { live, mark, clear } = useLive();
   const [view, setView] = useState<"panou" | "artisti">("panou");
+  const [simMode, setSimMode] = useState<boolean | null>(null);
+  useEffect(() => setSimMode(new URLSearchParams(window.location.search).has("sim")), []); // eslint-disable-line react-hooks/set-state-in-effect
+  const heat = useSongHeat(simMode === false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -252,8 +329,8 @@ export default function DashboardPage() {
   const { counts, unique, base } = live;
   const d = base ? deltaSince(counts, base.counts) : null;
   const du = base ? deltaSince(unique, base.unique) : null;
-  // K-factor ascuns (noaptea de 13 dec): QR-ul din imaginea distribuită și invitațiile au trasee diferite, iar
-  // invite_click nu numără scanările QR-ului, deci raportul invite_click / story_shared n-ar fi onest.
+  // K-factor ascuns (noaptea de 13 dec): QR-ul din imaginea distribuită duce la /wrapped fără `ref`, deci
+  // invite_click nu numără scanările QR-ului și raportul invite_click / story_shared n-ar fi onest. kFactor rămâne în lib/dashboard.
 
   // Festivalul întreg: doar simulare, fără să adunăm cifrele reale (altfel „Simulat” ar minți).
   const reach = reachValue(sim.storiesShared, sim.avgStoryViews, sim.cpmUsdLow, sim.cpmUsdHigh);
@@ -261,13 +338,12 @@ export default function DashboardPage() {
   const fx = fxLabel(sim.usdToEur);
 
   const cell = (stageId: string, hour: number) =>
-    sim.moshHeatmap.find((c) => c.stageId === stageId && c.hour === hour)
-      ?.intensity ?? 0;
+    sim.moshHeatmap.find((c) => c.stageId === stageId && c.hour === hour)?.intensity ?? 0;
 
   /** Cifra reală: schelet până la primul răspuns, „—” dacă n-a venit niciun răspuns bun (necunoscut, nu 0). */
   const real = (n: number) =>
     !live.loaded ? (
-      <span className="inline-block h-[0.8em] w-20 rounded-lg bg-white/15 align-middle motion-safe:animate-pulse" aria-label="Se încarcă" />
+      <span className="inline-block h-[0.8em] w-[1.6em] rounded-lg bg-white/15 align-middle motion-safe:animate-pulse" aria-label="Se încarcă" />
     ) : !live.hasData ? (
       <span className="text-white/30">—</span>
     ) : (
@@ -283,17 +359,37 @@ export default function DashboardPage() {
         : "Fără conexiune la baza de date. Reîncerc la 5 s."
       : live.sim
         ? "Cifre simulate, pentru repetiție fără baza de date."
-        : "Totaluri reale, fără demo-uri.";
+        : "Totaluri reale, fără demo-uri. Se actualizează la 5 s.";
+
+
+  // clasamentul pit-ului: real din Song Heat; la ?sim, primele 3 din simulare, marcate
+  const heatRows =
+    simMode === true
+      ? sim.topMoshes.slice(0, 3).map((m) => ({ key: `${m.artist}-${m.title}`, title: m.title, sub: `${m.artist} · simulat`, score: String(m.score) }))
+      : heat.songs.slice(0, 3).map((s) => ({
+          key: s.key,
+          title: s.title,
+          sub: `${s.artist || "Artist necunoscut"} · ${phones(s.phones)} · vârf ${s.peak}`,
+          score: dec(s.avg),
+        }));
+  const heatEmpty =
+    simMode === null || heat.status === "loading"
+      ? null
+      : heat.status === "not_ready"
+        ? "Clasamentul pe piese nu e pornit pe baza de date încă."
+        : heat.status === "error"
+          ? "Nu ajung la clasamentul pe piese. Reîncerc la 5 s."
+          : "Nicio piesă încă. Scanează QR-ul de pe ecranul scenei și intră în pit: piesa care cântă apare aici.";
 
   return (
     <main
-      className="min-h-dvh px-4 py-4 text-white md:px-8"
+      className="flex min-h-dvh flex-col px-4 py-4 text-white md:px-8 lg:px-[clamp(32px,3vw,64px)] lg:py-[clamp(16px,2.6vh,36px)]"
       style={{
-        background: "radial-gradient(circle at 90% 0%, rgba(238,67,223,0.35) 0%, rgba(238,67,223,0) 40%), #001030",
+        background: "radial-gradient(circle at 90% 0%, rgba(238,67,223,0.28) 0%, rgba(238,67,223,0) 40%), #001030",
         fontFamily: "var(--font-text)",
       }}
     >
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <header className="mb-[clamp(12px,2vh,24px)] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-4">
           <AftrLogo height={36} />
           <div className="min-w-0">
@@ -306,7 +402,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {view === "panou" && (
             <p className="text-[15px] text-white/75">
-              {live.sim ? "Toate cifrele de aici sunt simulate, pentru repetiție." : "Cifrele marcate „Simulat” sunt pentru demo. Rândul live e real."}
+              {live.sim ? "Toate cifrele de aici sunt simulate, pentru repetiție." : "Sus, cifre reale din sală. Jos, proiecție simulată."}
             </p>
           )}
           <nav className="flex rounded-full bg-white/[0.06] p-1 text-sm font-bold shadow-[inset_0_0_0_1px_rgb(255_255_255/.09)]">
@@ -320,7 +416,7 @@ export default function DashboardPage() {
                 key={v}
                 onClick={() => setView(v)}
                 aria-pressed={view === v}
-                className={`rounded-full px-4 py-1.5 transition ${view === v ? "bg-white text-[#001030]" : "text-white/70 hover:text-white"}`}
+                className={`rounded-full px-4 py-1.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${view === v ? "bg-white text-[#001030]" : "text-white/70 hover:text-white"}`}
               >
                 {label}
               </button>
@@ -333,18 +429,19 @@ export default function DashboardPage() {
         <ArtistsPanel />
       ) : (
         <>
-          {/* rândul live: doar evenimente reale, un singur bloc, cifrele despărțite prin linii */}
-          <section className="rounded-[22px] bg-[#0B1B45] px-4 py-4 shadow-[inset_0_0_0_1px_rgb(115_249_76/.25)] md:px-5">
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="relative flex h-3 w-3 shrink-0">
-                {live.ok && (
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-[#73F94C] opacity-75 motion-safe:animate-ping" />
-                )}
-                <span className={`relative inline-flex h-3 w-3 rounded-full ${live.ok ? "bg-[#73F94C]" : "bg-white/30"}`} />
+          {/* 1. Din sală: doar evenimente reale (sau, la ?sim, simulate și marcate). Domină ecranul. */}
+          <section
+            aria-label="Live din sală"
+            className="flex flex-col rounded-[26px] bg-[#0B1B45] px-5 py-4 shadow-[inset_0_0_0_2px_rgb(115_249_76/.35)] md:px-7 md:py-5 lg:flex-1"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="relative flex h-3.5 w-3.5 shrink-0">
+                {live.ok && <span className="absolute inline-flex h-full w-full rounded-full bg-[#73F94C] opacity-75 motion-safe:animate-ping" />}
+                <span className={`relative inline-flex h-3.5 w-3.5 rounded-full ${live.ok ? "bg-[#73F94C]" : "bg-white/30"}`} />
               </span>
-              <h2 className="text-[17px] font-semibold">{live.sim ? "Live, simulat pentru repetiție" : "Live, la HackStage"}</h2>
-              {live.sim && <SimChip />}
-              <p className="text-sm text-white/65">
+              <h2 className="text-[clamp(18px,2.5vh,26px)] font-bold">{live.sim ? "Live, simulat pentru repetiție" : "Live din sală, la HackStage"}</h2>
+              {live.sim && <SimChip size="md" />}
+              <p className="text-[clamp(13px,1.6vh,16px)] text-white/65">
                 {status}
                 {base && live.hasData && (
                   <span className="font-semibold" style={{ color: LIME }}>
@@ -354,129 +451,136 @@ export default function DashboardPage() {
                 )}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4 lg:gap-x-0">
-              <LiveStat
-                label={live.sim ? "Wrapped-uri" : "Wrapped-uri reale"}
-                value={real(counts.wrapped_generated ?? 0)}
-                delta={deltaOf(d, "wrapped_generated")}
-                explain="Fără cele din demo."
-              />
-              <LiveStat
-                label="Story-uri distribuite"
-                value={real(counts.story_shared ?? 0)}
-                delta={deltaOf(d, "story_shared")}
-              />
-              <LiveStat
-                label="Au intrat în pit"
-                value={real(unique.mosh_join ?? 0)}
-                delta={deltaOf(du, "mosh_join")}
-                explain="Telefoane unice, în Mosh Mode."
-              />
-              <LiveStat
-                label="Click-uri pe presale"
-                value={real(counts.presale_click ?? 0)}
-                delta={deltaOf(d, "presale_click")}
-              />
-            </div>
-          </section>
 
-          {/* festivalul întreg, simulat: o cifră mare (Wrapped-uri generate), restul pe linii simple */}
-          <section className="mt-4 grid grid-cols-1 gap-4 md:mt-3 md:grid-cols-[1fr_1.5fr] md:gap-8">
-            <div className="flex flex-col justify-center">
-              <p className="text-[15px] font-semibold text-white/70">Wrapped-uri generate</p>
-              <div className="mt-1 flex flex-wrap items-start gap-x-3 gap-y-2">
-                <p className="text-[72px] leading-[0.86] font-black text-[#EE43DF] tabular-nums md:text-[88px]" style={DISPLAY}>
-                  {fmt(sim.wrappedGenerated)}
+            <div className="mt-3 grid flex-1 grid-cols-1 items-center gap-x-[clamp(24px,3vw,56px)] gap-y-5 lg:grid-cols-[1fr_1fr_1.15fr]">
+              {/* erou: Wrapped-urile reale */}
+              <div className="min-w-0">
+                <p className="text-[clamp(17px,2.4vh,26px)] font-semibold text-white/80">{live.sim ? "Wrapped-uri" : "Wrapped-uri făcute în sală"}</p>
+                <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
+                  <span className="leading-[0.8] font-black text-[#73F94C]" style={{ ...DISPLAY, fontSize: heroSize(counts.wrapped_generated ?? 0) }}>
+                    {real(counts.wrapped_generated ?? 0)}
+                  </span>
+                  <Delta n={deltaOf(d, "wrapped_generated")} className="text-[clamp(32px,5vh,56px)]" />
                 </p>
-                <SimChip size="lg" className="mt-1" />
+                <p className="mt-2 text-[clamp(13px,1.6vh,16px)] text-white/55">
+                  {live.sim ? "Simulat, pentru repetiție." : "Telefoane reale din seara asta, fără demo-uri."}
+                </p>
               </div>
-              <p className="mt-2 text-[14px] text-white/60">
-                Din {fmt(sim.attendees)} de oameni în ziua de vârf, după organizatori.
-              </p>
-            </div>
-            <div>
-              <KpiLine label="Story-uri distribuite">{fmt(sim.storiesShared)}</KpiLine>
-              <KpiLine label="Reach estimat" hint={`Afișări = story-uri × ${sim.avgStoryViews} vizualizări.`}>
-                <span title={sim.sources.avgStoryViews}>~{compact(reach.impressions)}</span>
-              </KpiLine>
-              <KpiLine label="Valoare media, ca interval" hint="Calculată cu CPM-ul din România și media globală Meta.">
-                <span title={`CPM: ${usd(sim.cpmUsdLow)} în România, ${usd(sim.cpmUsdHigh)} media globală Meta; ${fx}.`}>
-                  ~{compact(eur(reach.usdLow))}–{compact(eur(reach.usdHigh))} €
-                </span>
-              </KpiLine>
-              <KpiLine label={`Click-uri pe presale ${FESTIVAL_BRAND.nextEdition}`}>
-                <span className="text-[#73F94C]">{fmt(sim.presaleClicks)}</span>
-              </KpiLine>
+
+              <div className="min-w-0">
+                <LiveLine label="Story-uri distribuite" value={real(counts.story_shared ?? 0)} delta={deltaOf(d, "story_shared")} />
+                <LiveLine
+                  label="Au intrat în pit"
+                  value={real(unique.mosh_join ?? 0)}
+                  delta={deltaOf(du, "mosh_join")}
+                  hint="Telefoane unice, cu Mosh Mode pornit."
+                />
+                <LiveLine
+                  label={`Click-uri pe presale ${FESTIVAL_BRAND.nextEdition}`}
+                  value={real(counts.presale_click ?? 0)}
+                  delta={deltaOf(d, "presale_click")}
+                />
+              </div>
+
+              <div className="min-w-0 self-stretch lg:flex lg:flex-col lg:justify-center lg:border-l lg:border-white/[0.1] lg:pl-[clamp(24px,3vw,56px)]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="text-[clamp(16px,2.1vh,22px)] font-semibold text-white/85">Cele mai tari piese din pit</p>
+                  {simMode && <SimChip />}
+                </div>
+                <p className="text-[clamp(12px,1.5vh,15px)] text-white/55">Scorul mediu al mosh-ului pe piesă, 0–100.</p>
+                {heatRows.length ? (
+                  <ol className="mt-1">
+                    {heatRows.map((r, i) => (
+                      <HeatRow key={r.key} rank={i + 1} title={r.title} sub={r.sub} score={r.score} />
+                    ))}
+                  </ol>
+                ) : heatEmpty ? (
+                  <p className="mt-3 max-w-[38ch] text-[clamp(14px,1.9vh,19px)] leading-snug text-white/70">{heatEmpty}</p>
+                ) : (
+                  <div className="mt-3 h-24 rounded-xl bg-white/[0.06] motion-safe:animate-pulse" aria-label="Se încarcă" />
+                )}
+                <Link
+                  href="/label"
+                  className="mt-2 self-start rounded-full bg-[#73F94C]/15 px-3 py-1 text-[13px] font-semibold text-[#73F94C] hover:bg-[#73F94C]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#73F94C]"
+                >
+                  Toate piesele, pentru artiști →
+                </Link>
+              </div>
             </div>
           </section>
 
-          <section className="mt-5 grid grid-cols-1 gap-6 md:mt-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] lg:gap-8">
-            <div className="min-w-0">
-              <h2 className="mb-1 flex items-center gap-2 text-[17px] font-semibold">
-                Harta mosh-ului <SimChip />
-              </h2>
-              {/* pe telefon tabelul e mai lat decât ecranul: se derulează doar el, cu scenele fixe în stânga */}
-              <div className="overflow-x-auto overscroll-x-contain">
-                <table className="w-full min-w-[560px] border-separate border-spacing-1 text-xs lg:min-w-0">
-                  <thead>
-                    <tr>
-                      <th className="sticky left-0 z-10 bg-[#001030]" />
-                      {HOURS.map((h) => (
-                        <th key={h} className="w-8 font-normal text-white/55">
-                          {String(h).padStart(2, "0")}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {FESTIVAL.stages.map((st) => (
-                      <tr key={st.id}>
-                        <td className="sticky left-0 z-10 bg-[#001030] pr-3 text-sm whitespace-nowrap text-white/75">{st.name}</td>
-                        {HOURS.map((h) => {
-                          const v = cell(st.id, h);
-                          return (
-                            <td
-                              key={h}
-                              title={`${st.name}, ora ${String(h).padStart(2, "0")}:00, intensitate ${v}`}
-                              className="h-6 rounded"
-                              style={{ background: `rgba(238, 67, 223, ${0.06 + (v / 100) * 0.94})` }}
-                            />
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-1 text-xs text-white/55">
-                Intensitatea medie pe toate cele 5 zile, din scorurile Mosh Mode. Cel mai fotografiat set a fost{" "}
-                <b className="text-white">{sim.mostPhotographedSet}</b>.
+          {/* 2. Proiecția la scara festivalului: simulată, mai mică, neutră, sub linie. */}
+          <section aria-label="Proiecție la scara festivalului, simulată" className="mt-[clamp(14px,2.4vh,32px)]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="text-[clamp(16px,2.1vh,22px)] font-semibold text-white/80">Proiecție la scara festivalului</h2>
+              <SimChip size="md" />
+              <p className="text-[clamp(12px,1.5vh,15px)] text-white/50">
+                Exemplu · date simulate, pe {fmt(sim.attendees)} de oameni în ziua de vârf. Nu se adună cu cifrele de sus.
               </p>
             </div>
+            <div className="mt-3 grid grid-cols-1 gap-x-[clamp(24px,3vw,56px)] gap-y-5 lg:grid-cols-[1.1fr_1fr]">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                <SimStat value={fmt(sim.wrappedGenerated)} label="Wrapped-uri generate" />
+                <SimStat
+                  value={`~${compact(reach.impressions)}`}
+                  label={`Afișări: ${compact(sim.storiesShared)} story-uri × ${sim.avgStoryViews}`}
+                  title={sim.sources.avgStoryViews}
+                />
+                <SimStat
+                  value={`~${range(compact(eur(reach.usdLow)), compact(eur(reach.usdHigh)))} €`}
+                  label="Valoare media, ca interval"
+                  title={`CPM: ${usd(sim.cpmUsdLow)} în România, ${usd(sim.cpmUsdHigh)} media globală Meta; ${fx}.`}
+                />
+                <SimStat value={fmt(sim.presaleClicks)} label={`Click-uri pe presale ${FESTIVAL_BRAND.nextEdition}`} />
+              </div>
 
-            <div className="min-w-0">
-              <h2 className="mb-1 flex items-center gap-2 text-[17px] font-semibold">
-                Cele mai tari 10 moshpit-uri <SimChip />
-              </h2>
-              <ol className="grid grid-cols-1 md:grid-flow-col md:grid-rows-5 md:gap-x-5">
-                {sim.topMoshes.map((m, i) => (
-                  <li key={`${m.artist}-${m.title}`} className="flex items-baseline justify-between gap-3 border-t border-white/[0.09] py-[3px] text-sm">
-                    <span className="min-w-0 truncate">
-                      <span className="mr-2 inline-block w-[2ch] text-right text-white/45 tabular-nums">{i + 1}</span>
-                      <b>{m.title}</b> <span className="text-white/60">de {m.artist}</span>
-                    </span>
-                    <span className={`font-black tabular-nums ${i === 0 ? "text-[#73F94C]" : ""}`}>{m.score}</span>
-                  </li>
-                ))}
-              </ol>
+              <div className="min-w-0">
+                {/* pe telefon tabelul e mai lat decât ecranul: se derulează doar el, cu scenele fixe în stânga */}
+                <div className="overflow-x-auto overscroll-x-contain">
+                  <table className="w-full min-w-[520px] border-separate border-spacing-[3px] text-[11px] lg:min-w-0" aria-label="Harta mosh-ului, simulată">
+                    <thead>
+                      <tr>
+                        <th className="sticky left-0 z-10 w-px bg-[#001030] pr-3 text-left font-normal whitespace-nowrap text-white/55">Harta mosh-ului</th>
+                        {HOURS.map((h) => (
+                          <th key={h} className="font-normal text-white/45 tabular-nums">
+                            {String(h).padStart(2, "0")}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FESTIVAL.stages.map((st) => (
+                        <tr key={st.id}>
+                          <td className="sticky left-0 z-10 bg-[#001030] pr-3 text-[13px] whitespace-nowrap text-white/65">{st.name}</td>
+                          {HOURS.map((h) => {
+                            const v = cell(st.id, h);
+                            return (
+                              <td
+                                key={h}
+                                title={`${st.name}, ora ${String(h).padStart(2, "0")}:00, intensitate ${v} (simulat)`}
+                                className="h-[clamp(14px,2.2vh,24px)] rounded-[4px]"
+                                style={{ background: `rgba(238, 67, 223, ${0.05 + (v / 100) * 0.6})` }}
+                              />
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-1 text-[clamp(11px,1.4vh,14px)] text-white/50">
+                  Intensitatea medie pe cele 5 zile. Cel mai fotografiat set: <b className="font-semibold text-white/75">{sim.mostPhotographedSet}</b>.
+                </p>
+              </div>
             </div>
           </section>
         </>
       )}
       {view === "panou" && (
-        <footer className="mt-3 text-[11px] leading-snug text-white/50">
-          Surse: participanții sunt de la organizatori, prin zilesinopti.ro (12.07.2026); vizualizările pe story, de la Socialinsider 2025; CPM-ul, de la
-          Lebesgue 2026 pentru România și Influee 2025 pentru media globală Meta ({fx}). Reach-ul și valoarea media sunt estimări, nu cifre exacte.
+        <footer className="mt-[clamp(10px,1.6vh,20px)] text-[11px] leading-snug text-white/45">
+          Surse pentru proiecție: participanții sunt de la organizatori, prin zilesinopti.ro (12.07.2026); vizualizările pe story, de la Socialinsider
+          2025; CPM-ul, de la Lebesgue 2026 pentru România și Influee 2025 pentru media globală Meta ({fx}). Reach-ul și valoarea media sunt estimări, nu
+          cifre exacte.
         </footer>
       )}
     </main>

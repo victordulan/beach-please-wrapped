@@ -15,6 +15,7 @@ export * from "./Clock";
 export * from "./Mosh";
 export * from "./Wristband";
 export * from "./Moments";
+export * from "./AiMoments";
 export * from "./Persona";
 export * from "./Summary";
 export * from "./Outro";

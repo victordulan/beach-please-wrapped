@@ -1,6 +1,7 @@
 "use client";
 
 // „Pentru artiști" (issue #14): Wrapped-ul artistului, pentru casele de discuri. Simulat, doar text (Art. 9.1: fără poze sau logo-uri).
+// Verdele e rezervat cifrelor reale (ca pe Panou): aici totul e simulat, deci cifrele sunt albe; doar linkul spre /label e verde.
 
 import Link from "next/link";
 import { useState } from "react";
@@ -72,7 +73,7 @@ export default function ArtistsPanel() {
             {stageName(a.stageId)}, ziua {a.day}, de la {a.setStart} la {a.setEnd}.
           </p>
           <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-2">
-            <p className="text-[6.5rem] leading-[0.8] font-black text-[#73F94C] tabular-nums md:text-[9rem]" style={DISPLAY}>
+            <p className="text-[6.5rem] leading-[0.8] font-black text-white tabular-nums md:text-[9rem]" style={DISPLAY}>
               {a.topScore}
             </p>
             <div className="min-w-0 pb-2">

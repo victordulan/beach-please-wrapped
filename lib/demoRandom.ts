@@ -3,6 +3,8 @@
 // badge-urile de noapte și brățara. O galerie FICTIVĂ (ore inventate, fără fișiere) trece prin pipeline-ul real
 // (buildWrappedStats, withDayRange, splitBadges), deci toate cifrele din story se leagă între ele.
 // Doar demo-ul trece pe aici; Wrapped-ul din poze, cel fără poze și cel din bilet rămân neatinse.
+// Jury (13 dec), „Vezi recordul în Wrapped” din Mosh Mode: același demo aleatoriu, dar cu vârful REAL de pe telefon
+// (opts.peak) ca topMosh, iar badge-ul de festivalier ales consecvent cu scorul lui (≥ 85 = Mosh Pit Menace).
 import { personaFromStats } from "@/lib/ai/personas";
 import { demoSetBounds } from "@/lib/demo";
 import { MAIN_STAGE_ID, OFFSET_MS } from "@/lib/festival";
@@ -30,7 +32,14 @@ function localAt(day: number, hh: number, mm: number): Date {
   return new Date(base + (hh * 60 + mm) * MIN);
 }
 
-type Plan = { persona: (typeof DEMO_PERSONAS)[number] };
+type DemoPersona = (typeof DEMO_PERSONAS)[number];
+type Plan = { persona: DemoPersona; peak: MoshPeak | null };
+
+/** Badge-urile la care poate ajunge o galerie cu vârful dat: personaFromStats pune ≥ 85 înaintea oricărei alte reguli. */
+function personasFor(peak: MoshPeak | null): readonly DemoPersona[] {
+  if (!peak) return DEMO_PERSONAS;
+  return peak.score >= 85 ? ["mosh_pit_menace"] : DEMO_PERSONAS.filter((p) => p !== "mosh_pit_menace");
+}
 type Gallery = { media: CapturedMedia[]; sets: SetMatch[]; mosh: MoshPeak };
 
 const SPEND = ["mâncare", "băuturi răcoritoare", "merch"] as const;
@@ -113,6 +122,9 @@ function gallery(plan: Plan, rng: Rng): Gallery {
     }
   }
 
+  // vârful real (Mosh Mode, azi): intră neschimbat, cu ora, melodia și sesiunea lui (cardul mosh îl arată ca „azi”)
+  if (plan.peak) return { media: items, sets: sets.sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime()), mosh: plan.peak };
+
   // mosh: într-unul dintre seturi (mai des pe scena mare), cu piesa estimată din setlist
   const set = pick(rng, [...sets, ...sets.filter((x) => x.stageId === MAIN_STAGE_ID)]);
   const score = plan.persona === "mosh_pit_menace" ? randInt(rng, 85, 95) : randInt(rng, 35, 84);
@@ -147,14 +159,21 @@ export type DemoGalleryRun = {
   wristband: { entries: number; topUps: number; topSpend: string };
 };
 
+export type DemoGalleryOptions = {
+  /** Vârful real din Mosh Mode (bestMoshPeak()); scor sub 1 sau null = mosh aleatoriu, ca în demo-ul obișnuit. */
+  peak?: MoshPeak | null;
+};
+
 /** O rulare de demo: badge-ul de festivalier ales la întâmplare, apoi o galerie fictivă care chiar duce la el. */
-export function demoGalleryRun(rng: Rng = Math.random): DemoGalleryRun {
-  const plan: Plan = { persona: pick(rng, DEMO_PERSONAS) };
+export function demoGalleryRun(rng: Rng = Math.random, opts: DemoGalleryOptions = {}): DemoGalleryRun {
+  const peak = opts.peak && Number.isFinite(opts.peak.score) && opts.peak.score >= 1 ? opts.peak : null;
+  const allowed = personasFor(peak);
+  const plan: Plan = { persona: pick(rng, allowed), peak };
   let g = gallery(plan, rng);
   let stats = withDayRange(buildWrappedStats(g.media, g.sets, [g.mosh]), g.media);
   // până la 400 de încercări (o rulare durează ~0,1 ms); la fiecare 50, alt badge, ca să nu rămânem blocați pe unul
   for (let k = 1; k < 400 && !ok(stats, plan); k++) {
-    if (k % 50 === 0) plan.persona = pick(rng, DEMO_PERSONAS);
+    if (k % 50 === 0) plan.persona = pick(rng, allowed);
     g = gallery(plan, rng);
     stats = withDayRange(buildWrappedStats(g.media, g.sets, [g.mosh]), g.media);
   }

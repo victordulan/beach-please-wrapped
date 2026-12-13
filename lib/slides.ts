@@ -3,10 +3,12 @@
 import { PERSONAS } from "@/lib/ai/personas";
 import type { WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/types";
-import { FESTIVAL_BRAND, localHHMM } from "@/lib/festival";
+import { FESTIVAL_BRAND, inWindow, localHHMM } from "@/lib/festival";
 import type { MoshSessionStats } from "@/lib/mosh/session";
 import { plural } from "@/lib/crew";
-import { type ArtistTime, rankArtistsByTime } from "@/lib/artistRank";
+import { rankArtists } from "@/lib/rank";
+import { fmtInt } from "@/lib/ro";
+import { isDemoStats, isTitleAllowed } from "@/lib/storyExtras";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
 
@@ -31,22 +33,62 @@ const timesIn = (t: string) =>
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m` : `${min} min`);
 
 /**
- * Quiz-ul de pe slide-ul seturilor: „La ce concert ai stat cel mai mult?”. Variantele = primii 3 artiști ai omului
- * după minute (același artist în mai multe zile se adună), în ordine alfabetică, ca poziția să nu dea răspunsul.
- * Fără quiz sub 2 artiști sau la egalitate pe primul loc.
+ * Quiz-ul de pe slide-ul seturilor: „La ce concert ai stat cel mai mult?”. Variantele = primii 3 artiști din
+ * clasamentul comun (lib/rank: minute, apoi poze, apoi nume), deci răspunsul e #1 de pe cardul Top 5 și din PNG-uri.
+ * În ordine alfabetică, ca poziția să nu dea răspunsul. Fără quiz sub 2 artiști sau la egalitate de minute pe primul loc.
  */
 function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
-  // W1: un set adăugat din lineup (fără poze) primește tot slotul; minutele lui sunt o presupunere, așa că
-  // vine după seturile pozate, altfel ieșea răspunsul quiz-ului în locul artistului din restul story-ului.
-  // Altfel ordinea e clasamentul comun (lib/artistRank): minute, fișiere, nume (ro); sort-ul e stabil.
-  const key = (a: ArtistTime) => [a.files > 0 ? 1 : 0, a.minutes];
-  const top = rankArtistsByTime(sets)
-    .sort((a, b) => key(b)[0] - key(a)[0])
-    .slice(0, 3);
-  if (top.length < 2 || key(top[0]).join() === key(top[1]).join()) return {};
+  const top = rankArtists(sets).slice(0, 3);
+  if (top.length < 2 || top[0].minutes === top[1].minutes) return {};
   const options = top.map((a) => a.artist).sort((a, b) => a.localeCompare(b, "ro"));
   return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0].artist) } };
 }
+
+/** Scorul de mosh afișat: rotunjit, cel mult 100 (ca moshScore din lib/storyExtras, cifra de pe ecran). */
+const moshScore = (score: number) => Math.round(Math.min(100, score));
+
+/**
+ * Vârful de mosh e fictiv? Ca `mosh.simulated` din lib/storyExtras (eticheta „Simulat” de pe ecran): vârf live din
+ * fereastra festivalului, în Wrapped-ul demo. Un vârf adăugat azi de jurat e real.
+ */
+function moshSimulated(s: WrappedStats): boolean {
+  const m = s.topMosh;
+  if (!m || !(m.score >= 1) || m.source === "video") return false;
+  const at = new Date(m.at);
+  return Number.isFinite(at.getTime()) && inWindow(at) && isDemoStats(s);
+}
+
+/**
+ * Piesa vârfului, ca pe cardul de pe ecran (songOf din lib/storyExtras): titlul doar dacă trece de blocklist (altfel
+ * rămâne artistul); un vârf live din afara festivalului (azi / altă zi) primește doar melodia exactă de pe ecranul mare.
+ */
+function screenSong(m: NonNullable<WrappedStats["topMosh"]>): { title: string; artist: string; estimated: boolean } | null {
+  const g = m.song;
+  if (!g) return null;
+  const at = new Date(m.at);
+  const outside = m.source !== "video" && !(Number.isFinite(at.getTime()) && inWindow(at));
+  if (outside && g.estimated !== false) return null;
+  const artist = typeof g.artist === "string" ? g.artist.trim() : "";
+  const raw = typeof g.title === "string" ? g.title.trim() : "";
+  const title = raw && isTitleAllowed(raw) ? raw : "";
+  if (!artist && !title) return null;
+  return { title, artist, estimated: g.estimated !== false };
+}
+
+/**
+ * Rândul de sub cifra intro-ului, fără text AI: același ca pe ecran (leadOf din scena Intro, cu atConcerts din
+ * lib/storyExtras = Σ pozelor din seturi). Ora ultimei poze rămâne doar rezervă (pe ecran e ghicitoarea nopții).
+ */
+function introLead(s: WrappedStats): string | null {
+  const photos = s.inWindowCount;
+  const atConcerts = s.sets.reduce((k, x) => k + x.mediaIds.length, 0);
+  if (!(photos > 0) || !(atConcerts > 0)) return null;
+  if (atConcerts >= photos) return photos === 1 ? "La un concert." : "Toate, la concerte.";
+  return `${fmtInt(atConcerts)} dintre ele, la concerte.`;
+}
+
+/** Câmpuri în plus pe rezumat, pentru PNG (lib/share): „Simulat” lângă cifra de mosh, ca pe ecran. */
+export type SummaryFlags = { moshSimulated?: true };
 
 /** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */
 function moshMoreOf(m: NonNullable<WrappedStats["topMosh"]>): Pick<SlideData, "moshMore"> {
@@ -61,24 +103,26 @@ function moshMoreOf(m: NonNullable<WrappedStats["topMosh"]>): Pick<SlideData, "m
 }
 
 /** Cardul-rezumat de la final: doar cifre care există (fără „0 seturi” sau „Mosh —”). */
-function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): WrappedSummary {
-  const total = s.sets.reduce((a, m) => a + m.minutes, 0);
+function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): WrappedSummary & SummaryFlags {
+  // aceeași cifră ca „La concerte” de pe ecran (minutesOf din lib/storyExtras: suma rotunjită)
+  const total = Math.round(s.sets.reduce((a, m) => a + (Number.isFinite(m.minutes) ? m.minutes : 0), 0));
   const p = PERSONAS[persona];
   const stats: WrappedSummary["stats"] = [];
   if (s.sets.length) stats.push({ label: "Seturi", value: String(s.sets.length) });
   if (total > 0) stats.push({ label: "La concerte", value: hm(total) });
   if (s.daysPresent.length) stats.push({ label: "Zile", value: String(s.daysPresent.length) });
   if (s.latestShot) stats.push({ label: "Ultima poză", value: localHHMM(s.latestShot.at) });
-  if (s.topMosh && s.topMosh.score > 0) stats.push({ label: "Mosh", value: String(Math.round(s.topMosh.score)) });
+  // mosh doar de la 1 în sus, ca slide-ul mosh și cardul de pe ecran (sub 1 = invitația în Mosh Mode)
+  if (s.topMosh && s.topMosh.score >= 1) stats.push({ label: "Mosh", value: String(moshScore(s.topMosh.score)) });
   return {
     festival,
     persona: `${p.emoji} ${p.name}`,
-    // clasamentul comun (lib/artistRank: minute, fișiere, nume ro), ca pe cardul Top 5, în aria și în PNG.
-    // „Cel mai pozat” (topArtist, textul de pe slide-ul seturilor și AI-ul) rămâne o noțiune separată.
-    topSets: rankArtistsByTime(s.sets)
+    // clasamentul comun (lib/rank): aceeași ordine ca Top 5 și rezumatul de pe ecran
+    topSets: rankArtists(s.sets)
       .slice(0, 5)
       .map((a) => a.artist),
     stats,
+    ...(moshSimulated(s) ? { moshSimulated: true as const } : {}),
   };
 }
 
@@ -101,11 +145,13 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
       big: days
         ? `${plural(days, "zi", "zile")}. ${photosLabel(s.inWindowCount)}.`
         : `${photosLabel(s.inWindowCount)}.`,
-      sub: cap?.intro ?? (s.latestShot ? `Ultima: ${s.latestShot.label}.` : "Hai să vedem ce-ai trăit."),
+      sub: cap?.intro ?? introLead(s) ?? (s.latestShot ? `Ultima: ${s.latestShot.label}.` : "Hai să vedem ce-ai trăit."),
       ...aiMark(cap?.intro),
     });
   }
 
+  // #1 din clasamentul comun (lib/rank), nu s.topArtist: un apelant care își face singur stats nu mai poate desincroniza PNG-ul
+  const top = rankArtists(s.sets)[0];
   if (s.sets.length) {
     out.push({
       key: "sets",
@@ -114,10 +160,8 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
       sub:
         cap?.sets ??
         [
-          // doar dacă top artistul chiar are poze (nu un set adăugat din lineup)
-          s.topArtist && s.sets.some((x) => x.artist === s.topArtist && x.mediaIds.length > 0)
-            ? `Pe ${s.topArtist} l-ai pozat cel mai mult.`
-            : null,
+          // doar dacă top artistul chiar are poze (un set adăugat din lineup are minutele slotului, nu ale omului)
+          top && top.photos > 0 ? `Cel mai mult ai stat la ${top.artist}.` : null,
           s.mainStageMinutes ? `${hm(s.mainStageMinutes)} la scena principală.` : null,
         ]
           .filter(Boolean)
@@ -149,23 +193,25 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
 
   // W8: un vârf de 0 (clip static) nu e „cel mai mare mosh”: arătăm invitația în Mosh Mode
   const m = s.topMosh && s.topMosh.score >= 1 ? s.topMosh : null;
+  const song = m ? screenSong(m) : null;
   out.push(
     m
       ? {
           key: "mosh",
           title: "Cel mai mare mosh al tău",
-          big: String(m.score),
+          big: String(moshScore(m.score)),
           // melodia e diferențiatorul Moshpit Meter: când o știm, are prioritate față de textul AI (QA)
-          sub: m.song?.title
-            ? `La „${m.song.title}" – ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
-            : m.song?.artist
-              ? `În timpul setului ${m.song.artist}${m.song.estimated ? " (estimat)" : ""}`
+          sub: song?.title
+            ? `La „${song.title}”${song.artist ? ` – ${song.artist}` : ""}${song.estimated ? " (estimat)" : ""}`
+            : song?.artist
+              ? `În timpul setului ${song.artist}${song.estimated ? " (estimat)" : ""}`
               : (cap?.mosh || // gol = textul AI nu e pentru vârful ăsta (demo cu vârf live): textul local
                 (m.source === "video"
                   ? `Din clipul tău de la ${localHHMM(m.at)}.` // din clip n-avem g, doar mișcare + volum
                   : `Vârf de ${m.peakG.toFixed(1).replace(".", ",")} g.`)),
-          ...aiMark(m.song?.artist ? null : cap?.mosh),
+          ...aiMark(song ? null : cap?.mosh),
           ...moshMoreOf(m),
+          ...(moshSimulated(s) ? { badge: "Simulat" } : {}), // ca eticheta „Simulat” de pe ecran (demo)
         }
       : {
           key: "mosh",
@@ -199,7 +245,7 @@ export function buildSlides(s: WrappedStats, persona: PersonaId, ai: SlideAIText
     key: "persona",
     title: "Tipul tău de festivalier",
     big: `${p.emoji} ${p.name}`,
-    sub: ai?.personaLine ?? p.defaultLine,
+    sub: ai?.personaLine || p.defaultLine,
     badge: ai?.personaLine ? "text generat cu AI" : undefined,
   });
 

@@ -1,6 +1,7 @@
 // Wrapped demo (date fictive din data/demo-wrapped.json), pentru preview și ca plasă de siguranță pe scenă.
 import demo from "@/data/demo-wrapped.json";
 import { FESTIVAL_BRAND, MAIN_STAGE_ID } from "@/lib/festival";
+import { topArtistOf } from "@/lib/rank";
 import { SIMULATED_LABEL } from "@/lib/simulated";
 import type { WrappedAI } from "@/lib/ai/schema";
 import type { SlideAIText } from "@/lib/slides";
@@ -145,12 +146,11 @@ export function demoRun(live: MoshPeak | undefined, rng: Rng = Math.random) {
   let sets = DEMO.stats.sets.map((x) => randomizeSet(x, rng));
   // egalitate pe locul 1 (minute pe artist) = fără quiz (lib/slides.ts setsQuiz): rearuncăm, de cel mult 8 ori
   for (let k = 0; k < 8 && topTie(sets); k++) sets = DEMO.stats.sets.map((x) => randomizeSet(x, rng));
-  // ca în lib/stats.ts: artistul de top = cele mai multe poze, apoi minute; scena principală = Σ minute acolo
-  const ranked = [...sets].sort((a, b) => b.mediaIds.length - a.mediaIds.length || b.minutes - a.minutes);
+  // ca în lib/stats.ts: artistul de top = clasamentul comun (lib/rank: minute, apoi poze); scena principală = Σ minute acolo
   let stats: WrappedStats = {
     ...DEMO.stats,
     sets,
-    topArtist: ranked[0]?.artist ?? DEMO.stats.topArtist,
+    topArtist: topArtistOf(sets) ?? DEMO.stats.topArtist,
     mainStageMinutes: sets.filter((x) => x.stageId === MAIN_STAGE_ID).reduce((n, x) => n + x.minutes, 0),
   };
   if (live) {

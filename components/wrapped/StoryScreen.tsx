@@ -79,6 +79,7 @@ export default function StoryScreen({
   onClose,
   crewCode,
   demo,
+  startKey,
 }: {
   slideData: SlideData[];
   festivalName: string;
@@ -91,6 +92,8 @@ export default function StoryScreen({
   crewCode?: string | null;
   /** Wrapped-ul demo (date fictive): capsula „Demo · date fictive” în chrome (intră în extras.demo) */
   demo?: boolean;
+  /** Jury (13 dec): cheia cardului de pe care pornește story-ul animat (ex. "mosh", venit din Mosh Mode); înapoi merge */
+  startKey?: string | null;
 }) {
   const slides = useMemo(() => slideData.map((s) => ({ key: s.key, node: <SlideView slide={s} /> })), [slideData]);
   const ex = useMemo(() => (extras ? { ...extras, demo: !!(demo || extras.demo) } : null), [extras, demo]);
@@ -266,7 +269,7 @@ export default function StoryScreen({
     return (
       <>
         <StoryMusic />
-        <RemotionStory slides={slideData} extras={ex} actions={withMusic(actions)} note={note} onClose={onClose} onIndexChange={onCard} />
+        <RemotionStory slides={slideData} extras={ex} actions={withMusic(actions)} note={note} onClose={onClose} onIndexChange={onCard} startKey={startKey} />
       </>
     );
 

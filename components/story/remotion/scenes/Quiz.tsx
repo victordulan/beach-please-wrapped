@@ -16,7 +16,7 @@ import { QUIZ_HOLD } from "@/lib/quizFlow";
 import { durShort } from "@/lib/ro";
 import { Beat, Eyebrow, Field, fitName, Line, Tag } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
-import type { SceneProps } from "./shared";
+import { estimateNote, type SceneProps } from "./shared";
 
 /** Capsulele-variante (px de compoziție). RemotionStory pune butoanele reale exact aici: varianta k la y + k·(h + gap). */
 export const QUIZ_OPT = { x: PAD, y: 700, w: 936, h: 168, gap: 28 };
@@ -496,7 +496,7 @@ export function QuizScene({ slide, c, x }: SceneProps) {
             <div style={{ marginTop: 16 }}>
               <Beat at={AT.tag} y={16}>
                 <Tag kind="estimat" color={ink}>
-                  Minute estimate din orele pozelor.
+                  {estimateNote(x)}
                 </Tag>
               </Beat>
             </div>

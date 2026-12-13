@@ -44,6 +44,8 @@ type SessionResult = { score: number; stats: MoshSessionStats; newRecord: boolea
 
 const CARD_FOOTER = `Moshpit Meter · ${FESTIVAL_BRAND.name} ${FESTIVAL_BRAND.edition}`;
 const NO_CARD = "N-am putut pregăti imaginea. Fă un screenshot.";
+/** Jury (13 dec): Wrapped-ul demo cu recordul real de pe telefon, pornit pe cardul mosh (app/wrapped/page.tsx). */
+const WRAPPED_FROM_MOSH = "/wrapped?demo&from=mosh";
 
 const WINDOW_MS = 1000;
 const UI_MS = 100; // 10 Hz pe ecran
@@ -122,6 +124,20 @@ export default function MoshPage() {
     return () => {
       alive = false;
     };
+  }, [phase, best]);
+
+  // „Vezi recordul în Wrapped”: cât omul se uită la scor, aducem în fundal story-ul (Remotion, același chunk ca în
+  // /wrapped), ca demo-ul să pornească repede. O singură dată; fără Economizor de date.
+  const storyWarm = useRef(false);
+  useEffect(() => {
+    if (phase !== "done" || !best || best.score <= 0 || storyWarm.current) return;
+    const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (save) return;
+    const t = window.setTimeout(() => {
+      storyWarm.current = true;
+      import("@/components/wrapped/StoryScreen").catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(t);
   }, [phase, best]);
 
   function onShareScore() {
@@ -667,17 +683,13 @@ export default function MoshPage() {
     ];
     const note = hasRecord && shareNote?.of === best ? shareNote.text : null;
     // #28: „Distribuie scorul” și „Încă o dată” stau în bara de jos, vizibile fără scroll (la 390×664 erau la 683 px).
-    // Padding-ul de jos = înălțimea barei (2 butoane, plus nota de share când apare) + aer.
-    // + 3 rem când apare și „Vezi scorul în Wrapped” (B3) în bară
+    // Jury (13 dec): cu record, și „Vezi recordul în Wrapped” (demo-ul, cu recordul real, pornit pe cardul mosh).
+    // Padding-ul de jos = înălțimea barei (3 butoane cu record, plus nota de share când apare) + aer.
     const pad = !hasRecord
       ? "pb-[calc(7rem+env(safe-area-inset-bottom))]"
       : note
-        ? wrappedRef
-          ? "pb-[calc(17.5rem+env(safe-area-inset-bottom))]"
-          : "pb-[calc(14.5rem+env(safe-area-inset-bottom))]"
-        : wrappedRef
-          ? "pb-[calc(13.5rem+env(safe-area-inset-bottom))]"
-          : "pb-[calc(10.5rem+env(safe-area-inset-bottom))]";
+        ? "pb-[calc(18.5rem+env(safe-area-inset-bottom))]"
+        : "pb-[calc(14.5rem+env(safe-area-inset-bottom))]";
     return (
       <Screen className={`flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] ${pad}`}>
         {header}
@@ -725,7 +737,7 @@ export default function MoshPage() {
 
         {sensorError(
           hasRecord
-            ? "scroll-mb-[calc(10.5rem+env(safe-area-inset-bottom))]"
+            ? "scroll-mb-[calc(14.5rem+env(safe-area-inset-bottom))]"
             : "scroll-mb-[calc(7rem+env(safe-area-inset-bottom))]",
         )}
         <div className="-mt-2 space-y-1">
@@ -744,7 +756,7 @@ export default function MoshPage() {
 
         <BottomBar>
           {/* telefonul culcat: cele două butoane unul lângă altul, ca bara să ia un singur rând */}
-          <div className="space-y-3 [@media(orientation:landscape)_and_(max-height:500px)]:grid [@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-height:500px)]:gap-3 [@media(orientation:landscape)_and_(max-height:500px)]:space-y-0">
+          <div className={`space-y-3 [@media(orientation:landscape)_and_(max-height:500px)]:grid ${hasRecord ? "[@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-3" : "[@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-2"} [@media(orientation:landscape)_and_(max-height:500px)]:gap-3 [@media(orientation:landscape)_and_(max-height:500px)]:space-y-0`}>
             {hasRecord ? (
               <>
                 <PrimaryButton
@@ -758,26 +770,27 @@ export default function MoshPage() {
                 {note && (
                   <p
                     role="status"
-                    className="text-center text-[13px] leading-snug text-pretty text-white/65 [@media(orientation:landscape)_and_(max-height:500px)]:order-last [@media(orientation:landscape)_and_(max-height:500px)]:col-span-2"
+                    className="text-center text-[13px] leading-snug text-pretty text-white/65 [@media(orientation:landscape)_and_(max-height:500px)]:order-last [@media(orientation:landscape)_and_(max-height:500px)]:col-span-3"
                   >
                     {note}
                   </p>
                 )}
+                {/* Jury (13 dec): Wrapped-ul cu scorul de pe telefon. B3 (noaptea de 13 dec): după o sesiune cu scor, scorul
+                    SESIUNII ajunge în /bilet printr-o referință locală (fără scor în URL), unde intră cu GPS-ul, simularea
+                    GPS sau biletul; fără sesiune nouă, demo-ul cu recordul real, pornit pe cardul mosh. Un singur buton. */}
+                <Link
+                  href={wrappedRef ? `/bilet?sesiune=${wrappedRef}` : WRAPPED_FROM_MOSH}
+                  onClick={() => haptic()}
+                  className="press btn btn-quiet whitespace-nowrap [@media(orientation:landscape)_and_(max-height:500px)]:px-3"
+                >
+                  {wrappedRef ? "Vezi scorul în Wrapped" : "Vezi recordul în Wrapped"}
+                </Link>
                 <SecondaryButton
                   onClick={enterPit}
                   className="whitespace-nowrap [@media(orientation:landscape)_and_(max-height:500px)]:px-3"
                 >
                   Încă o dată
                 </SecondaryButton>
-                {/* B3: scorul sesiunii în Wrapped, prin referința locală (fără scor în URL); vizibil fără scroll */}
-                {wrappedRef && (
-                  <a
-                    href={`/bilet?sesiune=${wrappedRef}`}
-                    className="press flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-white underline decoration-white/40 underline-offset-4 [@media(orientation:landscape)_and_(max-height:500px)]:col-span-2"
-                  >
-                    Vezi scorul în Wrapped
-                  </a>
-                )}
               </>
             ) : (
               <PrimaryButton onClick={enterPit} className="[@media(orientation:landscape)_and_(max-height:500px)]:col-span-2">
