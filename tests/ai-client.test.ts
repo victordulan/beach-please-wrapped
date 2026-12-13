@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { toAnalyzeStats } from "@/lib/ai/client";
 import { AnalyzeRequest } from "@/lib/ai/schema";
 import { DEMO } from "@/lib/demo";
+import { demoGalleryRun } from "@/lib/demoRandom";
+import { momentsPayload } from "@/lib/ai/moments";
 
 describe("toAnalyzeStats", () => {
   const sig = { selfieShare: 0.2, groupShare: 0.1, facesAvailable: true };
@@ -25,5 +27,14 @@ describe("toAnalyzeStats", () => {
     expect(st.groupShare).toBeNull();
     expect(st.daysPresent).toBe(DEMO.stats.daysPresent.length);
     expect(st.latestShot).toBe(DEMO.stats.latestShot?.label);
+  });
+
+  it("momentele concrete (cardul AI) pleacă în aceeași cerere, valide pentru schemă", () => {
+    for (const stats of [DEMO.stats, demoGalleryRun(() => 0.42).stats]) {
+      const st = toAnalyzeStats(stats, "night_shift", sig);
+      expect(st.moments).toEqual(momentsPayload(stats));
+      expect(AnalyzeRequest.safeParse({ mode: "text", stats: st }).success).toBe(true);
+      expect(JSON.stringify(st).length).toBeLessThan(8000); // cu mult sub plafonul de 25 KB
+    }
   });
 });

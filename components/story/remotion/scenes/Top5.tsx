@@ -12,7 +12,7 @@ import { countAt, EASE, fadeAt, springAt } from "@/lib/motion";
 import { durShort } from "@/lib/ro";
 import { Beat, Eyebrow, Field, fitName, Flood, Line, Spot, Tag } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
-import type { SceneProps, StoryExtras } from "./shared";
+import { estimateNote, type SceneProps, type StoryExtras } from "./shared";
 
 type Row = NonNullable<StoryExtras["top5"]>[number];
 
@@ -386,7 +386,7 @@ export function Top5Scene({ c, x }: SceneProps) {
           )}
           <div style={{ position: "absolute", left: PAD, top: tagY }}>
             <Beat at={T.tag} y={12}>
-              <Tag kind="estimat" color={B.night}>Minute estimate din orele pozelor.</Tag>
+              <Tag kind="estimat" color={B.night}>{estimateNote(x)}</Tag>
             </Beat>
           </div>
         </>

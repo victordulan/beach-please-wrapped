@@ -218,7 +218,7 @@ describe("DATA_MAP / dataMap", () => {
     const r = text(find(dataMap(false), /^Statisticile Wrapped-ului/));
     const WORDS: Record<string, string> = {
       sets: "artiștii din program la care ai fost",
-      topArtist: "artistul cu cele mai multe poze",
+      topArtist: "artistul la care ai stat cel mai mult",
       latestShot: "ora ultimei poze",
       goldenHourCount: "câte poze la apus",
       topMoshScore: "scorul maxim de mosh",
@@ -226,6 +226,7 @@ describe("DATA_MAP / dataMap", () => {
       selfieShare: "ce parte din poze sunt selfie-uri",
       groupShare: "ce parte sunt poze de grup",
       suggestedPersona: "tipul de festivalier propus",
+      moments: "momente din festivalul tău",
     };
     expect(Object.keys(AnalyzeRequest.shape.stats.shape).sort()).toEqual(Object.keys(WORDS).sort());
     expect(r).toContain(`(${Object.keys(WORDS).length} câmpuri)`);

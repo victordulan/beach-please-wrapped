@@ -56,13 +56,14 @@ describe("cazuri limită", () => {
   it("cel mai mare mosh: 72 și 91 → 91", () => {
     expect(buildWrappedStats([], [], [peak(72), peak(91)]).topMosh?.score).toBe(91);
   });
-  it("topArtist: la egalitate câștigă setul mai lung", () => {
+  it("topArtist: după minute (lib/rank), nu după poze; la egalitate de minute, mai multe poze", () => {
     const mk = (artist: string, n: number, minutes: number, stageId = "essence") => ({
       slotId: artist, artist, stageId, day: 2, mediaIds: Array.from({ length: n }, (_, i) => `${artist}${i}`),
       firstAt: new Date("2026-07-09T22:00:00+03:00"), lastAt: new Date("2026-07-09T22:30:00+03:00"), minutes,
     });
     const s = buildWrappedStats([], [mk("X", 2, 20), mk("Y", 2, 50, "main"), mk("Z", 1, 90)], []);
-    expect(s.topArtist).toBe("Y");
+    expect(s.topArtist).toBe("Z");
     expect(s.mainStageMinutes).toBe(50);
+    expect(buildWrappedStats([], [mk("X", 2, 50), mk("Y", 5, 50)], []).topArtist).toBe("Y");
   });
 });

@@ -9,6 +9,7 @@ import { type CardTheme, deckTheme, edgeAt, ink2On } from "@/lib/slideTheme";
 import type { SlideData } from "@/lib/types";
 import { clamp, PAD, useReducedMotion } from "./primitives";
 import {
+  AiMomentsScene,
   ClockScene,
   FirstLastScene,
   GoldenScene,
@@ -48,6 +49,7 @@ const SCENES: Record<string, ComponentType<SceneProps>> = {
   mosh: MoshScene,
   wristband: WristbandScene,
   moments: MomentsScene,
+  aimoments: AiMomentsScene, // juriu, 13 dec: „Festivalul tău, povestit de AI”
   persona: PersonaScene,
   summary: SummaryScene,
   outro: OutroScene,

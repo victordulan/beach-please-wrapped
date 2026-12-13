@@ -34,13 +34,13 @@ export function dataMap(imagesOn: boolean): DataRow[] {
       where: "Calculate pe telefon, în memoria paginii.",
       retention: "Cât e pagina deschisă.",
       basis:
-        "Nu pleacă de pe telefon. La AI (rândul următor) ajung doar cifre calculate din ele, nu pozele sau clipurile: din ora pozelor, artiștii la care ai fost, zilele, ora ultimei poze și pozele la apus; din fețe, ce parte sunt selfie-uri și ce parte sunt de grup; din clipuri, scorul de mosh.",
+        "Nu pleacă de pe telefon. La AI (rândul următor) ajung doar cifre calculate din ele, nu pozele sau clipurile: din ora pozelor, artiștii la care ai fost, minutele estimate pe set, zilele, ora ultimei poze și a altor momente și pozele la apus; din fețe, ce parte sunt selfie-uri și ce parte sunt de grup; din clipuri, scorul de mosh.",
       erase: "Închizi pagina.",
     },
     {
-      what: "Statisticile Wrapped-ului, pentru textele AI (9 câmpuri)",
+      what: "Statisticile Wrapped-ului, pentru textele AI (10 câmpuri)",
       where:
-        "Claude (Anthropic), prin serverul nostru, ca să scrie textele: artiștii din program la care ai fost, artistul cu cele mai multe poze, ora ultimei poze, câte poze la apus, scorul maxim de mosh, câte zile ai venit, ce parte din poze sunt selfie-uri și ce parte sunt poze de grup, tipul de festivalier propus de telefon. La Claude nu ajunge id-ul aleator al telefonului: îl folosește doar serverul nostru, pentru limită.",
+        "Claude (Anthropic), prin serverul nostru, ca să scrie textele: artiștii din program la care ai fost, artistul la care ai stat cel mai mult, ora ultimei poze, câte poze la apus, scorul maxim de mosh, câte zile ai venit, ce parte din poze sunt selfie-uri și ce parte sunt poze de grup, tipul de festivalier propus de telefon și momente din festivalul tău: ziua și ora primului set, a celor mai lungi 3 seturi (cu minutele estimate), a ultimei poze și a celei mai lungi zile, scorul maxim de mosh cu ora, artistul și piesa din program; câte poze la apus și câte seturi și zile. La Claude nu ajunge id-ul aleator al telefonului: îl folosește doar serverul nostru, pentru limită.",
       retention: NOT_KEPT,
       basis: "Serviciul cerut de tine: textele Wrapped-ului. Fără nume, email sau număr.",
       erase: "Nu rămâne nimic la noi de șters.",

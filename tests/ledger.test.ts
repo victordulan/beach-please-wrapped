@@ -258,7 +258,7 @@ describe("ledgerSummary / fieldCount", () => {
     expect(L.ledgerSummary(L.readLedger())).toEqual({ sends: 4, photos: 2, dests: ["claude", "supabase"] });
   });
 
-  it("rândul AI are 9 câmpuri anonime", async () => {
+  it("rândul AI are 10 câmpuri anonime", async () => {
     const L = await load();
     const { toAnalyzeStats } = await import("@/lib/ai/client");
     const { DEMO } = await import("@/lib/demo");
@@ -266,7 +266,7 @@ describe("ledgerSummary / fieldCount", () => {
     L.ledgerAI({ mode: "text", stats, deviceId: "k3j9x2ab" });
     const [row] = L.readLedger();
     expect(row).toMatchObject({ dest: "claude", kind: "ai_text", photos: 0 });
-    expect(L.fieldCount(row)).toBe(9);
+    expect(L.fieldCount(row)).toBe(10);
     expect(row.fields.deviceId).toBe(L.ID_MASK);
   });
 });
@@ -302,14 +302,14 @@ describe("ajutoarele pentru cei 4 expeditori nu aruncă nici cu argumente strica
 });
 
 describe("ledgerFromCache (demo cu textul AI din memoria telefonului)", () => {
-  it("rând «Nimic trimis», cu cele 9 câmpuri și nota cinstită; nu se numără la trimiteri", async () => {
+  it("rând «Nimic trimis», cu cele 10 câmpuri și nota cinstită; nu se numără la trimiteri", async () => {
     const L = await load();
     const { toAnalyzeStats } = await import("@/lib/ai/client");
     const { DEMO } = await import("@/lib/demo");
     L.ledgerFromCache(toAnalyzeStats(DEMO.stats, "night_shift", { selfieShare: 0, groupShare: 0, facesAvailable: false }));
     const [row] = L.readLedger();
     expect(row).toMatchObject({ dest: "local", kind: "ai_text", photos: 0, note: "Acum n-a plecat nimic. Prima dată au plecat exact câmpurile astea." });
-    expect(L.fieldCount(row)).toBe(9);
+    expect(L.fieldCount(row)).toBe(10);
     expect(L.ledgerSummary([row]).sends).toBe(0);
     expect(() => L.ledgerFromCache(undefined)).not.toThrow();
   });

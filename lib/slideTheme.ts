@@ -186,6 +186,7 @@ const RAW: Record<string, Def> = {
   mosh: night(),
   wristband: plum(),
   moments: deep(), // nu night: tipul (persona) de după el începe pe night
+  aimoments: plum(), // cardul AI (juriu, 13 dec): stă înaintea tipului; nu night, ca persona să înceapă pe night
   // Persona: întuneric până la dezvăluire (plum când cardul dinainte se termină pe night), apoi aura (deckTheme).
   persona: night(B.pink),
   // Răsăritul (outro): cerul SUNRISE peste marea night. PNG-urile (outro, rezumat, premiile găștii) iau doar cerul.

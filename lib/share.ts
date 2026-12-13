@@ -47,7 +47,25 @@ function coverDraw(ctx: CanvasRenderingContext2D, img: ImageBitmap, x: number, y
   ctx.restore();
 }
 
-export type StoryExtras = { link?: string; qr?: ImageBitmap | null };
+export type StoryExtras = {
+  link?: string;
+  qr?: ImageBitmap | null;
+  /** Nota de estimare (seturile vin din ora pozelor): pe slide-ul seturilor și pe rezumat. Lipsă = fără notă. */
+  estimate?: string;
+};
+
+/** Ca pe ecran (components/story/remotion/scenes/shared.tsx): concertul e o estimare din ora pozelor. */
+export const ESTIMATE_NOTE = "Estimat după ora pozelor.";
+
+/**
+ * Nota de pe PNG-uri: doar când Wrapped-ul are poze de la festival (are intro). Fără intro, seturile vin din lineup
+ * sau din bilet și nu e nicio „oră a pozelor” de citat.
+ */
+export const estimateNoteOf = (slides: SlideData[]): string | undefined =>
+  slides.some((s) => s.key === "intro") ? ESTIMATE_NOTE : undefined;
+
+/** Slide-urile care spun la ce concerte ai fost (pe ecran: eticheta „Estimat după ora pozelor.”). */
+const ESTIMATE_KEYS = new Set(["sets"]);
 const QR_SIZE = 200;
 
 export async function drawSlide(
@@ -85,7 +103,8 @@ export async function drawSlide(
   const cell = (maxW - 24) / 2;
   const photosH = photos.length ? Math.ceil(photos.length / 2) * (cell + 24) : 0;
   const gap = 48;
-  const blocks = [titleH, bigLines.length * bigLH, photosH, subLines.length * subLH, slide.badge ? 80 : 0].filter((h) => h > 0);
+  const note = extras.estimate && ESTIMATE_KEYS.has(slide.key) ? extras.estimate : "";
+  const blocks = [titleH, bigLines.length * bigLH, photosH, subLines.length * subLH, slide.badge ? 80 : 0, note ? 44 : 0].filter((h) => h > 0);
   const total = blocks.reduce((a, b) => a + b, 0) + gap * (blocks.length - 1);
   let y = Math.max(PAD + 40, (STORY_H - total) / 2);
 
@@ -141,6 +160,15 @@ export async function drawSlide(
     ctx.globalAlpha = 0.5;
     ctx.font = `600 24px ${FONT}`;
     ctx.fillText("✦ text generat cu AI", PAD, y);
+    ctx.globalAlpha = 1;
+    y += 48;
+  }
+
+  // juriul: concertul e o estimare (la multe ore cântau mai multe scene), ca eticheta de pe ecran
+  if (note) {
+    ctx.globalAlpha = 0.7;
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText(note, PAD, y, maxW);
     ctx.globalAlpha = 1;
   }
 
@@ -235,14 +263,18 @@ export function drawSummary(ctx: CanvasRenderingContext2D, sum: WrappedSummary, 
     y += 48;
   }
 
-  // cifrele, pe două coloane
+  // cifrele, pe două coloane; vârful fictiv al demo-ului poartă „Simulat”, ca pe cardul de pe ecran (lib/slides)
   const colW = maxW / 2;
+  const moshSimulated = (sum as WrappedSummary & { moshSimulated?: boolean }).moshSimulated === true;
   sum.stats.forEach((st, k) => {
     const x = PAD + (k % 2) * colW;
     const yy = y + Math.floor(k / 2) * 190;
     ctx.fillStyle = "rgba(255,255,255,0.6)";
     ctx.font = `800 30px ${FONT}`;
-    ctx.fillText(st.label.toUpperCase(), x, yy, colW - 24);
+    // minutele sunt estimate din ora pozelor (pe ecran: „Estimat după ora pozelor.”), iar mosh-ul demo e fictiv
+    const label =
+      st.label === "Mosh" && moshSimulated ? `${st.label} · simulat` : st.label === "La concerte" ? `${st.label} · estimat` : st.label;
+    ctx.fillText(label.toUpperCase(), x, yy, colW - 24);
     ctx.fillStyle = k === 0 ? t.accent : t.ink;
     // cifra se micșorează până încape (ex. „11h 20m”), nu se taie
     let size = 112;
@@ -252,6 +284,24 @@ export function drawSummary(ctx: CanvasRenderingContext2D, sum: WrappedSummary, 
     } while (size >= 64 && ctx.measureText(st.value).width > colW - 24);
     ctx.fillText(st.value, x, yy + 44, colW - 24);
   });
+
+  // nota de estimare (ca pe cardul de pe ecran), sub ultimul rând de cifre
+  // (număr impar de cifre: în celula liberă din dreapta, ca să nu ajungă peste footer cu 5 cifre și top 5)
+  if (extras.estimate) {
+    const n = sum.stats.length;
+    const lastY = y + Math.max(0, Math.ceil(n / 2) - 1) * 190;
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = t.ink;
+    ctx.font = `700 32px ${FONT}`;
+    if (n % 2 === 1) {
+      wrap(ctx, extras.estimate, colW - 24)
+        .slice(0, 3)
+        .forEach((l, i) => ctx.fillText(l, PAD + colW, lastY + 52 + i * 40, colW - 24));
+    } else {
+      ctx.fillText(extras.estimate, PAD, n ? lastY + 164 : y, maxW);
+    }
+    ctx.globalAlpha = 1;
+  }
 
   drawFooter(ctx, t.ink, footer, extras);
 }
@@ -321,10 +371,11 @@ export async function buildStoryFiles(slides: SlideData[], footer = "", deps: St
     const ctx = canvas.getContext("2d")!;
     const link = `${location.host}/wrapped`;
     const qr = await qrP;
+    const estimate = estimateNoteOf(slides);
     const files: File[] = [];
     for (const s of slides) {
       ctx.clearRect(0, 0, STORY_W, STORY_H);
-      await drawSlide(ctx, s, footer, { link, qr });
+      await drawSlide(ctx, s, footer, { link, qr, estimate });
       const blob = await pngOf(canvas);
       if (blob === STUCK) return files; // restul n-ar face decât să aștepte la rând câte BLOB_TIMEOUT_MS
       if (blob) files.push(new File([blob], `wrapped-${s.key}.png`, { type: "image/png" }));
@@ -333,7 +384,7 @@ export async function buildStoryFiles(slides: SlideData[], footer = "", deps: St
     const sum = slides.find((s) => s.summary)?.summary;
     if (sum) {
       ctx.clearRect(0, 0, STORY_W, STORY_H);
-      drawSummary(ctx, sum, footer, { link, qr });
+      drawSummary(ctx, sum, footer, { link, qr, estimate });
       const blob = await pngOf(canvas);
       if (blob && blob !== STUCK) files.push(new File([blob], "wrapped-rezumat.png", { type: "image/png" }));
     }
