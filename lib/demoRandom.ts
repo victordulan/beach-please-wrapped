@@ -7,7 +7,7 @@ import { personaFromStats } from "@/lib/ai/personas";
 import { demoSetBounds } from "@/lib/demo";
 import { MAIN_STAGE_ID, OFFSET_MS } from "@/lib/festival";
 import { songAt } from "@/lib/mosh/song";
-import { buildWrappedStats } from "@/lib/stats";
+import { buildWrappedStats, inGoldenHour } from "@/lib/stats";
 import { SETLISTS, SLOTS } from "@/lib/timetable";
 import type { CapturedMedia, MoshPeak, PersonaId, SetMatch, SetSlot, WrappedStats } from "@/lib/types";
 import { withDayRange } from "@/lib/wrapped/flow";
@@ -100,6 +100,18 @@ function gallery(plan: Plan, rng: Rng): Gallery {
   }
   // fără dată (capturi de ecran, poze primite)
   for (let k = 0, u = randInt(rng, 0, 12); k < u; k++) items.push(media(`demo-u-${k}`, null, rng, 0.1));
+  // Sunset Chaser are prioritate peste Headliner Hunter (personaFromStats): o galerie cu ≥ 10 seturi are aproape mereu
+  // ≥ 5 poze din seturile de 20:00–21:15. În afara planului Sunset Chaser, pozele de golden hour peste 4 devin clipuri
+  // (clipurile nu intră în goldenHourCount), ca toate cele cinci badge-uri să rămână accesibile.
+  if (plan.persona !== "sunset_chaser") {
+    let seen = 0;
+    for (const m of items) {
+      if (m.kind === "photo" && m.capturedAt && inGoldenHour(m.capturedAt) && ++seen > 4) {
+        m.kind = "video";
+        m.timeSource = "video-meta";
+      }
+    }
+  }
 
   // mosh: într-unul dintre seturi (mai des pe scena mare), cu piesa estimată din setlist
   const set = pick(rng, [...sets, ...sets.filter((x) => x.stageId === MAIN_STAGE_ID)]);
