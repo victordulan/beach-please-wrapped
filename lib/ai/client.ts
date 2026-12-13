@@ -1,6 +1,7 @@
 // Clientul pentru /api/analyze. La Claude pleacă doar text anonim (statistici), Art. 9.5.
 import type { SignalSummary } from "@/lib/ai/personas";
 import { MAX_IMAGES } from "@/lib/ai/guards";
+import { momentsPayload } from "@/lib/ai/moments";
 import type { AnalyzeRequest, WrappedAI } from "@/lib/ai/schema";
 import type { PersonaId, WrappedStats } from "@/lib/types";
 import { ledgerAI } from "@/lib/ledger";
@@ -18,6 +19,8 @@ export function toAnalyzeStats(s: WrappedStats, persona: PersonaId, sig: SignalS
     selfieShare: sig.facesAvailable ? sig.selfieShare : null,
     groupShare: sig.facesAvailable ? sig.groupShare : null,
     suggestedPersona: persona,
+    // juriu, 13 dec: momentele concrete (zi, oră, minute, scor, piesă) pentru cardul „Festivalul tău, povestit de AI”
+    moments: momentsPayload(s),
   };
 }
 

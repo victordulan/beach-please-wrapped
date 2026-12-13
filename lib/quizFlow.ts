@@ -76,6 +76,7 @@ export const ORDER = [
   "mosh",
   "wristband",
   "moments",
+  "aimoments",
   "persona",
   "summary",
   "outro",
@@ -85,7 +86,7 @@ export const ORDER = [
 export const ACT_OF: Record<string, 1 | 2 | 3 | 4> = {
   intro: 1, minutes: 1, quiz: 1, sets: 1, top5: 1, ontime: 1, stage: 1,
   firstlast: 2, golden: 2, night: 2, clock: 2,
-  crowd: 3, mosh: 3, wristband: 3, moments: 3,
+  crowd: 3, mosh: 3, wristband: 3, moments: 3, aimoments: 3,
   persona: 4, summary: 4, outro: 4,
 };
 
@@ -174,6 +175,8 @@ export const CARD_FRAMES: Record<string, number> = {
   mosh: 195,
   wristband: 150,
   moments: 165,
+  // juriu, 13 dec: 2–3 propoziții scrise de AI, care intră pe rând (f15, f60, f105); restul cardului e timp de citit
+  aimoments: 285,
   persona: 225,
   summary: 150,
   outro: 150,
@@ -232,6 +235,8 @@ const VIRTUAL: Record<string, (x: Partial<StoryExtras>) => boolean> = {
   firstlast: (x) => x.firstLast != null,
   golden: (x) => x.golden != null,
   clock: (x) => x.clock != null,
+  // doar momentele scrise de AI (verificate pe server); fără AI nu există card, nu scriem noi „AI” local
+  aimoments: (x) => Array.isArray(x.aiMoments) && x.aiMoments.length >= 2,
 };
 const RANK: Record<string, number> = Object.fromEntries(ORDER.map((k, i) => [k, i]));
 
@@ -331,6 +336,11 @@ export function cardAria(
     case "clock":
       body = x.clock ? `Ora ta de vârf: ${x.clock.peakHour}.` : plain();
       break;
+    case "aimoments": {
+      const m = (x.aiMoments ?? []).map(dot);
+      body = `Festivalul tău, povestit de AI.${m.length ? ` ${m.join(" ")}` : ""} Text generat cu AI din cifrele tale.`;
+      break;
+    }
     case "persona":
       body = st.revealed ? `Tu ești ${bare(slide.big)}.${slide.sub ? ` ${dot(slide.sub)}` : ""}` : "Există 8 tipuri de festivalieri. Atinge ca să afli.";
       break;

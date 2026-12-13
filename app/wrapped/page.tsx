@@ -22,9 +22,9 @@ import type { crewAfterWrapped as CrewAfterWrapped } from "@/lib/crewApi";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL } from "@/lib/festival";
 import { preloadFaceDetector } from "@/lib/media/signals";
-import { loadMoshPeaks } from "@/lib/mosh/sessions";
+import { bestMoshPeak, loadMoshPeaks } from "@/lib/mosh/sessions";
 import { buildSlides } from "@/lib/slides";
-import { buildStoryExtras } from "@/lib/storyExtras";
+import { aiMomentsOf, buildStoryExtras } from "@/lib/storyExtras";
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { AftrLogo } from "@/components/brand/Logo";
 import type { SlideData } from "@/lib/types";
@@ -72,6 +72,8 @@ export default function WrappedPage() {
   const [extras, setExtras] = useState<StoryExtras | null>(null);
   // c1 (Art. 9.2): story-ul de pe ecran e demo-ul (date fictive) → numele vine cu „exemplu · date simulate”
   const [demoStory, setDemoStory] = useState(false);
+  // Jury (13 dec): venit din Mosh Mode („Vezi recordul în Wrapped”) → story-ul pornește direct pe cardul mosh
+  const [startKey, setStartKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<ConfirmDraft>(EMPTY_DRAFT); // ce a ales omul pe „Am ghicit bine?”
   const input = useRef<HTMLInputElement>(null);
@@ -87,9 +89,10 @@ export default function WrappedPage() {
   const [timing, setTiming] = useState<{ files: number; processMs?: number; generateMs?: number } | null>(null);
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
-  async function showDemo() {
+  /** `fromMosh`: /wrapped?demo&from=mosh (butonul din Mosh Mode): demo-ul, cu recordul real și pornit pe cardul mosh. */
+  async function showDemo(fromMosh = false) {
     try {
-      await buildDemo();
+      await buildDemo(fromMosh === true);
     } catch {
       // ex. un vârf de mosh stricat în localStorage: înapoi la alegere, cu mesaj, nu ecran blocat
       setError("Demo-ul nu a pornit. Mai încearcă o dată.");
@@ -97,13 +100,18 @@ export default function WrappedPage() {
     }
   }
 
-  async function buildDemo() {
+  async function buildDemo(fromMosh = false) {
     // Date fictive (data/demo-wrapped.json), cu minute pe set și scor de mosh aleatorii la fiecare rulare (puncte 5–6).
     // Victor, 12 dec: în demo scorul e MEREU aleatoriu (35–95), și pe un telefon care are deja un vârf din Mosh Mode;
     // altfel telefonul de repetiție arăta mereu același scor. Vârful real intră doar în Wrapped-ul din poze.
     // Victor, 13 dec: în demo TOTUL e aleatoriu la fiecare rulare (lib/demoRandom): seturi, minute, poze, badge-ul de
     // festivalier, mosh și melodia, badge-urile de noapte, brățara. Galerie fictivă prin pipeline-ul real.
-    const run = demoGalleryRun();
+    // Jury (13 dec): din Mosh Mode, recordul REAL de pe telefonul ăsta (scor, g, ora de azi, melodia, sesiunea) intră
+    // ca vârf; restul rămâne demo aleatoriu, cu badge-ul de festivalier ales consecvent cu scorul real.
+    // Fără record (sau scor sub 1): demo-ul obișnuit, cu mosh aleatoriu, pornit de la început.
+    const real = fromMosh ? bestMoshPeak() : null;
+    const peak = real && real.score >= 1 ? real : null;
+    const run = demoGalleryRun(Math.random, { peak });
     const st = run.stats;
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
@@ -116,11 +124,20 @@ export default function WrappedPage() {
       () => fetchWrappedAI(toAnalyzeStats(st, local, NO_FACES)),
       { storage: null },
     );
-    // ca în fluxul real: persona AI (primește badge-ul rulării ca sugestie), altfel cea locală
-    const persona = ai?.persona ?? local;
-    const aiText = demoSlideAI(ai, false);
-    setExtras(buildStoryExtras(st, persona, DEMO_FESTIVAL_LABEL)); // eticheta în pastila fiecărui slide
+    // ca în fluxul real: persona AI (primește badge-ul rulării ca sugestie), altfel cea locală. Mosh Pit Menace
+    // rămâne legat de scor (≥ 85, personaFromStats): dacă AI-ul îl dă sau îl ia contrar scorului, rămâne persona
+    // locală, iar replica AI (scrisă pentru celălalt badge) cade pe textul local.
+    const fits = !!ai && (ai.persona === "mosh_pit_menace") === (local === "mosh_pit_menace");
+    const persona = fits && ai ? ai.persona : local;
+    const slideAI = demoSlideAI(ai, false);
+    // „” = replica n-a trecut verificarea faptelor pe server (/api/analyze): textul local, fără eticheta AI
+    const aiText = slideAI && (!fits || !slideAI.personaLine) ? { ...slideAI, personaLine: null } : slideAI;
+    // juriu, 13 dec: momentele concrete scrise de AI (cardul „Festivalul tău, povestit de AI”), doar dacă au venit
+    const aiMoments = aiMomentsOf(ai);
+    // eticheta în pastila fiecărui slide
+    setExtras({ ...buildStoryExtras(st, persona, DEMO_FESTIVAL_LABEL), ...(aiMoments ? { aiMoments } : {}) });
     setDemoStory(true); // …și în footer-ul PNG-urilor și în textul de share (festivalName pentru StoryScreen)
+    setStartKey(peak ? "mosh" : null);
     crewAfterWrapped(st, persona, { demo: true }); // Crew: payload demo doar local, nu intră în crew-uri reale
     setSlides(
       buildSlides(st, persona, aiText, {
@@ -148,7 +165,8 @@ export default function WrappedPage() {
       }, () => undefined);
     }
     // /wrapped?demo → direct demo-ul (pentru pitch)
-    if (p.has("demo")) void showDemo();
+    // /wrapped?demo&from=mosh → demo-ul cu recordul real din Mosh Mode, pornit pe cardul mosh
+    if (p.has("demo")) void showDemo(p.get("from") === "mosh");
     // D7: după primul paint, când browserul e liber, aducem exact chunk-urile demo-ului (story/Remotion, events,
     // crew): „Vezi un demo” merge apoi și fără rețea, cât timp tab-ul nu se reîncarcă.
     return whenIdle(() => {
@@ -234,7 +252,7 @@ export default function WrappedPage() {
     setPhase("generating");
     setStatus("Îți scriem Wrapped-ul…");
     const tg = performance.now();
-    const matches = applyEdits(result.matches, new Set(d.removed), d.added);
+    const matches = applyEdits(result.matches, new Set(d.removed), d.added, d.swaps, result.inWindowMedia);
     const peaks = [...loadMoshPeaks(), ...result.videoPeaks].sort((a, b) => b.score - a.score);
     try {
       const out = await generateStory({
@@ -248,8 +266,10 @@ export default function WrappedPage() {
         wristband: d.wristband,
         onStatus: setStatus,
       });
-      setExtras(buildStoryExtras(out.stats, out.persona, META.festivalName));
+      // juriu, 13 dec: + momentele AI (cardul „Festivalul tău, povestit de AI”), doar când AI-ul le-a scris
+      setExtras({ ...buildStoryExtras(out.stats, out.persona, META.festivalName), ...(out.aiMoments ? { aiMoments: out.aiMoments } : {}) });
       setDemoStory(false); // c1: poze sau „Fără poze” (ambele trec pe aici) → numele simplu, ca înainte
+      setStartKey(null); // Wrapped-ul real pornește mereu de la primul card
       crewAfterWrapped(out.stats, out.persona); // Crew: payload local + intrare în fundal
       setSlides(out.slides);
       track("wrapped_generated");
@@ -278,6 +298,7 @@ export default function WrappedPage() {
         slideData={slides}
         festivalName={demoStory ? DEMO_FESTIVAL_LABEL : META.festivalName}
         demo={demoStory}
+        startKey={startKey}
         nextEdition={META.nextEdition}
         presaleUrl={META.presaleUrl}
         extras={extras}
@@ -297,6 +318,7 @@ export default function WrappedPage() {
       {debugChip}
       <ConfirmScreen
         matches={result.matches}
+        media={result.inWindowMedia}
         inWindowCount={result.inWindowMedia.length}
         totalCount={result.media.length}
         windowLabel={windowLabel()}
@@ -369,7 +391,7 @@ export default function WrappedPage() {
         </div>
         {/* px-4: „Vezi un demo” încape pe un rând și la 360 px (Android), cu 24 px pe laterale se rupea în două */}
         <div className="grid grid-cols-2 gap-2">
-          <SecondaryButton className="px-4" onClick={showDemo}>
+          <SecondaryButton className="px-4" onClick={() => void showDemo()}>
             Vezi un demo
           </SecondaryButton>
           <SecondaryButton className="px-4" onClick={lineupOnly}>

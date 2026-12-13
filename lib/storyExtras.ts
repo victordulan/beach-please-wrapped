@@ -6,6 +6,7 @@ import { PERSONAS } from "@/lib/ai/personas";
 import { plural } from "@/lib/crew";
 import { DEMO } from "@/lib/demo";
 import { FESTIVAL, FESTIVAL_BRAND, festivalDay, inWindow, localHHMM, OFFSET_MS } from "@/lib/festival";
+import { rankArtists } from "@/lib/rank";
 import { calendarAt, capRo, dateAtRo, dateRo, deRo, fmtDec, weekdayAtRo, weekdayRo } from "@/lib/ro";
 import { slotById } from "@/lib/timetable";
 import type { PersonaId, SetMatch, SongGuess, WrappedStats } from "@/lib/types";
@@ -88,7 +89,7 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     recap: [
       s.inWindowCount > 0 ? plural(s.inWindowCount, "poză", "poze") : null,
       s.sets.length ? plural(s.sets.length, "set", "seturi") : null,
-      m && m.score >= 1 ? `mosh ${m.score}` : null,
+      m && m.score >= 1 ? `mosh ${moshScore(m.score)}` : null,
       PERSONAS[persona]?.name ?? null,
     ].filter((x): x is string => !!x),
     ...defined(v2),
@@ -147,18 +148,12 @@ function minutesOf(s: WrappedStats): StoryExtras["minutes"] {
 
 type ArtistTotal = { name: string; minutes: number; photos: number };
 
-/** Minute pe artist (artiștii cu mai multe sloturi adunați), desc; egalitate → mai multe poze, apoi numele (colațiune ro). */
+/**
+ * Minute pe artist (artiștii cu mai multe sloturi adunați), desc; egalitate → mai multe poze, apoi numele (colațiune ro).
+ * Clasamentul comun din lib/rank: același ca rezumatul, quiz-ul și PNG-urile (lib/slides), stats.topArtist și AI-ul.
+ */
 function byArtist(sets: SetMatch[]): ArtistTotal[] {
-  const by = new Map<string, ArtistTotal>();
-  for (const x of sets) {
-    const a = by.get(x.artist) ?? { name: x.artist, minutes: 0, photos: 0 };
-    a.minutes += x.minutes;
-    a.photos += x.mediaIds.length;
-    by.set(x.artist, a);
-  }
-  return [...by.values()]
-    .map((a) => ({ ...a, minutes: Math.round(a.minutes) }))
-    .sort((a, b) => b.minutes - a.minutes || b.photos - a.photos || a.name.localeCompare(b.name, "ro"));
+  return rankArtists(sets).map((a) => ({ name: a.artist, minutes: a.minutes, photos: a.photos }));
 }
 
 /** Prima poză la cel mult 10 minute de ora din program (înainte sau după). */
@@ -550,4 +545,22 @@ export function isTitleAllowed(title: string, terms: readonly string[] = TITLE_T
   if (MASKED.test(title)) return false;
   const matchers = terms === TITLE_TERMS ? DEFAULT_MATCHERS : compileTerms(terms);
   return !titleForms(title).some((f) => matchers.some((match) => match(f)));
+}
+
+// ── juriu, 13 dec: cardul „Festivalul tău, povestit de AI” (aimoments) ──
+
+/** Câte caractere poate avea un moment pe card (ca MAX_MOMENT_CHARS din lib/ai/schema; peste, îl lăsăm deoparte). */
+const AI_MOMENT_MAX = 120;
+
+/**
+ * Momentele scrise de AI (răspunsul /api/analyze, deja verificate pe server) → `extras.aiMoments`: texte curate, fără
+ * goluri și dubluri, cel mult 3. Sub 2 → undefined (fără card). Fără AI nu există momente: nu le scriem local.
+ */
+export function aiMomentsOf(ai: { moments?: readonly unknown[] } | null | undefined): string[] | undefined {
+  const raw = ai?.moments;
+  if (!Array.isArray(raw)) return undefined;
+  const out = [...new Set(raw.filter((m): m is string => typeof m === "string").map((m) => m.trim()))]
+    .filter((m) => m.length > 0 && m.length <= AI_MOMENT_MAX)
+    .slice(0, 3);
+  return out.length >= 2 ? out : undefined;
 }

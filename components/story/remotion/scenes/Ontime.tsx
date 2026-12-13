@@ -232,7 +232,7 @@ export function OntimeScene({ c, x }: SceneProps) {
               </Beat>
             )}
             <Beat at={AT.meta} y={12}>
-              <p style={{ ...TYPE.floor, color: ink2 }}>Doar seturile cu oră confirmată în program.</p>
+              <p style={{ ...TYPE.floor, color: ink2 }}>Doar seturile cu oră confirmată în program. Setul, estimat după ora pozelor.</p>
             </Beat>
           </div>
         </>

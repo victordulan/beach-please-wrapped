@@ -15,10 +15,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MAX_IMAGES_BODY, MAX_TEXT_BODY, clientIp, imagesProblem, readBodyCapped, sanitizeStats, stripJpegPrefix } from "@/lib/ai/guards";
+import { checkLine, factsOf } from "@/lib/ai/moments";
 import { PERSONA_IDS, PERSONAS } from "@/lib/ai/personas";
 import { createRateLimiter } from "@/lib/ai/rateLimit";
-import { AnalyzeRequest, PHOTO_TAGS, WrappedAI } from "@/lib/ai/schema";
-import { SLOTS } from "@/lib/timetable";
+import { AnalyzeRequest, MAX_MOMENT_CHARS, PHOTO_TAGS, WrappedAI } from "@/lib/ai/schema";
+import { isTitleAllowed } from "@/lib/storyExtras";
+import { SETLISTS, SLOTS } from "@/lib/timetable";
 
 export const maxDuration = 30;
 
@@ -37,6 +39,9 @@ const GLOBAL = createRateLimiter({ limit: 100, windowMs: 60_000 });
 const GLOBAL_HOUR = createRateLimiter({ limit: 300, windowMs: 60 * 60_000 });
 
 const KNOWN_ARTISTS: ReadonlySet<string> = new Set(SLOTS.map((s) => s.artist));
+const KNOWN_ARTIST_LIST: readonly string[] = [...KNOWN_ARTISTS];
+// Titlurile de piese care pot pleca la Claude (stats.moments.mosh.song): doar din setlist-uri și doar cele permise pe card.
+const KNOWN_SONGS: ReadonlySet<string> = new Set(Object.values(SETLISTS).flat().filter((t) => typeof t === "string" && isTitleAllowed(t)));
 
 const ERRORS = {
   bad_request: [400, "Cerere invalidă."],
@@ -58,8 +63,9 @@ function fail(error: keyof typeof ERRORS, headers: Record<string, string> = {}) 
 const tooMany = (retryAfterMs: number) =>
   fail("rate_limited", { "retry-after": String(Math.max(1, Math.ceil(retryAfterMs / 1000))) });
 
-// Schema trimisă modelului: fără limite de lungime (le aplicăm noi după, tăind textul).
-const Loose = z.object({
+// Schema trimisă modelului: fără limite de lungime (le aplicăm noi după, tăind textul). `moments` e obligatoriu
+// pentru model; la citire (Loose) e opțional, ca un răspuns fără el să păstreze restul textelor.
+const Model = z.object({
   persona: z.enum(PERSONA_IDS),
   personaLine: z.string(),
   captions: z.object({
@@ -70,12 +76,14 @@ const Loose = z.object({
     moments: z.string(),
     outro: z.string(),
   }),
+  moments: z.array(z.string()),
   photoTags: z.array(z.object({ index: z.number().int(), tags: z.array(z.enum(PHOTO_TAGS)) })).optional(),
   highlightIndexes: z.array(z.number().int()).optional(),
 });
+const Loose = Model.extend({ moments: z.array(z.string()).optional() });
 
 // Doar schema JSON: funcția `parse` a helper-ului nu pleacă în cerere (validăm noi, cu Loose).
-const { parse: _parse, ...OUTPUT_FORMAT } = betaZodOutputFormat(Loose);
+const { parse: _parse, ...OUTPUT_FORMAT } = betaZodOutputFormat(Model);
 
 const cut = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
 
@@ -84,6 +92,8 @@ Ton: română Gen-Z, caldă și amuzantă, fără cringe, fără hashtag-uri.
 Scrie OBLIGATORIU cu diacritice corecte (ă, â, î, ș, ț): „Hai să vedem ce-ai făcut”, nu „Hai sa vedem ce-ai facut”.
 
 Primești doar statistici anonime (și uneori poze micșorate, cu fețele blurate).
+„topArtist" = artistul la care omul a stat cel mai mult (minute estimate din orele pozelor), nu cel mai pozat.
+Seturile și minutele sunt estimate din ora pozelor, pusă lângă programul scenelor: vorbește despre ele ca despre estimări („cam 1h 10m”, „aproape o oră”), nu ca despre măsurători exacte.
 Alege tipul de festivalier DOAR din lista dată. „suggestedPersona" e calculat din reguli; îl schimbi doar dacă datele arată clar altceva.
 
 Tipurile:
@@ -95,7 +105,19 @@ Interdicții stricte:
 - nu menționa alcool, droguri, fumat sau petreceri „pierdute" (publicul include minori);
 - nu inventa cifre care nu sunt în date.
 
-Lungimi: personaLine ≤ 90 de caractere; fiecare caption ≤ 80 de caractere.
+moments: 2–3 propoziții (fiecare ≤ 90 de caractere), la persoana a II-a, despre festivalul lui. Fiecare folosește
+un moment concret din „moments": o zi și o oră, un artist, minutele de la un set, scorul de mosh și piesa, ultima poză
+și cine cânta atunci, cea mai lungă zi. Momente diferite între ele, fără să repeți aceeași cifră. Exemple de formă:
+„Vineri noaptea, la 01:22, pe „Titlu”, ai dat 94 în pit.” / „Ai stat cam 1h 10m la Artist, cel mai lung set al tău.”
+Reguli pentru moments și personaLine:
+- nu inventa nimic: fiecare cifră, oră, zi, artist și piesă vine EXACT din JSON (orele scrise HH:MM, ca în date);
+- titlurile pieselor stau între ghilimele „…”; numele artiștilor fără ghilimele;
+- „day" e deja ziua de festival: „vineri noaptea" + „01:22" = noaptea de vineri spre sâmbătă; „azi" = măsurat azi, în Mosh Mode;
+- dacă „songEstimated" e true, piesa e estimată din program: spune „cam pe „Titlu”” sau doar artistul;
+- fără ani, date calendaristice, prețuri sau nume de persoane.
+personaLine: o replică pentru tipul ales care citează un moment concret din date (o oră, un artist, minute sau un scor).
+
+Lungimi: personaLine ≤ 90 de caractere; fiecare caption ≤ 80 de caractere; fiecare moment ≤ 90 de caractere.
 Captions: intro (deschiderea), sets (concertele), night (cea mai lungă zi/noapte), mosh (cel mai mare mosh), moments (colajul cu poze), outro (ne vedem la anul).
 outro: un rămas-bun scurt (≤ 50 de caractere). Aplicația pune singură după el „Presale-ul pentru ediția următoare e deschis.”: nu pomeni tu presale-ul, biletele, prețuri, ani sau date.
 Dacă primești poze: photoTags pentru fiecare (index de la 0) și highlightIndexes = 4–6 poze cele mai bune pentru colaj.`;
@@ -144,7 +166,7 @@ async function analyze(req: Request): Promise<Response> {
   const hourly = GLOBAL_HOUR.hit("all");
   if (!hourly.ok) return tooMany(hourly.retryAfterMs);
 
-  const stats = sanitizeStats(body.stats, KNOWN_ARTISTS);
+  const stats = sanitizeStats(body.stats, KNOWN_ARTISTS, KNOWN_SONGS);
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
     ...images.map(
@@ -184,10 +206,17 @@ async function analyze(req: Request): Promise<Response> {
     if (!loose.success) return fail("upstream");
     const out = loose.data;
 
+    // Juriu, 13 dec: momentele și replica tipului trec doar dacă fiecare fapt din ele e în datele trimise.
+    // O replică cu o cifră inventată devine „” (clientul pune textul local, fără eticheta AI); momentele inventate
+    // dispar, iar sub 2 momente adevărate nu mai e card AI.
+    const facts = factsOf(stats);
+    const real = (t: string) => checkLine(t, facts, KNOWN_ARTIST_LIST);
+    const moments = [...new Set((out.moments ?? []).map((m) => m.trim()))].filter((m) => m.length <= MAX_MOMENT_CHARS && real(m)).slice(0, 3);
     const base = {
       persona: out.persona,
-      personaLine: cut(out.personaLine, 90),
+      personaLine: real(out.personaLine) ? cut(out.personaLine.trim(), 90) : "",
       captions: Object.fromEntries(Object.entries(out.captions).map(([k, v]) => [k, cut(v, 80)])),
+      ...(moments.length >= 2 ? { moments } : {}),
     };
     const withImages = images.length
       ? {

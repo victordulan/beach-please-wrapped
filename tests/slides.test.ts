@@ -37,7 +37,7 @@ describe("buildSlides", () => {
     const s = buildSlides(
       {
         ...empty,
-        topMosh: { score: 91, peakG: 4.2, at: new Date(), song: { artist: "X", title: "Piesa", estimated: true }, source: "live" },
+        topMosh: { score: 91, peakG: 4.2, at: new Date("2026-07-10T23:00:00+03:00"), song: { artist: "X", title: "Piesa", estimated: true }, source: "live" },
       },
       "mosh_pit_menace",
       null,
@@ -84,10 +84,22 @@ describe("buildSlides", () => {
     expect(withBadge.some((x) => x.key === "night")).toBe(true);
   });
 
-  it("artistul de top: „l-ai pozat cel mai mult” doar cu poze; din lineup nu pretindem nimic", () => {
+  it("vârf de azi (în afara festivalului) cu piesă estimată → fără piesă, ca pe ecran (doar melodia exactă)", () => {
+    const peak = (estimated: boolean) =>
+      buildSlides(
+        { ...empty, topMosh: { score: 80, peakG: 4.2, at: new Date("2026-12-13T12:00:00Z"), song: { artist: "X", title: "Piesa", estimated }, source: "live" } },
+        "mosh_pit_menace",
+        null,
+        opts,
+      ).find((x) => x.key === "mosh")?.sub;
+    expect(peak(true)).not.toContain("Piesa");
+    expect(peak(false)).toContain("Piesa");
+  });
+
+  it("artistul de top (după minute, lib/rank): „Cel mai mult ai stat la X” doar cu poze; din lineup nu pretindem nimic", () => {
     const set = { slotId: "A", artist: "X", stageId: "main", day: 2, mediaIds: ["p"], firstAt: new Date(0), lastAt: new Date(0), minutes: 60 };
     const withPhotos = buildSlides({ ...empty, inWindowCount: 5, sets: [set], topArtist: "X" }, "front_row_warrior", null, opts);
-    expect(withPhotos.find((x) => x.key === "sets")!.sub).toContain("Pe X l-ai pozat cel mai mult.");
+    expect(withPhotos.find((x) => x.key === "sets")!.sub).toContain("Cel mai mult ai stat la X.");
     const lineup = buildSlides({ ...empty, sets: [{ ...set, mediaIds: [] }], topArtist: "X" }, "front_row_warrior", null, opts);
     expect(lineup.find((x) => x.key === "sets")!.sub ?? "").not.toContain("X");
   });
@@ -278,19 +290,22 @@ describe("fix-uri fx1 (review wrapped)", () => {
     minutes,
   });
 
-  it("W1: un set adăugat din lineup (fără poze, slot întreg) nu iese #1 în rezumat și nici răspuns la quiz", () => {
+  it("juriu 13 dec: un singur clasament (minute) → rezumatul, quiz-ul și Top 5 de pe ecran au același #1, și cu un set din lineup", () => {
+    // decizia lui Victor: după minute peste tot (un set din lineup are minutele slotului: e tot o estimare, ca restul)
     const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 55, 20, 1), set("Puya", 70, 0, 2), set("Tyla", 40, 6, 3)] };
     const slides = buildSlides(st, "front_row_warrior", null, opts);
     const sum = slides.find((s) => s.key === "outro")?.summary;
-    expect(sum?.topSets[0]).toBe("Yeat");
+    expect(sum?.topSets).toEqual(["Puya", "Yeat", "Tyla"]);
     const q = slides.find((s) => s.key === "sets")?.quiz;
-    expect(q && q.options[q.answer]).toBe("Yeat");
+    expect(q && q.options[q.answer]).toBe("Puya");
+    // #1 fără poze: textul seturilor nu pretinde nimic despre el
+    expect(slides.find((s) => s.key === "sets")?.sub ?? "").not.toContain("Puya");
   });
 
-  it("W1: rezumatul pune pe primul loc artistul cu cele mai multe poze (ca topArtist), apoi minutele", () => {
+  it("juriu 13 dec: rezumatul pune pe primul loc artistul cu cele mai multe minute, nu cu cele mai multe poze", () => {
     const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 50, 20, 1), set("Future", 67, 5, 2)] };
     const sum = buildSlides(st, "front_row_warrior", null, opts).find((s) => s.key === "outro")?.summary;
-    expect(sum?.topSets).toEqual(["Yeat", "Future"]);
+    expect(sum?.topSets).toEqual(["Future", "Yeat"]);
   });
 
   it("W8: un vârf cu scor 0 → slide-ul cu invitația în Mosh Mode, nu „0”", () => {

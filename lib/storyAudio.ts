@@ -137,6 +137,7 @@ export const MUSIC_CARDS: Readonly<Record<string, VariationId>> = Object.freeze(
   stage: "drive", // scena (când vine ca slide)
   firstlast: "warm", // primul și ultimul set
   mosh: "peak", // vârful de mosh + melodia care cânta
+  aimoments: "warm", // festivalul tău, povestit de AI: artiști, seturi și piesa din pit
   summary: "anthem", // rezumatul, cu topul seturilor
 });
 

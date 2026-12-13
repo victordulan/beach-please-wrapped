@@ -24,7 +24,7 @@ vi.mock("@anthropic-ai/sdk/helpers/beta/zod", () => ({
 }));
 
 import { POST } from "@/app/api/analyze/route";
-import { SLOTS } from "@/lib/timetable";
+import { SETLISTS, SLOTS } from "@/lib/timetable";
 
 const [A1, A2] = [...new Set(SLOTS.map((s) => s.artist))];
 const STATS = {
@@ -329,6 +329,75 @@ describe("POST /api/analyze", () => {
       vi.setSystemTime(Date.now() + 61_000);
       await expectJsonError(await post(text("f-over"), freshIp()), 429, "rate_limited");
       clock = Date.now() + 61 * 60_000;
+    });
+  });
+
+  describe("juriu, 13 dec: momente concrete scrise de AI (cardul „Festivalul tău, povestit de AI”)", () => {
+    // o piesă reală din setlist-uri, ca să treacă de sanitizeStats (titlurile doar din data/)
+    const SONG = Object.values(SETLISTS).flat().find((t) => /^[A-Za-z ]{4,20}$/.test(t))!;
+    const MOMENTS = {
+      setsCount: 2,
+      daysCount: 3,
+      firstSet: { artist: A1, day: "joi", firstPhoto: "21:40" },
+      topSets: [
+        { artist: A2, minutes: 70, day: "vineri", firstPhoto: "23:10" },
+        { artist: A1, minutes: 40, day: "joi", firstPhoto: "21:40" },
+      ],
+      lastShot: { day: "vineri noaptea", at: "04:12", artist: A2 },
+      longestDay: { day: "vineri", hours: 11.5, from: "16:42", to: "04:12" },
+      mosh: { score: 80, day: "vineri noaptea", at: "01:22", artist: A2, song: SONG, songEstimated: false },
+      goldenHour: 2,
+    };
+    const withMoments = () => ({ mode: "text", stats: { ...STATS, moments: MOMENTS } });
+    const GOOD = [
+      `Vineri noaptea, la 01:22, pe „${SONG}”, ai dat 80 în pit.`,
+      `Ai stat cam 1h 10m la ${A2}, cel mai lung set al tău.`,
+      "Ultima poză: 04:12, vineri noaptea.",
+    ];
+
+    it("momentele pleacă la Claude (curățate), iar promptul cere momente concrete, fără nimic inventat", async () => {
+      create.mockResolvedValue(reply({ ...OUT, moments: GOOD }));
+      expect((await post(withMoments())).status).toBe(200);
+      expect(sentStats().moments).toEqual(MOMENTS);
+      const p = create.mock.calls[0][0];
+      expect(p.system).toMatch(/moments/);
+      expect(p.system).toMatch(/nu inventa/i);
+      expect(p.system).toMatch(/personaLine[^\n]*moment concret/i);
+    });
+
+    it("momentele adevărate ajung la client; cele cu fapte inventate dispar", async () => {
+      create.mockResolvedValue(reply({ ...OUT, moments: [GOOD[0], "Sâmbătă, la 03:33, ai dat 99 în pit.", GOOD[1]] }));
+      const j = await (await post(withMoments())).json();
+      expect(j.moments).toEqual([GOOD[0], GOOD[1]]);
+    });
+
+    it("sub 2 momente adevărate → fără moments (fără card AI), textele rămân", async () => {
+      create.mockResolvedValue(reply({ ...OUT, moments: [GOOD[0], "Ai fost la 9 seturi.", `La ${A2}, „Altă Piesă Inventată”.`] }));
+      const res = await post(withMoments());
+      expect(res.status).toBe(200);
+      const j = await res.json();
+      expect(j).not.toHaveProperty("moments");
+      expect(j.persona).toBe("night_shift");
+    });
+
+    it("mai mult de 3 → primele 3; prea lungi sau goale → aruncate", async () => {
+      create.mockResolvedValue(reply({ ...OUT, moments: ["", "x".repeat(200), ...GOOD, GOOD[0]] }));
+      const j = await (await post(withMoments())).json();
+      expect(j.moments).toEqual(GOOD);
+    });
+
+    it("replica tipului cu o cifră inventată → goală (clientul pune textul local, fără eticheta AI)", async () => {
+      create.mockResolvedValue(reply({ ...OUT, personaLine: "Ai dat 99 în pit și tot n-a fost destul.", moments: GOOD }));
+      const j = await (await post(withMoments())).json();
+      expect(j.personaLine).toBe("");
+      create.mockResolvedValue(reply({ ...OUT, personaLine: "Ultima poză la 04:12: tu închizi festivalul.", moments: GOOD }));
+      expect((await (await post(withMoments())).json()).personaLine).toBe("Ultima poză la 04:12: tu închizi festivalul.");
+    });
+
+    it("client vechi (fără stats.moments) și model fără moments: răspunsul ca înainte", async () => {
+      const j = await (await post(text())).json();
+      expect(j).not.toHaveProperty("moments");
+      expect(j.personaLine).toBe(OUT.personaLine);
     });
   });
 });

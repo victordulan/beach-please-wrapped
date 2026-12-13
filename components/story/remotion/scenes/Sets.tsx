@@ -15,9 +15,9 @@ import { EASE, fadeAt, springAt } from "@/lib/motion";
 import { CUE_FRAMES } from "@/lib/quizFlow";
 import { capRo, fmtInt, unitRo, weekdayRo } from "@/lib/ro";
 import { SLOTS } from "@/lib/timetable";
-import { Eyebrow, Field, Hero, Line } from "../kit";
+import { Beat, Eyebrow, Field, Hero, Line, Tag } from "../kit";
 import { clamp, PAD, useReducedMotion } from "../primitives";
-import type { SceneProps } from "./shared";
+import { estimateNote, type SceneProps } from "./shared";
 
 // ── Programul (spec §6.4): x 72–1008, y 690–1366; 5 coloane de 168 (gol 24), 3 culoare de 48 (pas 60), 52 px pe oră ──
 const CONTENT_W = 1080 - 2 * PAD;
@@ -332,6 +332,12 @@ export function SetsScene({ slide, c, x, duration }: SceneProps) {
           </Line>
         </div>
       )}
+      {/* Seturile vin din ora pozelor (la multe ore cântau mai multe scene): nota de estimare, sub kicker */}
+      <div style={{ position: "absolute", left: PAD, top: kicker ? KICKER_Y + 96 : KICKER_Y }}>
+        <Beat at={kickerAt + 6} y={12}>
+          <Tag kind="estimat" color={ink}>{estimateNote(x)}</Tag>
+        </Beat>
+      </div>
     </AbsoluteFill>
   );
 }
