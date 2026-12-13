@@ -20,7 +20,7 @@ export type StageView = {
   privacy: string;
 };
 
-const dur = (ms: number) => fmtStageDuration(ms, { seconds: ms < 60_000 });
+const dur = (ms: number) => fmtStageDuration(ms, { seconds: ms > 0 && ms < 60_000 });
 
 function rowsOf(s: StageTimeSummary): StageView["rows"] {
   const top = new Set(s.topStageIds);
