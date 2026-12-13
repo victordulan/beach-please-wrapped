@@ -10,6 +10,7 @@ import StoryMusic, { musicBusy, musicCard } from "@/components/story/StoryMusic"
 import StoryPlayer from "@/components/story/StoryPlayer";
 import { deviceId, track } from "@/lib/events";
 import { isInAppBrowser } from "@/lib/inApp";
+import { storyTrackRef } from "@/lib/simulated";
 import { storyFileName } from "@/lib/quizFlow";
 import { buildStoryFiles, canShareFiles, SAVE_HINT, type SaveResult, saveToPhotos, shareFiles, shareInvite } from "@/lib/share";
 import type { SlideData } from "@/lib/types";
@@ -79,6 +80,7 @@ export default function StoryScreen({
   onClose,
   crewCode,
   demo,
+  trackRef: trackRefProp,
   startKey,
 }: {
   slideData: SlideData[];
@@ -92,11 +94,15 @@ export default function StoryScreen({
   crewCode?: string | null;
   /** Wrapped-ul demo (date fictive): capsula „Demo · date fictive” în chrome (intră în extras.demo) */
   demo?: boolean;
+  /** Ref-ul pentru track() (ex. SIMULATED_REF pe biletele simulate); lipsă = după extras (demo / sursă) sau dispozitivul. */
+  trackRef?: string;
   /** Jury (13 dec): cheia cardului de pe care pornește story-ul animat (ex. "mosh", venit din Mosh Mode); înapoi merge */
   startKey?: string | null;
 }) {
   const slides = useMemo(() => slideData.map((s) => ({ key: s.key, node: <SlideView slide={s} /> })), [slideData]);
   const ex = useMemo(() => (extras ? { ...extras, demo: !!(demo || extras.demo) } : null), [extras, demo]);
+  // #33: în demo și în fluxurile simulate, distribuirile și presale-ul pleacă cu ref-ul „demo”, pe care /dashboard îl scade
+  const trackRef = trackRefProp ?? storyTrackRef(ex);
 
   // PNG-urile se pregătesc înainte să apară butonul (share-ul trebuie să plece sincron din click).
   const [files, setFiles] = useState<File[]>([]);
@@ -163,7 +169,7 @@ export default function StoryScreen({
     ctl.pause(); // povestea stă cât e deschisă foaia de share
     shareFiles(f, `Wrapped-ul meu de la ${festivalName}`)
       .then((r) => {
-        if (r === "shared") track("story_shared");
+        if (r === "shared") track("story_shared", trackRef);
         if (r === "unsupported") return save(f);
       })
       .finally(ctl.resume);
@@ -218,14 +224,14 @@ export default function StoryScreen({
             <Link href={`/crew/${encodeURIComponent(crewCode)}`} data-primary className={PRIMARY}>
               <Label>Vezi cu cine ai stat cel mai mult</Label>
             </Link>
-            <a href={presaleUrl} target="_blank" rel="noreferrer" aria-label={`Presale ${nextEdition}`} onClick={() => track("presale_click")} className={ICON}>
+            <a href={presaleUrl} target="_blank" rel="noreferrer" aria-label={`Presale ${nextEdition}`} onClick={() => track("presale_click", trackRef)} className={ICON}>
               <Icon d={TICKET} />
             </a>
           </>
         );
       return (
         <>
-          <a href={presaleUrl} target="_blank" rel="noreferrer" data-primary onClick={() => track("presale_click")} className={PRIMARY}>
+          <a href={presaleUrl} target="_blank" rel="noreferrer" data-primary onClick={() => track("presale_click", trackRef)} className={PRIMARY}>
             <Label>Presale {nextEdition}</Label>
             <Icon d={OUT} size={18} />
           </a>

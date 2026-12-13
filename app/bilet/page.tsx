@@ -10,6 +10,7 @@ import TicketIntro from "@/components/ticket/TicketIntro";
 import ProcessingScreen from "@/components/wrapped/ProcessingScreen";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
+import { SIMULATED_REF } from "@/lib/simulated";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
 import { firstOpenOfTicket, ticketHref } from "@/lib/ticketSession";
 import { buildTicketStory, type TicketStory } from "@/lib/ticketStory";
@@ -67,7 +68,7 @@ export default function TicketPage() {
     try {
       history.replaceState(null, "", ticketHref(location.href, t.ticket.code));
     } catch {}
-    if (firstOpenOfTicket(t.ticket.code, session())) track("wrapped_generated", "ticket");
+    if (firstOpenOfTicket(t.ticket.code, session())) track("wrapped_generated", SIMULATED_REF); // biletele sunt simulate: /dashboard le scade (n_demo)
   }
 
   useEffect(() => {
@@ -94,6 +95,7 @@ export default function TicketPage() {
         nextEdition={FESTIVAL_BRAND.nextEdition}
         presaleUrl={FESTIVAL_BRAND.presaleUrl}
         extras={story.extras}
+        trackRef={SIMULATED_REF}
         onClose={() => setPhase("intro")}
       />
     );
