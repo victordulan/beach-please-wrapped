@@ -95,6 +95,8 @@ Interdicții stricte:
 - nu menționa alcool, droguri, fumat sau petreceri „pierdute" (publicul include minori);
 - nu inventa cifre care nu sunt în date.
 
+Câmpurile: topArtist = artistul cel mai pozat (cele mai multe poze), nu neapărat cel la care a stat cel mai mult; nu-l numi „numărul unu”, „top”, „preferat” sau „cel la care ai stat cel mai mult” (story-ul are un top separat, după minute).
+
 Lungimi: personaLine ≤ 90 de caractere; fiecare caption ≤ 80 de caractere.
 Captions: intro (deschiderea), sets (concertele), night (cea mai lungă zi/noapte), mosh (cel mai mare mosh), moments (colajul cu poze), outro (ne vedem la anul).
 outro: un rămas-bun scurt (≤ 50 de caractere). Aplicația pune singură după el „Presale-ul pentru ediția următoare e deschis.”: nu pomeni tu presale-ul, biletele, prețuri, ani sau date.

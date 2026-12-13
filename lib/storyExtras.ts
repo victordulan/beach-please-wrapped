@@ -3,6 +3,7 @@
 // Nume de festival sau artiști nu se scriu aici: vin din WrappedStats și din data/ (Art. 9.1).
 import titleBlocklist from "@/data/title-blocklist.json";
 import { PERSONAS } from "@/lib/ai/personas";
+import { rankArtistsByTime } from "@/lib/artistRank";
 import { plural } from "@/lib/crew";
 import { DEMO } from "@/lib/demo";
 import { FESTIVAL, FESTIVAL_BRAND, festivalDay, inWindow, localHHMM, OFFSET_MS } from "@/lib/festival";
@@ -52,7 +53,8 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
   const m = s.topMosh;
   const mAt = m ? new Date(m.at) : null;
   const mTime = mAt && valid(mAt) ? ` · ${hm(mAt)}` : ""; // o dată stricată nu mai aruncă din Intl
-  const artists = byArtist(s.sets);
+  // clasamentul comun (lib/artistRank): același pe cardul Top 5, rezumat, aria și PNG
+  const artists = rankArtistsByTime(s.sets);
   // ceasul: citit o singură dată și abia când chiar e nevoie (vârf live în afara festivalului), vezi mai sus
   let clockAt: Date | null = null;
   const today = () => clockAt ?? (clockAt = now ?? new Date());
@@ -61,8 +63,8 @@ export function buildStoryExtras(s: WrappedStats, persona: PersonaId, festival: 
     photos: s.inWindowCount > 0 ? s.inWindowCount : undefined,
     atConcerts: atConcertsOf(s.sets),
     minutes: minutesOf(s),
-    minutesByArtist: artists.length ? Object.fromEntries(artists.map((a) => [a.name, a.minutes])) : undefined,
-    top5: artists.length >= 3 ? artists.slice(0, 5).map((a) => ({ name: a.name, minutes: a.minutes, label: durShort(a.minutes) })) : undefined,
+    minutesByArtist: artists.length ? Object.fromEntries(artists.map((a) => [a.artist, a.minutes])) : undefined,
+    top5: artists.length >= 3 ? artists.slice(0, 5).map((a) => ({ name: a.artist, minutes: a.minutes, label: durShort(a.minutes) })) : undefined,
     mine: mineOf(s.sets),
     ontime: ontimeOf(s.sets),
     firstLast: firstLastOf(s.sets),
@@ -143,22 +145,6 @@ function minutesOf(s: WrappedStats): StoryExtras["minutes"] {
   // seara cu cele mai multe seturi; la egalitate, mai multe minute (apoi ziua mai devreme). Sub 2 zile n-are rost.
   const top = perDay.length >= 2 ? [...perDay].sort((a, b) => b.sets - a.sets || b.minutes - a.minutes || a.day - b.day)[0] : undefined;
   return { total, h: Math.floor(total / 60), m: total % 60, perDay, ...(top ? { fullest: { weekday: top.weekday, sets: top.sets } } : {}) };
-}
-
-type ArtistTotal = { name: string; minutes: number; photos: number };
-
-/** Minute pe artist (artiștii cu mai multe sloturi adunați), desc; egalitate → mai multe poze, apoi numele (colațiune ro). */
-function byArtist(sets: SetMatch[]): ArtistTotal[] {
-  const by = new Map<string, ArtistTotal>();
-  for (const x of sets) {
-    const a = by.get(x.artist) ?? { name: x.artist, minutes: 0, photos: 0 };
-    a.minutes += x.minutes;
-    a.photos += x.mediaIds.length;
-    by.set(x.artist, a);
-  }
-  return [...by.values()]
-    .map((a) => ({ ...a, minutes: Math.round(a.minutes) }))
-    .sort((a, b) => b.minutes - a.minutes || b.photos - a.photos || a.name.localeCompare(b.name, "ro"));
 }
 
 /** Prima poză la cel mult 10 minute de ora din program (înainte sau după). */

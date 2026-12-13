@@ -278,19 +278,21 @@ describe("fix-uri fx1 (review wrapped)", () => {
     minutes,
   });
 
-  it("W1: un set adăugat din lineup (fără poze, slot întreg) nu iese #1 în rezumat și nici răspuns la quiz", () => {
+  it("W1: un set adăugat din lineup (fără poze, slot întreg) nu iese răspuns la quiz; rezumatul = clasamentul comun", () => {
     const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 55, 20, 1), set("Puya", 70, 0, 2), set("Tyla", 40, 6, 3)] };
     const slides = buildSlides(st, "front_row_warrior", null, opts);
     const sum = slides.find((s) => s.key === "outro")?.summary;
-    expect(sum?.topSets[0]).toBe("Yeat");
+    // 13 dec: rezumatul urmează cardul Top 5 (minute, fișiere, nume), nu „cel mai pozat”
+    expect(sum?.topSets).toEqual(["Puya", "Yeat", "Tyla"]);
     const q = slides.find((s) => s.key === "sets")?.quiz;
     expect(q && q.options[q.answer]).toBe("Yeat");
   });
 
-  it("W1: rezumatul pune pe primul loc artistul cu cele mai multe poze (ca topArtist), apoi minutele", () => {
+  it("rezumatul ordonează după minute (ca Top 5); „cel mai pozat” rămâne pe slide-ul seturilor", () => {
     const st = { ...empty, inWindowCount: 30, topArtist: "Yeat", sets: [set("Yeat", 50, 20, 1), set("Future", 67, 5, 2)] };
-    const sum = buildSlides(st, "front_row_warrior", null, opts).find((s) => s.key === "outro")?.summary;
-    expect(sum?.topSets).toEqual(["Yeat", "Future"]);
+    const slides = buildSlides(st, "front_row_warrior", null, opts);
+    expect(slides.find((s) => s.key === "outro")?.summary?.topSets).toEqual(["Future", "Yeat"]);
+    expect(slides.find((s) => s.key === "sets")?.sub).toContain("Pe Yeat l-ai pozat cel mai mult.");
   });
 
   it("W8: un vârf cu scor 0 → slide-ul cu invitația în Mosh Mode, nu „0”", () => {
