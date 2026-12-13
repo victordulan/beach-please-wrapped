@@ -11,6 +11,12 @@ const localMinutes = (d: Date) => {
   return l.getUTCHours() * 60 + l.getUTCMinutes();
 };
 
+/** Ora de aur (20:00–21:15, ora locală), aceeași fereastră ca goldenHourCount. */
+export const inGoldenHour = (d: Date) => {
+  const lm = localMinutes(d);
+  return lm >= GOLDEN_FROM && lm <= GOLDEN_TO;
+};
+
 export function buildWrappedStats(media: CapturedMedia[], matches: SetMatch[], peaks: MoshPeak[]): WrappedStats {
   const photoCount = media.filter((m) => m.kind === "photo").length;
   const videoCount = media.filter((m) => m.kind === "video").length;
@@ -41,8 +47,7 @@ export function buildWrappedStats(media: CapturedMedia[], matches: SetMatch[], p
 
   const goldenHourCount = dated.filter((x) => {
     if (x.m.kind !== "photo") return false;
-    const lm = localMinutes(x.at);
-    return lm >= GOLDEN_FROM && lm <= GOLDEN_TO;
+    return inGoldenHour(x.at);
   }).length;
 
   let longestDay: WrappedStats["longestDay"] = null;

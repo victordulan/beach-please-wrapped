@@ -6,6 +6,7 @@ import type { PersonaId, SlideData, WrappedStats, WrappedSummary } from "@/lib/t
 import { FESTIVAL_BRAND, localHHMM } from "@/lib/festival";
 import type { MoshSessionStats } from "@/lib/mosh/session";
 import { plural } from "@/lib/crew";
+import { type ArtistTime, rankArtistsByTime } from "@/lib/artistRank";
 
 export type SlideAIText = { personaLine: string | null; captions: WrappedAI["captions"] | null } | null;
 
@@ -36,28 +37,15 @@ const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min 
  */
 function setsQuiz(sets: WrappedStats["sets"]): Pick<SlideData, "quiz"> {
   // W1: un set adăugat din lineup (fără poze) primește tot slotul; minutele lui sunt o presupunere, așa că
-  // vine după seturile pozate, altfel ieșea răspunsul quiz-ului în locul artistului din restul story-ului
-  const key = (a: ArtistTotal) => [a.photos > 0 ? 1 : 0, a.minutes];
-  const top = rankArtists(sets, key).slice(0, 3);
+  // vine după seturile pozate, altfel ieșea răspunsul quiz-ului în locul artistului din restul story-ului.
+  // Altfel ordinea e clasamentul comun (lib/artistRank): minute, fișiere, nume (ro); sort-ul e stabil.
+  const key = (a: ArtistTime) => [a.files > 0 ? 1 : 0, a.minutes];
+  const top = rankArtistsByTime(sets)
+    .sort((a, b) => key(b)[0] - key(a)[0])
+    .slice(0, 3);
   if (top.length < 2 || key(top[0]).join() === key(top[1]).join()) return {};
   const options = top.map((a) => a.artist).sort((a, b) => a.localeCompare(b, "ro"));
   return { quiz: { question: "La ce concert ai stat cel mai mult?", options, answer: options.indexOf(top[0].artist) } };
-}
-
-type ArtistTotal = { artist: string; minutes: number; photos: number };
-
-/** Același artist în mai multe zile se adună; ordinea după cheie (descrescător, lexicografic). */
-function rankArtists(sets: WrappedStats["sets"], key: (a: ArtistTotal) => number[]): ArtistTotal[] {
-  const by = new Map<string, ArtistTotal>();
-  for (const m of sets) {
-    const a = by.get(m.artist) ?? { artist: m.artist, minutes: 0, photos: 0 };
-    a.minutes += m.minutes;
-    a.photos += m.mediaIds.length;
-    by.set(m.artist, a);
-  }
-  const cmp = (x: number[], y: number[]) => x.reduce((r, v, k) => r || y[k] - v, 0);
-  // egalitate → mai multe poze, apoi numele (ro), ca storyExtras.byArtist: quiz-ul și top 5 din story aleg același artist
-  return [...by.values()].sort((a, b) => cmp(key(a), key(b)) || b.photos - a.photos || a.artist.localeCompare(b.artist, "ro"));
 }
 
 /** Statisticile sesiunii vârfului (doar ce s-a măsurat), dacă vârful vine din /mosh cu sesiune salvată. */
@@ -85,8 +73,9 @@ function summaryOf(s: WrappedStats, persona: PersonaId, festival: string): Wrapp
   return {
     festival,
     persona: `${p.emoji} ${p.name}`,
-    // W1: ca topArtist din stats (poze, apoi minute): rezumatul și textul AI au același „numărul unu”
-    topSets: rankArtists(s.sets, (a) => [a.photos, a.minutes])
+    // clasamentul comun (lib/artistRank: minute, fișiere, nume ro), ca pe cardul Top 5, în aria și în PNG.
+    // „Cel mai pozat” (topArtist, textul de pe slide-ul seturilor și AI-ul) rămâne o noțiune separată.
+    topSets: rankArtistsByTime(s.sets)
       .slice(0, 5)
       .map((a) => a.artist),
     stats,

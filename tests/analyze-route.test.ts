@@ -332,3 +332,14 @@ describe("POST /api/analyze", () => {
     });
   });
 });
+
+// 13 dec: topul din story (card, rezumat, PNG) e după minute; `topArtist` e „cel mai pozat”. Prompt-ul trebuie să spună
+// asta, altfel textul AI („numărul tău unu”) contrazice lista de pe ecran.
+describe("prompt-ul: topArtist = cel mai pozat", () => {
+  it("descrie topArtist ca artistul cel mai pozat și interzice „numărul unu”/„preferat”", async () => {
+    await post(text("dev-top"));
+    const system = create.mock.calls.at(-1)![0].system as string;
+    expect(system).toMatch(/topArtist[^\n]*cel mai (mult )?pozat/);
+    expect(system).toMatch(/topArtist[^\n]*nu[^\n]*numărul unu/i);
+  });
+});
