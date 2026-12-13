@@ -13,6 +13,7 @@ import { deviceId, track } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 import { type MoshBest, moshCardSlide } from "@/lib/moshCard";
 import { isRealMotion } from "@/lib/mosh/motion";
+import { mayBroadcast, motionSample, PIT_CLOSED, type PitGate, pitGate } from "@/lib/mosh/joinGate";
 import {
   endSession,
   formatElapsed,
@@ -87,7 +88,8 @@ export default function MoshPage() {
   // D4: vârful salvat fără melodie așteaptă primul now_playing de după ieșire (SONG_GRACE_MS), fără să blocheze nimic
   const pendingSong = useRef<{ at: Date; leftAt: number; card: Best | null } | null>(null);
   const bestRef = useRef<{ score: number; peakG: number; at: Date; song: NowPlaying | null } | null>(null);
-  const gotEvent = useRef(false);
+  // primul eșantion valid al sesiunii: abia atunci mosh_join și scoruri spre /stage (lib/mosh/joinGate.ts)
+  const gate = useRef<PitGate>(PIT_CLOSED);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const timers = useRef<number[]>([]);
   const noSensorTimer = useRef<number | null>(null);
@@ -183,7 +185,10 @@ export default function MoshPage() {
   const onMotion = useRef((e: DeviceMotionEvent) => {
     // Chrome pe desktop trimite un eveniment cu valori null: nu e senzor, deci nu oprește timer-ul „no-sensor”.
     if (!isRealMotion(e)) return;
-    gotEvent.current = true;
+    const g = motionSample(gate.current, e);
+    gate.current = g.gate;
+    // mosh_join abia acum: fără senzor, cu refuz sau cu date nule nu apare nimeni pe /stage
+    if (g.join && pubCtx.current) track("mosh_join", pubCtx.current.deviceId);
     const t = performance.now();
     const prevT = lastMotionT.current;
     lastMotionT.current = t;
@@ -236,11 +241,10 @@ export default function MoshPage() {
 
   function startLoops() {
     const id = deviceId();
-    track("mosh_join", id);
     lastSent.current = null;
     maxSent.current = null;
     peakSinceSend.current = null;
-    gotEvent.current = false; // review-phones M6 / e2e M8: verificarea „no-sensor” la fiecare intrare în pit
+    gate.current = pitGate(); // review-phones M6 / e2e M8: verificarea „no-sensor” la fiecare intrare în pit
     lastMotionT.current = null;
     session.current = startSession(Date.now());
     lastSampleAt.current = null;
@@ -284,6 +288,7 @@ export default function MoshPage() {
       window.setInterval(() => {
         // review-phones M5: pagina ascunsă (Android ține timer-ele) nu mai trimite scoruri și semne de viață
         if (document.visibilityState === "hidden") return;
+        if (!mayBroadcast(gate.current)) return; // încă niciun eșantion valid: nu apărem pe /stage cu 0
         const sc = scoreToSend(Math.round(shown.current), peakSinceSend.current, maxSent.current);
         const now = Date.now();
         if (!shouldSend(sc, lastSent.current, now - lastSentAt.current, maxSent.current)) return;
@@ -303,7 +308,7 @@ export default function MoshPage() {
       }, SEND_MS),
     );
     noSensorTimer.current = window.setTimeout(() => {
-      if (!gotEvent.current) {
+      if (!gate.current.sampled) {
         stopAll();
         setError("no-sensor");
         setPhase("intro");
@@ -356,6 +361,7 @@ export default function MoshPage() {
 
   function stopAll() {
     window.removeEventListener("devicemotion", onMotion);
+    gate.current = PIT_CLOSED; // eșantioanele întârziate de după ieșire nu mai fac join
     timers.current.forEach((t) => clearInterval(t));
     timers.current = [];
     if (noSensorTimer.current !== null) window.clearTimeout(noSensorTimer.current); // review: nu rămâne agățat la ieșire
@@ -413,7 +419,7 @@ export default function MoshPage() {
     const b = bestRef.current;
     // e2e M2: vârful sesiunii pleacă o dată pe /stage dacă ieșim înainte de tick-ul următor
     const ctx = pubCtx.current;
-    if (b && ctx && b.score > (maxSent.current ?? 0) && document.visibilityState !== "hidden") {
+    if (b && ctx && mayBroadcast(gate.current) && b.score > (maxSent.current ?? 0) && document.visibilityState !== "hidden") {
       maxSent.current = b.score;
       void publishScore({ ...ctx, score: b.score, peakG: b.peakG, at: Date.now() });
     }
