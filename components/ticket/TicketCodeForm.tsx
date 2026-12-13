@@ -12,10 +12,16 @@ export default function TicketCodeForm({
   festivalName,
   error,
   onSubmit,
+  onImport,
+  onSimulation,
 }: {
   festivalName: string;
   error: string;
   onSubmit: (code: string) => void;
+  /** B: textul fișierului JSON ales (sesiunea exportată de aplicația iOS AFTR). Se citește local, nu pleacă nicăieri. */
+  onImport?: (text: string, size: number) => void;
+  /** B: exemplul local „Simulare GPS” (traseu fictiv), fără fișier și fără localizare. */
+  onSimulation?: () => void;
 }) {
   const [code, setCode] = useState("");
   return (
@@ -77,6 +83,46 @@ export default function TicketCodeForm({
         <p className="pt-1 text-[13px] leading-snug text-white/48">
           Cartonașele sunt bilete simulate pentru demo: datele nu sunt ale nimănui.
         </p>
+        {(onImport || onSimulation) && (
+          <div className="space-y-3 border-t border-white/[0.09] pt-4">
+            <p className="label">Ai folosit „Mod festival” pe iPhone?</p>
+            {onImport && (
+              <label className="press btn btn-quiet cursor-pointer">
+                Importă sesiunea AFTR
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return; // import anulat
+                    haptic();
+                    f.text().then(
+                      (t) => onImport(t, f.size),
+                      () => onImport("", f.size),
+                    );
+                  }}
+                />
+              </label>
+            )}
+            {onSimulation && (
+              <button
+                type="button"
+                className="press btn btn-quiet"
+                onClick={() => {
+                  haptic();
+                  onSimulation();
+                }}
+              >
+                Simulare GPS (exemplu)
+              </button>
+            )}
+            <p className="text-[13px] leading-snug text-white/48">
+              Fișierul se citește doar pe telefonul ăsta: nu se trimite nicăieri și nu e o dovadă de prezență.
+            </p>
+          </div>
+        )}
       </form>
     </Screen>
   );

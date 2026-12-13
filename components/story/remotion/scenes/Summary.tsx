@@ -86,7 +86,8 @@ const METER = { gap: 16, h: 8 } as const;
 const META_H = 50; // T-META 40 × 1,25
 const TAG_H = 56;
 const PAD_BOTTOM = 66;
-const STAT_ORDER = ["Seturi", "La concerte", "Ultima poză", "Mosh"] as const;
+// fluxurile fără poze: „Ai plecat la” (bilet) / „Ultima ieșire” (GPS) iau locul „Ultimei poze” (doar una e prezentă)
+const STAT_ORDER = ["Seturi", "La concerte", "Ultima poză", "Ai plecat la", "Ultima ieșire", "Mosh"] as const;
 const NUM_BASE = 0.734; // linia de bază D-NUM de la vârful rândului (line-height .8), în em
 
 /**
