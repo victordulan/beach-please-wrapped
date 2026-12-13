@@ -11,12 +11,15 @@ import { SIMULATED_LABEL } from "@/lib/ticketWrapped";
 export default function TicketCodeForm({
   festivalName,
   error,
+  importError = "",
   onSubmit,
   onImport,
   onSimulation,
 }: {
   festivalName: string;
   error: string;
+  /** B: eroarea importului (fișier invalid), afișată lângă import, nu pe câmpul de cod */
+  importError?: string;
   onSubmit: (code: string) => void;
   /** B: textul fișierului JSON ales (sesiunea exportată de aplicația iOS AFTR). Se citește local, nu pleacă nicăieri. */
   onImport?: (text: string, size: number) => void;
@@ -87,7 +90,7 @@ export default function TicketCodeForm({
           <div className="space-y-3 border-t border-white/[0.09] pt-4">
             <p className="label">Ai folosit „Mod festival” pe iPhone?</p>
             {onImport && (
-              <label className="press btn btn-quiet cursor-pointer">
+              <label className="press btn btn-quiet cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white">
                 Importă sesiunea AFTR
                 <input
                   type="file"
@@ -98,6 +101,7 @@ export default function TicketCodeForm({
                     e.target.value = "";
                     if (!f) return; // import anulat
                     haptic();
+                    if (f.size > 1024 * 1024) return onImport("", f.size); // prea mare: nici nu-l citim
                     f.text().then(
                       (t) => onImport(t, f.size),
                       () => onImport("", f.size),
@@ -117,6 +121,12 @@ export default function TicketCodeForm({
               >
                 Simulare GPS (exemplu)
               </button>
+            )}
+            {importError && (
+              <p role="alert" className="flex items-start gap-2 text-[15px] leading-snug text-white">
+                <ErrorDot />
+                <span>{importError}</span>
+              </p>
             )}
             <p className="text-[13px] leading-snug text-white/48">
               Fișierul se citește doar pe telefonul ăsta: nu se trimite nicăieri și nu e o dovadă de prezență.

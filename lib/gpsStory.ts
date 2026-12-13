@@ -7,11 +7,14 @@ import { personaFromStats } from "@/lib/ai/personas";
 import { FESTIVAL_BRAND } from "@/lib/festival";
 import { moshKindLabel, type WrappedPeak } from "@/lib/moshRef";
 import { buildSlides } from "@/lib/slides";
+import { stageProfile, timeAtBucharest } from "@/lib/stageStory";
+import type { StageTimeSummary } from "@/lib/stageTime";
+import { stageCard } from "@/lib/stageView";
 import { buildWrappedStats } from "@/lib/stats";
 import { buildStoryExtras } from "@/lib/storyExtras";
 import { SLOTS } from "@/lib/timetable";
-import { type GateScan, scanMedia, scansToMatches } from "@/lib/ticketWrapped";
-import type { PersonaId, SetSlot, SlideData, WrappedStats } from "@/lib/types";
+import { type GateScan, scanMedia, scansToMatches, SIMULATED_LABEL, type TicketWrapped } from "@/lib/ticketWrapped";
+import type { PersonaId, SetMatch, SetSlot, SlideData, WrappedStats } from "@/lib/types";
 import { withDayRange } from "@/lib/wrapped/flow";
 
 export type IntervalSource = "gps" | "replay" | "ticket";
@@ -22,10 +25,13 @@ export const SOURCE_LABEL: Record<IntervalSource, string> = {
   ticket: "Scanări simulate",
 };
 
-/** Statisticile din intervale (fără poze): seturile eligibile cu minutele lor reale de suprapunere. */
-export function intervalStats(scans: GateScan[], slots: SetSlot[] = SLOTS): WrappedStats {
+/**
+ * Statisticile din intervale (fără poze): seturile eligibile cu minutele lor reale de suprapunere. `sets` = seturile
+ * calculate de stageTime (pe porțiunile atribuite, rotunjite la final): aceleași minute ca nota de pe „Scena ta”.
+ */
+export function intervalStats(scans: GateScan[], sets?: SetMatch[], slots: SetSlot[] = SLOTS): WrappedStats {
   const media = scanMedia(scans);
-  const matches = scansToMatches(scans, slots);
+  const matches = sets ?? scansToMatches(scans, slots);
   const base = buildWrappedStats(media, matches, []);
   return withDayRange({ ...base, photoCount: 0, videoCount: 0, undatedCount: 0, inWindowCount: 0, goldenHourCount: 0 }, media);
 }
@@ -36,6 +42,9 @@ const NO_FACES = { selfieShare: 0, groupShare: 0, facesAvailable: false };
  * Cardul mosh din fluxurile fără poze: scorul ales de pickWrappedPeak (sesiunea tocmai încheiată sau recordul),
  * etichetat ca atare. Fără scor: cardul mosh lipsește (nu inventăm).
  */
+/** Titlul cardului mosh după ce scor arată: sesiunea de acum nu e „cel mai mare mosh”. */
+export const MOSH_SESSION_TITLE = "Mosh-ul tău de acum";
+
 export function withPeakLabel(x: StoryExtras, pick: WrappedPeak): StoryExtras {
   if (!x.mosh || x.mosh.variant === "empty" || !pick.kind) return x;
   const label = moshKindLabel(pick.kind);
@@ -50,15 +59,28 @@ export function withPeakLabel(x: StoryExtras, pick: WrappedPeak): StoryExtras {
 export function noPhotoStory(
   raw: SlideData[],
   base: StoryExtras,
-  o: { source: IntervalSource; festivalLabel: string; stage?: StoryExtras["stage"]; lastLabel: string },
+  o: {
+    source: IntervalSource;
+    festivalLabel: string;
+    stage?: StoryExtras["stage"];
+    lastLabel: string;
+    /** ora ultimei ieșiri (stageTime.lastExit), în locul ultimului punct rămas în ziua de festival */
+    lastValue?: string;
+    /** scorul Mosh arătat e al sesiunii, nu recordul: titlul cardului se schimbă */
+    moshSession?: boolean;
+  },
 ): { slides: SlideData[]; extras: StoryExtras } {
   const slides = raw.map((s): SlideData => {
     const { quiz: _quiz, ...rest } = s;
     if (s.key === "night" && !s.aiNote) return { ...rest, sub: "Cea mai lungă zi, din intrări și ieșiri." };
+    if (s.key === "mosh" && o.moshSession) return { ...rest, title: MOSH_SESSION_TITLE };
     if (s.summary) {
       return {
         ...rest,
-        summary: { ...s.summary, stats: s.summary.stats.map((x) => (x.label === "Ultima poză" ? { ...x, label: o.lastLabel } : x)) },
+        summary: {
+          ...s.summary,
+          stats: s.summary.stats.map((x) => (x.label === "Ultima poză" ? { ...x, label: o.lastLabel, value: o.lastValue || x.value } : x)),
+        },
       };
     }
     return rest;
@@ -72,26 +94,65 @@ export function noPhotoStory(
 
 export type IntervalStory = { stats: WrappedStats; persona: PersonaId; slides: SlideData[]; extras: StoryExtras; festivalLabel: string };
 
+/** Replica de pe cardul persona în fluxurile fără poze: profilul local din vizite (lib/stageStory.ts), fără AI. */
+export function profileLine(s: StageTimeSummary): string {
+  const p = stageProfile(s);
+  return `Pe scene: ${p.label}. ${p.line}`;
+}
+
 /**
- * Povestea GPS / simulare GPS. `scans` = intervalele validate ale sursei (doar scenele festivalului), `stage` = cardul
- * calculat de stageView, `line` = replica locală (fără AI), `pick` = scorul Mosh ales pe telefon.
+ * Povestea GPS / simulare GPS din rezumatul stageTime: aceleași seturi și minute ca nota de pe „Scena ta”, profilul
+ * local din vizite, scorul Mosh ales pe telefon (`pick`) etichetat ca sesiune sau record.
  */
-export function buildIntervalStory(
-  scans: GateScan[],
-  o: { source: "gps" | "replay"; stage?: StoryExtras["stage"]; line: string | null; pick: WrappedPeak },
-): IntervalStory {
-  const s0 = intervalStats(scans);
+export function buildIntervalStory(s: StageTimeSummary, o: { source: "gps" | "replay"; pick: WrappedPeak }): IntervalStory {
+  const scans = s.visits.map((v) => ({ stageId: v.stageId, in: v.in, out: v.out }));
+  const s0 = intervalStats(scans, s.sets);
   const stats: WrappedStats = { ...s0, topMosh: o.pick.peak && o.pick.peak.score >= 1 ? o.pick.peak : null };
-  // profilul din vizite, nu din scorul Mosh: un scor mare nu dă tuturor jurați același tip
+  // tipul din cele 8 (cardul persona), din vizite, nu din scorul Mosh: un scor mare nu dă tuturor jurați același tip
   const persona = personaFromStats({ ...stats, topMosh: null }, NO_FACES);
   const festivalLabel = `${FESTIVAL_BRAND.name} · ${SOURCE_LABEL[o.source]}`;
   const raw = buildSlides(stats, persona, null, {
     festivalName: FESTIVAL_BRAND.name,
     nextEdition: FESTIVAL_BRAND.nextEdition,
   });
-  // replica locală pe persona (nu e text AI: fără eticheta AI)
-  const withLine = o.line ? raw.map((s) => (s.key === "persona" ? { ...s, sub: o.line!, badge: undefined } : s)) : raw;
+  // replica locală pe persona: profilul pe scene (nu e text AI: fără eticheta AI)
+  const line = profileLine(s);
+  const withLine = raw.map((x) => (x.key === "persona" ? { ...x, sub: line, badge: undefined } : x));
   const base = withPeakLabel(buildStoryExtras(stats, persona, FESTIVAL_BRAND.name), o.pick);
-  const { slides, extras } = noPhotoStory(withLine, base, { source: o.source, festivalLabel, stage: o.stage, lastLabel: "Ultima ieșire" });
+  const { slides, extras } = noPhotoStory(withLine, base, {
+    source: o.source,
+    festivalLabel,
+    stage: stageCard(s),
+    lastLabel: "Ultima ieșire",
+    lastValue: timeAtBucharest(s.lastExit.at),
+    moshSession: o.pick.kind === "session",
+  });
   return { stats, persona, slides, extras, festivalLabel };
+}
+
+/**
+ * Biletul în B: aceeași poveste ca în modul bilet (persona și textele pre-generate, brățara), dar minutele pe seturi
+ * vin din suprapunerea calculată de stageTime (nu din reducerea de demo dwellMinutes), ca să fie aceleași pe toate
+ * cardurile și în nota de pe „Scena ta”.
+ */
+export function buildTicketIntervalStory(ticket: TicketWrapped, s: StageTimeSummary | null, pick: WrappedPeak): IntervalStory {
+  const s0 = s ? intervalStats(ticket.scans, s.sets) : ticket.stats;
+  const stats: WrappedStats = { ...s0, topMosh: pick.peak && pick.peak.score >= 1 ? pick.peak : null };
+  const festivalLabel = `${FESTIVAL_BRAND.name} · ${SIMULATED_LABEL}`;
+  const raw = buildSlides(
+    stats,
+    ticket.persona,
+    { personaLine: ticket.ai.personaLine, captions: ticket.ai.captions },
+    { festivalName: FESTIVAL_BRAND.name, nextEdition: FESTIVAL_BRAND.nextEdition, badges: ticket.badges, wristband: ticket.wristband },
+  ).map((x): SlideData => (x.key === "wristband" ? { ...x, badge: SIMULATED_LABEL } : x));
+  const base = withPeakLabel(buildStoryExtras(stats, ticket.persona, FESTIVAL_BRAND.name), pick);
+  const { slides, extras } = noPhotoStory(raw, base, {
+    source: "ticket",
+    festivalLabel,
+    stage: s ? stageCard(s) : undefined,
+    lastLabel: "Ai plecat la",
+    lastValue: s ? timeAtBucharest(s.lastExit.at) : undefined,
+    moshSession: pick.kind === "session",
+  });
+  return { stats, persona: ticket.persona, slides, extras, festivalLabel };
 }

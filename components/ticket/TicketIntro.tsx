@@ -45,7 +45,7 @@ export default function TicketIntro({
         </div>
         <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
           {plural(rows.length, "scanare", "scanări")} la intrarea în scene, în {plural(days, "zi", "zile")}. Le-am pus
-          lângă program: {plural(sets, "set", "seturi")}, exact.{" "}
+          lângă program: {plural(sets, "set", "seturi")}.{" "}
           <b className="font-semibold text-white">Fără poze, fără aplicație.</b>
         </p>
         {stage && <StageTimeTable view={stage} />}

@@ -668,11 +668,16 @@ export default function MoshPage() {
     const note = hasRecord && shareNote?.of === best ? shareNote.text : null;
     // #28: „Distribuie scorul” și „Încă o dată” stau în bara de jos, vizibile fără scroll (la 390×664 erau la 683 px).
     // Padding-ul de jos = înălțimea barei (2 butoane, plus nota de share când apare) + aer.
+    // + 3 rem când apare și „Vezi scorul în Wrapped” (B3) în bară
     const pad = !hasRecord
       ? "pb-[calc(7rem+env(safe-area-inset-bottom))]"
       : note
-        ? "pb-[calc(14.5rem+env(safe-area-inset-bottom))]"
-        : "pb-[calc(10.5rem+env(safe-area-inset-bottom))]";
+        ? wrappedRef
+          ? "pb-[calc(17.5rem+env(safe-area-inset-bottom))]"
+          : "pb-[calc(14.5rem+env(safe-area-inset-bottom))]"
+        : wrappedRef
+          ? "pb-[calc(13.5rem+env(safe-area-inset-bottom))]"
+          : "pb-[calc(10.5rem+env(safe-area-inset-bottom))]";
     return (
       <Screen className={`flex flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] ${pad}`}>
         {header}
@@ -734,16 +739,7 @@ export default function MoshPage() {
           >
             {crews.length ? "Schimbă numele sau crew-ul" : "Schimbă numele"}
           </button>
-          {wrappedRef ? (
-            <a
-              href={`/bilet?sesiune=${wrappedRef}`}
-              className="press flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-white underline decoration-white/40 underline-offset-4"
-            >
-              Vezi scorul în Wrapped
-            </a>
-          ) : (
-            hasRecord && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>
-          )}
+          {hasRecord && !wrappedRef && <p className="text-center text-[13px] text-white/48">Recordul intră automat în Wrapped-ul tău.</p>}
         </div>
 
         <BottomBar>
@@ -773,6 +769,15 @@ export default function MoshPage() {
                 >
                   Încă o dată
                 </SecondaryButton>
+                {/* B3: scorul sesiunii în Wrapped, prin referința locală (fără scor în URL); vizibil fără scroll */}
+                {wrappedRef && (
+                  <a
+                    href={`/bilet?sesiune=${wrappedRef}`}
+                    className="press flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-white underline decoration-white/40 underline-offset-4 [@media(orientation:landscape)_and_(max-height:500px)]:col-span-2"
+                  >
+                    Vezi scorul în Wrapped
+                  </a>
+                )}
               </>
             ) : (
               <PrimaryButton onClick={enterPit} className="[@media(orientation:landscape)_and_(max-height:500px)]:col-span-2">

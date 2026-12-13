@@ -30,7 +30,8 @@ function randomRef(): string {
   } catch {
     for (let k = 0; k < 8; k++) bytes[k] = Math.floor(Math.random() * 256);
   }
-  return Array.from(bytes, (b) => abc[b % abc.length]).join("");
+  // primul caracter e mereu literă: o cheie doar din cifre ar fi sortată de JS înaintea celorlalte și tăiată la MAX_REFS
+  return Array.from(bytes, (b, k) => (k === 0 ? abc[b % 26] : abc[b % abc.length])).join("");
 }
 
 /** Referința pentru vârful salvat la `at` (ora vârfului e cheia lui în bpw.moshPeaks). Fără stocare: o referință moartă. */

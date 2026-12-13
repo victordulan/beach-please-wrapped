@@ -61,3 +61,9 @@ describe("moshRef: scorul sesiunii tocmai încheiate, fără scor în URL", () =
     expect(pickWrappedPeak(ref, [old, now], null).kind).toBe("record");
   });
 });
+
+describe("referința începe mereu cu o literă (cheile doar din cifre ar fi reordonate de JS)", () => {
+  it("200 de referințe noi", () => {
+    for (let k = 0; k < 200; k++) expect(makeMoshRef(new Date(1_700_000_000_000 + k), null)).toMatch(/^[a-z][a-z0-9]{7}$/);
+  });
+});

@@ -271,11 +271,24 @@ export function expandStory(slides: SlideData[], extras?: Partial<StoryExtras>, 
  * De unde vin minutele la concerte, pentru etichete și cititoare de ecran: pozele (implicit), scanările simulate
  * ale brățării sau intervalele GPS (reale sau simulate). Fluxurile fără poze nu spun „din orele pozelor”.
  */
+/** Eticheta ultimei ore din noapte, după sursă: poze → „Ultima poză”, bilet → „Ai plecat la”, GPS → „Ultima ieșire”. */
+export function lastLabelRo(source: StoryExtras["source"]): string {
+  return source === "ticket" ? "Ai plecat la" : source === "gps" || source === "replay" ? "Ultima ieșire" : "Ultima poză";
+}
+
 export function minutesSourceRo(source?: StoryExtras["source"]): string {
   if (source === "ticket") return "estimate din scanările simulate ale brățării";
   if (source === "gps") return "estimate din intervalele GPS";
   if (source === "replay") return "estimate din simularea GPS";
   return "estimate din orele pozelor";
+}
+
+/** Varianta scurtă, pentru pastila rezumatului (încape pe card și în PNG): „din scanări simulate”, „din GPS”. */
+export function minutesSourceShortRo(source?: StoryExtras["source"]): string {
+  if (source === "ticket") return "din scanări simulate";
+  if (source === "gps") return "din GPS";
+  if (source === "replay") return "din simularea GPS";
+  return "din orele pozelor";
 }
 
 // ── Accesibilitate (spec §7): ce anunță regiunea aria-live la fiecare card ──
@@ -342,7 +355,7 @@ export function cardAria(
     case "night": {
       const nt = x.night;
       if (nt && hasNightGuess(x) && st.night == null) body = `${nt.dateLabel}, cea mai lungă zi. La ce oră ai făcut ultima poză? Variante: ${nt.guess!.options.join(", ")}.`;
-      else body = `${plain()}${nt?.to ? ` Ultima poză: ${nt.to}.` : ""}`;
+      else body = `${plain()}${nt?.to ? ` ${lastLabelRo(x.source)}: ${nt.to}.` : ""}`;
       break;
     }
     case "clock":

@@ -20,7 +20,8 @@ export type StageView = {
   privacy: string;
 };
 
-const dur = (ms: number) => fmtStageDuration(ms, { seconds: ms > 0 && ms < 60_000 });
+// o scenă fără timp: „0 min” (nu „0 s”); secunde doar sub un minut de timp real
+const dur = (ms: number) => (ms <= 0 ? "0 min" : fmtStageDuration(ms, { seconds: ms < 60_000 }));
 
 function rowsOf(s: StageTimeSummary): StageView["rows"] {
   const top = new Set(s.topStageIds);

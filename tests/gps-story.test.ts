@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseAftrSession } from "@/lib/aftrSession";
-import { buildIntervalStory, noPhotoStory } from "@/lib/gpsStory";
+import { buildIntervalStory, buildTicketIntervalStory, MOSH_SESSION_TITLE } from "@/lib/gpsStory";
 import { expandStory, cardAria } from "@/lib/quizFlow";
-import { stageStoryLine } from "@/lib/stageStory";
+import { stageProfile, stageStoryLine } from "@/lib/stageStory";
 import { stageTimeOfSession, stageTimeOfTicket, type StageTimeSummary } from "@/lib/stageTime";
 import { stageCard, stageView } from "@/lib/stageView";
+import { timeAtBucharest } from "@/lib/stageStory";
 import { buildTicketStory } from "@/lib/ticketStory";
 import type { SavedMoshPeak } from "@/lib/mosh/sessions";
 
@@ -18,10 +19,9 @@ const summaryOf = (name: string): StageTimeSummary => {
   if (s.omit) throw new Error("omit");
   return s;
 };
-const scansOf = (s: StageTimeSummary) => s.visits.map((v) => ({ stageId: v.stageId, in: v.in, out: v.out }));
 const story = (name: string, pick: Parameters<typeof buildIntervalStory>[1]["pick"] = { kind: null, peak: null }) => {
   const s = summaryOf(name);
-  return { s, g: buildIntervalStory(scansOf(s), { source: s.source as "gps" | "replay", stage: stageCard(s), line: stageStoryLine(s), pick }) };
+  return { s, g: buildIntervalStory(s, { source: s.source as "gps" | "replay", pick }) };
 };
 const allText = (g: ReturnType<typeof story>["g"]) => JSON.stringify({ slides: g.slides, extras: g.extras });
 
@@ -95,17 +95,67 @@ describe("povestea GPS (exportul Swift)", () => {
 });
 
 describe("biletul în B: „Scena ta” din scanări, fără „ultima poză”", () => {
-  it.each(["J1", "J2", "J3", "T2"])("%s: cardul apare, sursa e „Scanări simulate”, fără ghicitoarea pozei", (code) => {
+  it.each(["J1", "J2", "J3", "T2"])("%s: cardul apare, sursa e „Scanări simulate”, minutele pe seturi = nota de pe card", (code) => {
     const t = buildTicketStory(code, null)!;
     const st = stageTimeOfTicket(t.ticket);
     expect(st.omit).toBe(false);
     if (st.omit) return;
-    const { slides, extras } = noPhotoStory(t.slides, t.extras, { source: "ticket", festivalLabel: t.festivalLabel, stage: stageCard(st), lastLabel: "Ai plecat la" });
-    const deck = expandStory(slides, extras);
+    const b = buildTicketIntervalStory(t.ticket, st, { kind: null, peak: null });
+    const deck = expandStory(b.slides, b.extras);
     expect(deck.slides.filter((x) => x.key === "stage")).toHaveLength(1);
     expect(deck.slides.length).toBeLessThanOrEqual(14);
-    expect(extras.stage?.sourceLabel).toBe("Scanări simulate");
-    expect(extras.night?.guess).toBeUndefined();
-    expect(JSON.stringify(slides)).not.toMatch(/Ultima poză/);
+    expect(b.extras.stage?.sourceLabel).toBe("Scanări simulate");
+    expect(b.extras.night?.guess).toBeUndefined();
+    expect(JSON.stringify(b.slides)).not.toMatch(/Ultima poză/);
+    // aceleași minute la concerte pe carduri și în nota „Scena ta” (fără reducerea de demo dwellMinutes)
+    expect(b.extras.minutes?.total).toBe(st.setMinutes);
+    const sum = b.slides.find((x) => x.summary)!.summary!;
+    expect(sum.stats.find((x) => x.label === "Ai plecat la")?.value).toBe(timeAtBucharest(st.lastExit.at));
+    const night = deck.slides.findIndex((x) => x.key === "night");
+    if (night >= 0) expect(cardAria(deck.slides[night], b.extras, night, deck.slides.length)).not.toMatch(/poză/);
+  });
+});
+
+describe("reparațiile din review (noaptea de 13 dec)", () => {
+  it("o scenă fără timp: „0 min”, nu „0 s”; sub un minut real rămân secundele", () => {
+    const s = summaryOf("swift-replay.json");
+    expect(stageView(s).rows.find((r) => r.name === "Nibiru Arena")?.label).toBe("0 min");
+    expect(stageCard(s)?.rows.find((r) => r.name === "Nibiru Arena")?.label).toBe("0 min");
+  });
+
+  it("aria nopții în fluxul GPS: „Ultima ieșire”, nu „Ultima poză”", () => {
+    const { g } = story("swift-replay.json");
+    const deck = expandStory(g.slides, g.extras);
+    const i = deck.slides.findIndex((x) => x.key === "night");
+    expect(i).toBeGreaterThanOrEqual(0);
+    const aria = cardAria(deck.slides[i], g.extras, i, deck.slides.length);
+    expect(aria).not.toMatch(/poză/);
+    expect(aria).toMatch(/Ultima ieșire: 00:10/);
+  });
+
+  it("scorul sesiunii nu stă sub „Cel mai mare mosh al tău”; recordul da", () => {
+    const peak: SavedMoshPeak = { score: 23, peakG: 1.1, at: new Date("2026-12-13T02:40:00Z"), song: null, source: "live" };
+    const sess = story("swift-replay.json", { kind: "session", peak }).g;
+    const m = sess.slides.find((x) => x.key === "mosh")!;
+    expect(m.title).toBe(MOSH_SESSION_TITLE);
+    const deck = expandStory(sess.slides, sess.extras);
+    const i = deck.slides.findIndex((x) => x.key === "mosh");
+    expect(cardAria(deck.slides[i], sess.extras, i, deck.slides.length)).not.toMatch(/Cel mai mare mosh/);
+    const rec = story("swift-replay.json", { kind: "record", peak }).g;
+    expect(rec.slides.find((x) => x.key === "mosh")!.title).toBe("Cel mai mare mosh al tău");
+  });
+
+  it("cardul persona poartă profilul pe scene (local, fără AI), nu repetă propoziția de pe „Scena ta”", () => {
+    const { s, g } = story("swift-replay.json");
+    const p = g.slides.find((x) => x.key === "persona")!;
+    expect(p.sub).toContain(stageProfile(s).label);
+    expect(p.sub).not.toBe(stageStoryLine(s));
+    expect(p.badge).toBeUndefined();
+  });
+
+  it("rezumatul GPS: „Ultima ieșire” = ora ieșirii din stageTime", () => {
+    const { g } = story("swift-replay.json");
+    const sum = g.slides.find((x) => x.summary)!.summary!;
+    expect(sum.stats.find((x) => x.label === "Ultima ieșire")?.value).toBe("00:10");
   });
 });

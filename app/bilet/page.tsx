@@ -19,12 +19,11 @@ import simulation from "@/data/aftr-simulare-gps.json";
 import { type AftrSession, parseAftrSession } from "@/lib/aftrSession";
 import type { EventType } from "@/lib/events";
 import { FESTIVAL_BRAND } from "@/lib/festival";
-import { buildIntervalStory, noPhotoStory, withPeakLabel } from "@/lib/gpsStory";
+import { buildIntervalStory, buildTicketIntervalStory } from "@/lib/gpsStory";
 import { loadMoshPeaks } from "@/lib/mosh/sessions";
 import { pickWrappedPeak, type WrappedPeak } from "@/lib/moshRef";
-import { stageStoryLine } from "@/lib/stageStory";
 import { type StageTimeSummary, stageTimeOfSession, stageTimeOfTicket } from "@/lib/stageTime";
-import { stageCard, stageView } from "@/lib/stageView";
+import { stageView } from "@/lib/stageView";
 import { firstOpenOfTicket, ticketHref } from "@/lib/ticketSession";
 import { buildTicketStory, type TicketStory } from "@/lib/ticketStory";
 import { ticketErrorText } from "@/lib/ticketWrapped";
@@ -62,19 +61,14 @@ function currentPeak(ref: string | null): WrappedPeak {
 }
 
 /** Povestea biletului în B: cardul „Scena ta” din scanări, fără ghicitoarea „ultima poză”, scorul ales acum. */
+// Minutele pe seturi = suprapunerea calculată (stageTime), aceleași pe toate cardurile și în nota „Scena ta”.
 function ticketStory(code: string, ref: string | null): (TicketStory & Built) | null {
   const pick = currentPeak(ref);
   const t = buildTicketStory(code, pick.peak);
   if (!t) return null;
   const st = stageTimeOfTicket(t.ticket);
-  const stage = st.omit ? undefined : stageCard(st);
-  const { slides, extras } = noPhotoStory(t.slides, withPeakLabel(t.extras, pick), {
-    source: "ticket",
-    festivalLabel: t.festivalLabel,
-    stage,
-    lastLabel: "Ai plecat la",
-  });
-  return { ...t, slides, extras };
+  const b = buildTicketIntervalStory(t.ticket, st.omit ? null : st, pick);
+  return { ...t, stats: b.stats, slides: b.slides, extras: b.extras, festivalLabel: b.festivalLabel };
 }
 
 export default function TicketPage() {
@@ -83,6 +77,7 @@ export default function TicketPage() {
   const [built, setBuilt] = useState<Built | null>(null);
   const [imported, setImported] = useState<Imported | null>(null);
   const [error, setError] = useState("");
+  const [importError, setImportError] = useState("");
   const [ref, setRef] = useState<string | null>(null);
 
   function open(code: string) {
@@ -100,6 +95,7 @@ export default function TicketPage() {
     setStory(t);
     setImported(null);
     setError("");
+    setImportError("");
     setPhase("intro");
     try {
       history.replaceState(null, "", ticketHref(location.href, t.ticket.code));
@@ -118,29 +114,29 @@ export default function TicketPage() {
   function importText(text: string, example = false) {
     const r = parseAftrSession(text);
     if (!r.ok) {
-      setError(r.error);
+      setImportError(r.error);
+      setError("");
       setPhase("enter");
       return;
     }
     const st = stageTimeOfSession(r.session);
     if (st.omit) {
-      setError("Sesiunea nu are nicio vizită validă în fereastra festivalului, așa că nu avem ce arăta.");
+      setImportError("Sesiunea nu are nicio vizită validă în fereastra festivalului, așa că nu avem ce arăta.");
+      setError("");
       setPhase("enter");
       return;
     }
     setImported({ session: r.session, summary: st, example });
     setStory(null);
     setError("");
+    setImportError("");
     setPhase("stage");
   }
 
   function startImported() {
     if (!imported || imported.session.festivalId !== "bp2026") return;
     const s = imported.summary;
-    const g = buildIntervalStory(
-      s.visits.map((v) => ({ stageId: v.stageId, in: v.in, out: v.out })),
-      { source: imported.session.source, stage: stageCard(s), line: stageStoryLine(s), pick: currentPeak(ref) },
-    );
+    const g = buildIntervalStory(s, { source: imported.session.source, pick: currentPeak(ref) });
     setBuilt({ slides: g.slides, extras: g.extras, festivalLabel: g.festivalLabel });
     setPhase("story");
   }
@@ -186,6 +182,11 @@ export default function TicketPage() {
     boot(); // eslint-disable-line react-hooks/set-state-in-effect -- o singură dată, la deschidere (URL-ul e doar în browser)
   }, []); // o singură dată, la deschidere
 
+  // ecran nou = de sus: butonul de import e jos în formular, iar previzualizarea s-ar deschide derulată
+  useEffect(() => {
+    if (phase === "stage" || phase === "intro" || phase === "enter") window.scrollTo(0, 0);
+  }, [phase]);
+
   // story-ul (Remotion, ~160 KB gz) se încarcă cât timp omul citește „Brățara știe deja” / „Timp pe scene”
   useEffect(() => {
     if (phase === "intro" || phase === "stage") loadStoryScreen().catch(() => undefined);
@@ -230,10 +231,12 @@ export default function TicketPage() {
       <TicketCodeForm
         festivalName={FESTIVAL_BRAND.name}
         error={error}
+        importError={importError}
         onSubmit={open}
         onImport={(text, size) => {
           if (size > 1024 * 1024 || !text) {
-            setError(size > 1024 * 1024 ? "Fișierul e prea mare pentru o sesiune AFTR." : "Fișierul nu s-a putut citi.");
+            setImportError(size > 1024 * 1024 ? "Fișierul e prea mare pentru o sesiune AFTR." : "Fișierul nu s-a putut citi.");
+            setError("");
             return;
           }
           importText(text);
