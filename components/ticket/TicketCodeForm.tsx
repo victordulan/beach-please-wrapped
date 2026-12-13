@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AftrLogo } from "@/components/brand/Logo";
-import { ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, Title } from "@/components/wrapped/ui";
+import { ErrorDot, Eyebrow, haptic, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/wrapped/ui";
 import { SIMULATED_LABEL } from "@/lib/ticketWrapped";
 
 export default function TicketCodeForm({
@@ -15,6 +15,7 @@ export default function TicketCodeForm({
   onSubmit,
   onImport,
   onSimulation,
+  fromPit = false,
 }: {
   festivalName: string;
   error: string;
@@ -25,8 +26,27 @@ export default function TicketCodeForm({
   onImport?: (text: string, size: number) => void;
   /** B: exemplul local „Simulare GPS” (traseu fictiv), fără fișier și fără localizare. */
   onSimulation?: () => void;
+  /**
+   * B (coordonator, 04:00): venit din pit cu „Vezi scorul în Wrapped” (/bilet?sesiune=…, fără cod). Juratul n-are
+   * cartonaș și n-a folosit Mod festival: simularea GPS devine butonul principal, cu scorul lui pe cardul Mosh.
+   */
+  fromPit?: boolean;
 }) {
   const [code, setCode] = useState("");
+  const pit = fromPit && !!onSimulation;
+  const simButton = (primary: boolean) =>
+    onSimulation && (
+      <button
+        type="button"
+        className={`press btn ${primary ? "btn-primary" : "btn-quiet"}`}
+        onClick={() => {
+          haptic();
+          onSimulation();
+        }}
+      >
+        Simulare GPS (exemplu)
+      </button>
+    );
   return (
     <Screen className="flex flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-4">
@@ -36,16 +56,30 @@ export default function TicketCodeForm({
         <p className="text-[13px] font-semibold text-white/48">{festivalName}</p>
       </header>
 
-      <div className="space-y-6">
-        <div className="space-y-3">
-          <Eyebrow accent>Wrapped din bilet · {SIMULATED_LABEL}</Eyebrow>
-          <Title poster>Ai un cartonaș?</Title>
+      {pit ? (
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <Eyebrow accent>Scorul din pit e gata</Eyebrow>
+            <Title poster>Vezi-l în Wrapped</Title>
+          </div>
+          <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+            N-ai cartonaș și n-ai folosit Mod festival? Pornește simularea GPS: o seară de exemplu, marcată ca simulare,
+            cu <b className="font-semibold text-white">scorul tău din pit</b> pe cardul Mosh.
+          </p>
+          {simButton(true)}
         </div>
-        <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
-          Scrie codul de pe el, de exemplu J1. Îți arătăm Wrapped-ul făcut din scanările brățării.{" "}
-          <b className="font-semibold text-white">Fără poze, fără aplicație.</b>
-        </p>
-      </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <Eyebrow accent>Wrapped din bilet · {SIMULATED_LABEL}</Eyebrow>
+            <Title poster>Ai un cartonaș?</Title>
+          </div>
+          <p className="max-w-[36ch] text-[17px] leading-[1.4] tracking-[-0.01em] text-pretty text-white/65">
+            Scrie codul de pe el, de exemplu J1. Îți arătăm Wrapped-ul făcut din scanările brățării.{" "}
+            <b className="font-semibold text-white">Fără poze, fără aplicație.</b>
+          </p>
+        </div>
+      )}
 
       <form
         className="space-y-3"
@@ -62,7 +96,7 @@ export default function TicketCodeForm({
           </p>
         )}
         <label className="block space-y-2">
-          <span className="label">Codul de pe cartonaș</span>
+          <span className="label">{pit ? "Ai un cartonaș? Codul de pe el" : "Codul de pe cartonaș"}</span>
           <input
             className="field uppercase tabular-nums"
             value={code}
@@ -77,9 +111,15 @@ export default function TicketCodeForm({
             aria-invalid={error ? true : undefined}
           />
         </label>
-        <PrimaryButton type="submit" disabled={!code.trim()}>
-          Vezi Wrapped-ul
-        </PrimaryButton>
+        {pit ? (
+          <SecondaryButton type="submit" disabled={!code.trim()}>
+            Vezi Wrapped-ul
+          </SecondaryButton>
+        ) : (
+          <PrimaryButton type="submit" disabled={!code.trim()}>
+            Vezi Wrapped-ul
+          </PrimaryButton>
+        )}
         <Link href="/wrapped" className="press btn btn-quiet">
           Fă-l din pozele mele
         </Link>
@@ -110,18 +150,7 @@ export default function TicketCodeForm({
                 />
               </label>
             )}
-            {onSimulation && (
-              <button
-                type="button"
-                className="press btn btn-quiet"
-                onClick={() => {
-                  haptic();
-                  onSimulation();
-                }}
-              >
-                Simulare GPS (exemplu)
-              </button>
-            )}
+            {!pit && simButton(false)}
             {importError && (
               <p role="alert" className="flex items-start gap-2 text-[15px] leading-snug text-white">
                 <ErrorDot />

@@ -243,6 +243,7 @@ export default function TicketPage() {
           importText(text);
         }}
         onSimulation={() => importText(JSON.stringify(simulation), true)}
+        fromPit={!!ref}
       />
     );
   return <ProcessingScreen progress={{ phase: "done", done: 1, total: 1 }} label="Citim brățara…" />;
