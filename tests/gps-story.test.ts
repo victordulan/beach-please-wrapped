@@ -33,6 +33,30 @@ describe("povestea GPS (exportul Swift)", () => {
     expect(s.setMinutes).toBe(50);
   });
 
+  // Criteriul de acceptare din brief: a doua rulare, scrisă efectiv de aplicația iOS (Traseul B, 03:18), schimbă scena
+  // dominantă și textul; sesiunea GPS reală din zona de test (poziții simulate în Simulator) rămâne un rezumat separat.
+  it("al doilea export al aplicației iOS (majoritar Essence) schimbă scena dominantă și propoziția", () => {
+    const a = story("ios-app-replay.json");
+    const b = story("ios-app-essence.json");
+    expect(b.s.stages.find((x) => x.stageId === "essence")?.minutes).toBe(50);
+    expect(b.s.stages.find((x) => x.stageId === "main")?.minutes).toBe(20);
+    expect(b.s.dominantStageId).toBe("essence");
+    expect(b.g.extras.stage?.hero).toBe("Essence Stage");
+    expect(b.g.extras.stage?.hero).not.toBe(a.g.extras.stage?.hero);
+    expect(b.g.extras.stage?.line).not.toBe(a.g.extras.stage?.line);
+  });
+
+  it("exportul GPS din zona de test al aplicației iOS: sursă gps, doar „test”, fără seturi și fără coordonate", () => {
+    const raw = readFileSync(path.join(__dirname, "fixtures/aftr/ios-app-gps-test-zone.json"), "utf8");
+    expect(raw).not.toMatch(/"lat"|"lon"|latitude|longitude/);
+    const s = summaryOf("ios-app-gps-test-zone.json");
+    expect(s.source).toBe("gps");
+    expect(s.festivalId).toBe("test");
+    expect(s.stages.map((x) => x.stageId)).toEqual(["test"]);
+    expect(s.setMinutes).toBe(0);
+    expect(s.totalMs).toBeGreaterThan(0);
+  });
+
   it("cardul „Scena ta” apare o dată, cu aceeași distribuție ca în previzualizare", () => {
     const { s, g } = story("swift-replay.json");
     const deck = expandStory(g.slides, g.extras);
