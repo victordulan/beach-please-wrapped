@@ -106,3 +106,26 @@ describe("PNG-urile", () => {
     expect(plain.calls.some((c) => c.text === ESTIMATE_NOTE)).toBe(false);
   });
 });
+
+// Review M1 (03:10): pe ecran nota e după sursă (shared.tsx estimateNote), iar PNG-ul o scotea de tot în fluxurile fără
+// poze (bilet / GPS / simulare GPS n-au intro). Aceeași sursă de text pentru ecran și PNG.
+describe("estimateNoteOf după sursă (paritate ecran ↔ PNG)", () => {
+  const sets = { key: "sets" } as unknown as import("@/lib/types").SlideData;
+  it("fluxurile fără poze primesc nota sursei, chiar fără intro", async () => {
+    const { SOURCE_NOTE } = await import("@/lib/estimateNote");
+    expect(estimateNoteOf([sets], "ticket")).toBe(SOURCE_NOTE.ticket);
+    expect(estimateNoteOf([sets], "gps")).toBe(SOURCE_NOTE.gps);
+    expect(estimateNoteOf([sets], "replay")).toBe("Minute estimate din simularea GPS.");
+  });
+  it("pozele rămân ca înainte: notă doar cu intro", () => {
+    expect(estimateNoteOf([sets], "photos")).toBeUndefined();
+    expect(estimateNoteOf([sets])).toBeUndefined();
+    expect(estimateNoteOf([{ key: "intro" } as never, sets], "photos")).toBe(ESTIMATE_NOTE);
+  });
+  it("ecranul și PNG-ul folosesc același text", async () => {
+    const screen = await import("@/components/story/remotion/scenes/shared");
+    for (const source of ["ticket", "gps", "replay"] as const)
+      expect(screen.estimateNote({ source, atConcerts: 0 })).toBe(estimateNoteOf([sets], source));
+    expect(screen.ESTIMATE_NOTE).toBe(ESTIMATE_NOTE);
+  });
+});

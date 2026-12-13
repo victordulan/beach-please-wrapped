@@ -5,6 +5,7 @@ import { BRAND as B, FONT_TEXT } from "@/lib/brand";
 import { clamp } from "../primitives";
 import type { SlideColors } from "@/lib/slideTheme";
 import type { PersonaId, SlideData } from "@/lib/types";
+import { ESTIMATE_NOTE, sourceNote } from "@/lib/estimateNote";
 
 /** Date în plus față de SlideData, ca să umplem machetele (ore, cronologie, recap). Fără nume în componente. */
 export type StoryExtras = {
@@ -152,15 +153,9 @@ export const festivalOnly = (festival?: string) => (festival ?? "").split(" · "
  * cântau mai multe scene). Cu poze la concerte: „Estimat după ora pozelor.”; fără (seturi din lineup, bilet): „Estimat”.
  * Același text și pe PNG-uri (lib/share.ts, ESTIMATE_NOTE).
  */
-export const ESTIMATE_NOTE = "Estimat după ora pozelor.";
-/** B: sursa minutelor în fluxurile fără poze (bilet, GPS, simulare GPS); scurt, ca să încapă în pastilă și în PNG. */
-const SOURCE_NOTE: Record<"ticket" | "gps" | "replay", string> = {
-  ticket: "Minute estimate din scanări simulate.",
-  gps: "Minute estimate din GPS.",
-  replay: "Minute estimate din simularea GPS.",
-};
+export { ESTIMATE_NOTE };
 export const estimateNote = (x: Pick<StoryExtras, "atConcerts" | "source">): string =>
-  x.source && x.source !== "photos" ? SOURCE_NOTE[x.source] : (x.atConcerts ?? 0) > 0 ? ESTIMATE_NOTE : "Estimat";
+  sourceNote(x.source) ?? ((x.atConcerts ?? 0) > 0 ? ESTIMATE_NOTE : "Estimat");
 
 export const nums = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
 export const isNum = (s: string) => /^\d+([.,]\d+)?$/.test(s);

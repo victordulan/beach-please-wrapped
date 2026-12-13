@@ -103,6 +103,8 @@ export default function StoryScreen({
   const ex = useMemo(() => (extras ? { ...extras, demo: !!(demo || extras.demo) } : null), [extras, demo]);
   // #33: în demo și în fluxurile simulate, distribuirile și presale-ul pleacă cu ref-ul „demo”, pe care /dashboard îl scade
   const trackRef = trackRefProp ?? storyTrackRef(ex);
+  // M1: nota de pe PNG după sursa poveștii (bilet / GPS / simulare GPS), ca pe ecran
+  const noteSource = ex?.source;
 
   // PNG-urile se pregătesc înainte să apară butonul (share-ul trebuie să plece sincron din click).
   const [files, setFiles] = useState<File[]>([]);
@@ -126,7 +128,7 @@ export default function StoryScreen({
       else setTimeout(cb, 300); // Safari: fără requestIdleCallback
     };
     new Promise<void>((r) => window.setTimeout(() => idle(() => r()), 1200))
-      .then(() => (alive ? buildStoryFiles(slideData, `Wrapped · ${festivalName}`) : []))
+      .then(() => (alive ? buildStoryFiles(slideData, `Wrapped · ${festivalName}`, { source: noteSource }) : []))
       .then((f) => {
         if (!alive) return;
         setFiles(f);
@@ -142,7 +144,7 @@ export default function StoryScreen({
     return () => {
       alive = false;
     };
-  }, [slideData, festivalName, say]);
+  }, [slideData, festivalName, say, noteSource]);
 
   // PNG-ul unui card, după nume (dacă un slide a fost sărit, indicii nu mai corespund): slide-urile L1 după indexul
   // original (rezumatul = slides.length, vezi lib/quizFlow), cardurile noi după cheie (wrapped-{key}.png, când există)
