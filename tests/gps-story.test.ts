@@ -3,12 +3,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseAftrSession } from "@/lib/aftrSession";
-import { buildIntervalStory, buildTicketIntervalStory, MOSH_SESSION_TITLE } from "@/lib/gpsStory";
+import { buildIntervalStory, buildTicketIntervalStory, latestExitClock, MOSH_SESSION_TITLE } from "@/lib/gpsStory";
 import { expandStory, cardAria } from "@/lib/quizFlow";
 import { stageProfile, stageStoryLine } from "@/lib/stageStory";
 import { stageTimeOfSession, stageTimeOfTicket, type StageTimeSummary } from "@/lib/stageTime";
 import { stageCard, stageView } from "@/lib/stageView";
-import { timeAtBucharest } from "@/lib/stageStory";
 import { buildTicketStory } from "@/lib/ticketStory";
 import type { SavedMoshPeak } from "@/lib/mosh/sessions";
 
@@ -110,7 +109,9 @@ describe("biletul în B: „Scena ta” din scanări, fără „ultima poză”"
     // aceleași minute la concerte pe carduri și în nota „Scena ta” (fără reducerea de demo dwellMinutes)
     expect(b.extras.minutes?.total).toBe(st.setMinutes);
     const sum = b.slides.find((x) => x.summary)!.summary!;
-    expect(sum.stats.find((x) => x.label === "Ai plecat la")?.value).toBe(timeAtBucharest(st.lastExit.at));
+    // ca pe cardul nopții: cea mai târzie ieșire din noapte (T2: 05:15, nu 01:25 din ultima seară)
+    expect(sum.stats.find((x) => x.label === "Ai plecat la")?.value).toBe(latestExitClock(st));
+    if (code === "T2") expect(latestExitClock(st)).toBe("05:15");
     const night = deck.slides.findIndex((x) => x.key === "night");
     if (night >= 0) expect(cardAria(deck.slides[night], b.extras, night, deck.slides.length)).not.toMatch(/poză/);
   });

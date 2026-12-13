@@ -4,7 +4,7 @@
 // pe criteriul de eligibilitate din scansToMatches (fără reducerea de demo dwellMinutes). Pur, fără DOM.
 import type { StoryExtras } from "@/components/story/remotion/scenes";
 import { personaFromStats } from "@/lib/ai/personas";
-import { FESTIVAL_BRAND } from "@/lib/festival";
+import { FESTIVAL, FESTIVAL_BRAND } from "@/lib/festival";
 import { moshKindLabel, type WrappedPeak } from "@/lib/moshRef";
 import { buildSlides } from "@/lib/slides";
 import { stageProfile, timeAtBucharest } from "@/lib/stageStory";
@@ -94,6 +94,27 @@ export function noPhotoStory(
 
 export type IntervalStory = { stats: WrappedStats; persona: PersonaId; slides: SlideData[]; extras: StoryExtras; festivalLabel: string };
 
+/**
+ * „Ultima ieșire” / „Ai plecat la” pe rezumat: cea mai târzie oră de ieșire din noapte (orele de până la 08:00 țin de
+ * seara precedentă), ca pe cardul nopții și ca regula Night Shift; nu ieșirea din ultima zi calendaristică.
+ */
+export function latestExitClock(s: StageTimeSummary): string {
+  let best = "";
+  let bestKey = -1;
+  for (const v of s.visits) {
+    const hm = timeAtBucharest(v.out);
+    const m = /^(\d{2}):(\d{2})$/.exec(hm);
+    if (!m) continue;
+    const h = Number(m[1]);
+    const key = (h < FESTIVAL.dayEndHour ? h + 24 : h) * 60 + Number(m[2]);
+    if (key > bestKey) {
+      bestKey = key;
+      best = hm;
+    }
+  }
+  return best || timeAtBucharest(s.lastExit.at);
+}
+
 /** Replica de pe cardul persona în fluxurile fără poze: profilul local din vizite (lib/stageStory.ts), fără AI. */
 export function profileLine(s: StageTimeSummary): string {
   const p = stageProfile(s);
@@ -124,7 +145,7 @@ export function buildIntervalStory(s: StageTimeSummary, o: { source: "gps" | "re
     festivalLabel,
     stage: stageCard(s),
     lastLabel: "Ultima ieșire",
-    lastValue: timeAtBucharest(s.lastExit.at),
+    lastValue: latestExitClock(s),
     moshSession: o.pick.kind === "session",
   });
   return { stats, persona, slides, extras, festivalLabel };
@@ -151,7 +172,7 @@ export function buildTicketIntervalStory(ticket: TicketWrapped, s: StageTimeSumm
     festivalLabel,
     stage: s ? stageCard(s) : undefined,
     lastLabel: "Ai plecat la",
-    lastValue: s ? timeAtBucharest(s.lastExit.at) : undefined,
+    lastValue: s ? latestExitClock(s) : undefined,
     moshSession: pick.kind === "session",
   });
   return { stats, persona: ticket.persona, slides, extras, festivalLabel };
